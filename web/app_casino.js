@@ -116,10 +116,10 @@
   /* ---------- Pool Filtering & Capped Weight Calculation (max 3.5x) ---------- */
   function getCasinoPool() {
     const games = GT.state.games || [];
-    if (casino.manualIds.size || casino.banIds.size) {
+    if (casino.manualIds.size || casino.bannedIds.size) {
       const validIds = new Set(games.map((g) => g.id));
       casino.manualIds.forEach((id) => { if (!validIds.has(id)) casino.manualIds.delete(id); });
-      casino.banIds.forEach((id) => { if (!validIds.has(id)) casino.banIds.delete(id); });
+      casino.bannedIds.forEach((id) => { if (!validIds.has(id)) casino.bannedIds.delete(id); });
     }
     let base = [];
     if (casino.pool === 'backlog') base = games.filter((g) => g.status === 'Backlog');
@@ -884,7 +884,7 @@
 
   function renderManualPickerList(q = '') {
     const s = q.trim().toLowerCase();
-    const games = [...(GT.state.games || [])].filter((g) => !s || g.title.toLowerCase().includes(s)).sort((a, b) => a.title.localeCompare(b.title));
+    const games = [...(GT.state.games || [])].filter((g) => !s || String(g.title || '').toLowerCase().includes(s)).sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
     document.getElementById('casinoManualList').innerHTML = games.map((g) => `
       <label class="rank-row" style="cursor:pointer;">
         <input type="checkbox" data-cman-id="${esc(g.id)}" ${casino.manualIds.has(g.id) ? 'checked' : ''} />
@@ -1059,7 +1059,7 @@
   };
 
   // Manual Candidate Picker Modal
-  document.getElementById('casinoManualSearch').oninput = (e) => renderManualPickerList(e.target.value);
+  document.getElementById('casinoManualSearch').oninput = (GT.debounce ? GT.debounce((e) => renderManualPickerList(e.target.value), 90) : ((e) => renderManualPickerList(e.target.value)));
   document.getElementById('casinoManualList').addEventListener('change', (e) => {
     const chk = e.target.closest('[data-cman-id]');
     if (!chk) return;

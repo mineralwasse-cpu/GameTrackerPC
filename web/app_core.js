@@ -48,6 +48,7 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
   GT.esc = esc;
+  GT.debounce = debounce;
   GT.cssUrl = (u) => {
     const s = String(u ?? '').trim();
     if (!/^(https?:|file:|data:image\/)/i.test(s)) return '';
@@ -413,7 +414,7 @@
 
   /* ---------- Native Midnight Confirm & Prompt (Escape-safe & Re-entrancy-safe) ---------- */
   let activeDialogCancel = null;
-  function openNativeDialog({ title, message, mode = 'confirm', defaultValue = '', okLabel = 'OK', danger = false }) {
+  function openNativeDialog({ title, message, mode = 'confirm', defaultValue = '', okLabel = 'OK', altLabel = null, danger = false }) {
     if (activeDialogCancel) {
       const prevCancel = activeDialogCancel;
       activeDialogCancel = null;
@@ -425,6 +426,7 @@
       const mEl = document.getElementById('ndMessage');
       const inp = document.getElementById('ndInput');
       const okBtn = document.getElementById('ndOkBtn');
+      const altBtn = document.getElementById('ndAltBtn');
       const cancelBtn = document.getElementById('ndCancelBtn');
 
       tEl.textContent = title || (GT.isDe() ? 'Bestätigung' : 'Confirm');
@@ -432,6 +434,15 @@
       okBtn.textContent = okLabel;
       okBtn.className = danger ? 'danger small' : 'primary small';
       cancelBtn.textContent = t('btn_cancel');
+
+      if (altBtn) {
+        if (altLabel) {
+          altBtn.textContent = altLabel;
+          altBtn.style.display = '';
+        } else {
+          altBtn.style.display = 'none';
+        }
+      }
 
       if (mode === 'prompt') {
         inp.style.display = '';
@@ -447,12 +458,13 @@
         if (activeDialogCancel === cancelHandler) activeDialogCancel = null;
         bd.classList.remove('open');
         okBtn.onclick = null;
+        if (altBtn) altBtn.onclick = null;
         cancelBtn.onclick = null;
         inp.onkeydown = null;
         document.removeEventListener('keydown', docKeyHandler, true);
         resolve(val);
       };
-      const cancelHandler = () => cleanup(mode === 'prompt' ? null : false);
+      const cancelHandler = () => cleanup(mode === 'prompt' ? null : (mode === 'choice' ? 'cancel' : false));
       const docKeyHandler = (e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -466,7 +478,8 @@
       };
 
       activeDialogCancel = cancelHandler;
-      okBtn.onclick = () => cleanup(mode === 'prompt' ? inp.value : true);
+      okBtn.onclick = () => cleanup(mode === 'prompt' ? inp.value : (mode === 'choice' ? 'ok' : true));
+      if (altBtn) altBtn.onclick = () => cleanup('alt');
       cancelBtn.onclick = cancelHandler;
       document.addEventListener('keydown', docKeyHandler, true);
 
@@ -481,6 +494,14 @@
       mode: 'confirm',
       okLabel: danger ? t('btn_delete') : (GT.isDe() ? 'Bestätigen' : 'Confirm'),
       danger
+    });
+  GT.choice = (message, title, okLabel, altLabel) =>
+    openNativeDialog({
+      title: title || (GT.isDe() ? 'Auswahl' : 'Choose Action'),
+      message,
+      mode: 'choice',
+      okLabel,
+      altLabel
     });
   GT.prompt = (message, defaultValue = '', title = null) =>
     openNativeDialog({
@@ -784,7 +805,7 @@
       }
       rebuildGotyIndex();
       const bgReason = opts?.backgroundReason || null;
-      const isQuietBg = bgReason === 'autosave' || bgReason === 'hltb_auto' || bgReason === 'cover_cached' || bgReason === 'session_start' || bgReason === 'tracker_paused';
+      const isQuietBg = bgReason === 'autosave' || bgReason === 'hltb_auto' || bgReason === 'cover_cached' || bgReason === 'session_start' || bgReason === 'tracker_paused' || bgReason === 'media_updated';
       if (isQuietBg) {
         updateSidebarCounters();
         if (GT.activeView === 'settings' || GT.activeView === 'stats' || GT.activeView === 'analytics') return;
@@ -818,49 +839,55 @@
   function sortGamesBySpec(list, spec) {
     const [key, dir] = String(spec || 'lastPlayed:desc').split(':');
     const mul = dir === 'asc' ? 1 : -1;
-    return [...list].sort((a, b) => {
+    const decorated = list.map((g) => ({
+      g,
+      t: String(g.title || ''),
+      p: (key === 'price' || key === 'eurPerHour') ? gameTotalPrice(g) : 0,
+      e: key === 'eurPerHour' ? gameEurPerHour(g) : null,
+      r: key === 'releaseYear' ? (g.releaseDate || (g.releaseYear ? `${g.releaseYear}-00-00` : '')) : '',
+    }));
+    decorated.sort((A, B) => {
+      const a = A.g, b = B.g;
       if (key === 'lastPlayed') {
         const da = a.lastPlayed || '', db = b.lastPlayed || '';
-        if (!da && !db) return a.title.localeCompare(b.title);
+        if (!da && !db) return A.t.localeCompare(B.t);
         if (!da) return 1;
         if (!db) return -1;
-        return da === db ? a.title.localeCompare(b.title) : (da < db ? -1 : 1) * mul;
+        return da === db ? A.t.localeCompare(B.t) : (da < db ? -1 : 1) * mul;
       }
-      if (key === 'title') return a.title.localeCompare(b.title) * mul;
-      if (key === 'hours') return ((a.hours || 0) - (b.hours || 0)) * mul || a.title.localeCompare(b.title);
+      if (key === 'title') return A.t.localeCompare(B.t) * mul;
+      if (key === 'hours') return ((a.hours || 0) - (b.hours || 0)) * mul || A.t.localeCompare(B.t);
       if (key === 'estimatedHours') {
         const ea = a.estimatedHours ?? null, eb = b.estimatedHours ?? null;
-        if (ea === null && eb === null) return a.title.localeCompare(b.title);
+        if (ea === null && eb === null) return A.t.localeCompare(B.t);
         if (ea === null) return 1;
         if (eb === null) return -1;
-        return (ea - eb) * mul || a.title.localeCompare(b.title);
+        return (ea - eb) * mul || A.t.localeCompare(B.t);
       }
       if (key === 'rating') {
         const ra = a.rating ?? -1, rb = b.rating ?? -1;
-        if (ra === -1 && rb === -1) return a.title.localeCompare(b.title);
+        if (ra === -1 && rb === -1) return A.t.localeCompare(B.t);
         if (ra === -1) return 1;
         if (rb === -1) return -1;
-        return (ra - rb) * mul || a.title.localeCompare(b.title);
+        return (ra - rb) * mul || A.t.localeCompare(B.t);
       }
-      if (key === 'price') return (gameTotalPrice(a) - gameTotalPrice(b)) * mul || a.title.localeCompare(b.title);
+      if (key === 'price') return (A.p - B.p) * mul || A.t.localeCompare(B.t);
       if (key === 'eurPerHour') {
-        const ea = gameEurPerHour(a), eb = gameEurPerHour(b);
-        if (ea === null && eb === null) return a.title.localeCompare(b.title);
-        if (ea === null) return 1;
-        if (eb === null) return -1;
-        if (ea === Infinity && eb === Infinity) return gameTotalPrice(b) - gameTotalPrice(a);
-        return (ea - eb) * mul;
+        if (A.e === null && B.e === null) return A.t.localeCompare(B.t);
+        if (A.e === null) return 1;
+        if (B.e === null) return -1;
+        if (A.e === Infinity && B.e === Infinity) return B.p - A.p;
+        return (A.e - B.e) * mul;
       }
       if (key === 'releaseYear') {
-        const da = a.releaseDate || (a.releaseYear ? `${a.releaseYear}-00-00` : '');
-        const db = b.releaseDate || (b.releaseYear ? `${b.releaseYear}-00-00` : '');
-        if (!da && !db) return a.title.localeCompare(b.title);
-        if (!da) return 1;
-        if (!db) return -1;
-        return da === db ? a.title.localeCompare(b.title) : (da < db ? -1 : 1) * mul;
+        if (!A.r && !B.r) return A.t.localeCompare(B.t);
+        if (!A.r) return 1;
+        if (!B.r) return -1;
+        return A.r === B.r ? A.t.localeCompare(B.t) : (A.r < B.r ? -1 : 1) * mul;
       }
       return 0;
     });
+    return decorated.map((x) => x.g);
   }
   GT.sortGamesBySpec = sortGamesBySpec;
 
@@ -1016,7 +1043,7 @@
     const isChecked = GT.selectedIds.has(g.id);
 
     const coverHTML = coverSrc
-      ? `<img class="game-cover" src="${esc(coverSrc)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=\'game-cover\'>🎮</div>'" />`
+      ? `<img class="game-cover" src="${esc(coverSrc)}" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='<div class=\\'game-cover\\'>🎮</div>'" />`
       : `<div class="game-cover">🎮</div>`;
 
     const chkHTML = GT.multiSelectMode && GT.activeView === 'library'
@@ -1028,7 +1055,7 @@
     const liveBadge = isLive ? `<span class="live-card-pill">LIVE</span>` : '';
     const statusBadge = `<span class="badge-status status-${esc(g.status)}">${esc(statusLabel(g.status))}</span>`;
     const ratingStr = g.rating !== null && g.rating !== undefined ? `<span class="val-strong">${g.rating}/10</span>` : `<span>${esc(t('lbl_unrated'))}</span>`;
-    const cur = GT.currency();
+    const cur = esc(GT.currency());
     const priceStr = price > 0 ? `<span class="val-strong">${price.toFixed(2)} ${esc(cur)}</span>` : `<span class="val-free">${esc(t('lbl_free'))}</span>`;
     const ephStr = price <= 0 ? `<span class="val-free card-meta-eph">${esc(t('lbl_free'))}</span>` : (eph === Infinity ? `<span class="card-meta-eph">∞ ${esc(cur)}/h</span>` : `<span class="card-meta-eph">${eph.toFixed(2)} ${esc(cur)}/h</span>`);
     const relDiscHTML = relYr ? `<span class="card-meta-year" title="${esc(g.releaseDate || relYr)}">📀 ${esc(relYr)}</span>` : '';
@@ -1385,12 +1412,29 @@
         <textarea id="dpNotesArea" rows="3" placeholder="- [ ] Task&#10;#Coop Notes...">${esc(g.notes || '')}</textarea>
       </div>
 
-      <div class="inline-row" style="justify-content:space-between;gap:6px;">
-        <div class="inline-row" style="gap:4px;">${gotyHTML}</div>
-        <div class="inline-row" style="gap:6px;margin-left:auto;">
-          <button class="small" id="btnDpEdit" type="button">✏️ ${esc(t('btn_edit'))}</button>
-          <button class="danger small" id="btnDpDelete" type="button">🗑️</button>
+      <div class="dp-goty-box">
+        <div class="inline-row" style="justify-content:space-between;align-items:center;">
+          <span class="small-text muted" style="font-weight:700;">🏆 Personal GOTY Hall of Fame</span>
+          <button class="small ghost" id="btnDpOpenGotyTab" type="button" style="padding:2px 6px;font-size:.73rem;">${GT.isDe() ? 'Alle Jahre →' : 'All Years →'}</button>
         </div>
+        ${gotyList.length ? `<div class="dp-goty-chips">${gotyList.map((x) => `
+          <span class="dp-goty-chip">🏆 ${esc(x.year)} #${x.rank}<button type="button" data-dp-goty-rm-y="${esc(x.year)}" data-dp-goty-rm-i="${x.rank - 1}" title="${GT.isDe() ? 'GOTY-Platz entfernen' : 'Remove GOTY rank'}">✕</button></span>`).join('')}</div>` : ''}
+        <div class="dp-goty-form">
+          <input type="number" id="dpGotyYear" min="1970" max="2100" value="${esc(String(gameReleaseYear(g) || new Date().getFullYear()))}" title="${GT.isDe() ? 'GOTY-Jahr' : 'GOTY Year'}" />
+          <select id="dpGotyRank" title="${GT.isDe() ? 'Platzierung' : 'Rank'}">
+            <option value="0">👑 #1</option>
+            <option value="1">#2</option>
+            <option value="2">#3</option>
+            <option value="3">#4</option>
+            <option value="4">#5</option>
+          </select>
+          <button class="small primary" id="btnDpAssignGoty" type="button">${GT.isDe() ? '🏆 Vergeben' : '🏆 Assign'}</button>
+        </div>
+      </div>
+
+      <div class="inline-row" style="justify-content:flex-end;gap:6px;">
+        <button class="small" id="btnDpEdit" type="button">✏️ ${esc(t('btn_edit'))}</button>
+        <button class="danger small" id="btnDpDelete" type="button">🗑️</button>
       </div>
     `;
 
@@ -1461,6 +1505,29 @@
       await quickSave({ notes: document.getElementById('dpNotesArea').value });
       showToast(t('toast_note_saved'));
     };
+    const openGotyTabBtn = document.getElementById('btnDpOpenGotyTab');
+    if (openGotyTabBtn) openGotyTabBtn.onclick = () => switchView('goty');
+    const assignGotyBtn = document.getElementById('btnDpAssignGoty');
+    if (assignGotyBtn) assignGotyBtn.onclick = async () => {
+      const yrNum = parseInt(document.getElementById('dpGotyYear')?.value, 10);
+      const rIdx = parseInt(document.getElementById('dpGotyRank')?.value, 10);
+      if (!Number.isFinite(yrNum) || yrNum < 1970 || yrNum > 2100) {
+        showToast(GT.isDe() ? 'Bitte ein gültiges Jahr (1970–2100) eingeben.' : 'Please enter a valid year (1970–2100).');
+        return;
+      }
+      await setGotySlot(String(yrNum), Math.max(0, Math.min(4, rIdx || 0)), g.id);
+    };
+    box.querySelectorAll('[data-dp-goty-rm-y]').forEach((rb) => {
+      rb.onclick = async () => {
+        const yr = rb.getAttribute('data-dp-goty-rm-y');
+        const idx = Number(rb.getAttribute('data-dp-goty-rm-i'));
+        if (GT.state.goty?.[yr]) {
+          GT.state.goty[yr][idx] = null;
+          await saveGoty();
+          showToast(GT.isDe() ? `GOTY ${yr} #${idx + 1} entfernt` : `Removed GOTY ${yr} #${idx + 1}`);
+        }
+      };
+    });
     document.getElementById('btnDpEdit').onclick = () => openEditModal(g);
     document.getElementById('btnDpDelete').onclick = () => deleteGameIdsWithUndo([g.id], g.title);
     document.getElementById('btnDpAssignExe').onclick = () => GT.openExeModal && GT.openExeModal(g.id);
@@ -1727,7 +1794,9 @@
     document.getElementById('editStatus').value = game ? game.status : 'Backlog';
     document.getElementById('editReleaseDate').value = game?.releaseDate || '';
     document.getElementById('editReleaseDate').dataset.fallbackYear = game && !game.releaseDate && game.releaseYear ? String(game.releaseYear) : '';
-    document.getElementById('editHours').value = game ? (game.hours ?? 0) : 0;
+    const hoursInp = document.getElementById('editHours');
+    hoursInp.value = game ? (game.hours ?? 0) : 0;
+    hoursInp.dataset.origHours = game ? String(game.hours ?? 0) : '';
     GT.pendingHltbData = null;
     document.getElementById('editEstimatedHours').value = game?.estimatedHours ?? '';
     document.getElementById('editRating').value = game?.rating ?? '';
@@ -1802,7 +1871,18 @@
       updatedAt: Date.now()
     };
 
-    const res = await window.pywebview.api.upsert_game(payload);
+    let res;
+    const origHoursStr = document.getElementById('editHours')?.dataset?.origHours ?? '';
+    const curHoursStr = document.getElementById('editHours')?.value ?? '';
+    const hoursUnchanged = Boolean(payload.id && origHoursStr !== '' && Math.abs(parseNum(curHoursStr) - parseNum(origHoursStr)) < 0.005);
+    if (hoursUnchanged && window.pywebview?.api?.patch_game) {
+      const patchPayload = { ...payload };
+      delete patchPayload.id;
+      delete patchPayload.hours;
+      res = await window.pywebview.api.patch_game(payload.id, patchPayload);
+    } else {
+      res = await window.pywebview.api.upsert_game(payload);
+    }
     if (res?.ok) {
       GT.selectedGameId = res.game.id;
       closeModal('editModal');
@@ -1972,18 +2052,68 @@
   async function saveGoty() { await window.pywebview.api.update_app_prefs({ goty: GT.state.goty }); await reloadState(); }
   async function setGotySlot(year, rankIdx, gameId) {
     ensureGotyYear(year);
-    const existingId = GT.state.goty[year][rankIdx];
-    if (existingId && existingId !== gameId) {
-      const ex = GT.state.games.find((g) => g.id === existingId);
-      if (ex) {
-        const msg = GT.isDe()
-          ? `Platz #${rankIdx + 1} für ${year} ist aktuell „${ex.title}“. Überschreiben?`
-          : `Rank #${rankIdx + 1} for ${year} is currently "${ex.title}". Replace it?`;
-        if (!await GT.confirm(msg, GT.isDe() ? 'GOTY ersetzen' : 'Replace GOTY')) return false;
-      }
+    const arr = GT.state.goty[year];
+    const existingId = arr[rankIdx];
+    const prevIdx = arr.indexOf(gameId);
+    if (existingId === gameId) {
+      showToast(GT.isDe() ? `Bereits auf Platz #${rankIdx + 1} (${year})` : `Already ranked #${rankIdx + 1} (${year})`);
+      return true;
     }
-    GT.state.goty[year] = GT.state.goty[year].map((id, i) => (id === gameId && i !== rankIdx ? null : id));
-    GT.state.goty[year][rankIdx] = gameId;
+
+    const de = GT.isDe();
+    const otherYears = getGameGotyEntries(gameId).filter((e) => String(e.year) !== String(year));
+    const otherYearHint = otherYears.length
+      ? (de ? `\n\nHinweis: Dieses Spiel hat bereits GOTY in ${otherYears.map((e) => `${e.year} #${e.rank}`).join(', ')} (bleibt erhalten).`
+            : `\n\nNote: This game also holds GOTY in ${otherYears.map((e) => `${e.year} #${e.rank}`).join(', ')} (will be kept).`)
+      : '';
+
+    if (existingId && existingId !== gameId) {
+      const ex = (GT.state.games || []).find((g) => g.id === existingId);
+      const exTitle = ex ? ex.title : existingId;
+      if (prevIdx >= 0) {
+        const choice = await GT.choice(
+          de
+            ? `Platz #${rankIdx + 1} (${year}) ist aktuell von „${exTitle}“ belegt.\nDieses Spiel steht aktuell auf Platz #${prevIdx + 1}.\n\nMöchtest du beide Plätze tauschen oder „${exTitle}“ überschreiben?${otherYearHint}`
+            : `Rank #${rankIdx + 1} (${year}) is currently held by "${exTitle}".\nThis game is currently at #${prevIdx + 1}.\n\nSwap both ranks or replace "${exTitle}"?${otherYearHint}`,
+          de ? 'GOTY-Platz belegt' : 'GOTY Slot Occupied',
+          de ? '⇄ Plätze tauschen' : '⇄ Swap Ranks',
+          de ? 'Überschreiben' : 'Replace'
+        );
+        if (choice === 'cancel' || !choice) return false;
+        if (choice === 'ok') {
+          arr[prevIdx] = existingId;
+          arr[rankIdx] = gameId;
+        } else {
+          arr[prevIdx] = null;
+          arr[rankIdx] = gameId;
+        }
+      } else {
+        const droppedId = arr[4];
+        const droppedGame = droppedId ? (GT.state.games || []).find((g) => g.id === droppedId) : null;
+        const dropNote = droppedGame
+          ? (de ? `\n(Bei „Verschieben“ fällt Platz #5 „${droppedGame.title}“ heraus.)` : `\n("Shift down" will push #5 "${droppedGame.title}" off the list.)`)
+          : '';
+        const choice = await GT.choice(
+          de
+            ? `Platz #${rankIdx + 1} (${year}) ist aktuell von „${exTitle}“ belegt.\n\nMöchtest du das Spiel hier einschieben (alle Plätze darunter rücken eins nach unten) oder „${exTitle}“ überschreiben?${dropNote}${otherYearHint}`
+            : `Rank #${rankIdx + 1} (${year}) is currently held by "${exTitle}".\n\nInsert here & shift lower ranks down, or replace "${exTitle}"?${dropNote}${otherYearHint}`,
+          de ? 'GOTY-Platz belegt' : 'GOTY Slot Occupied',
+          de ? '⬇ Einschieben' : '⬇ Shift Down',
+          de ? 'Überschreiben' : 'Replace'
+        );
+        if (choice === 'cancel' || !choice) return false;
+        if (choice === 'ok') {
+          for (let i = 4; i > rankIdx; i--) arr[i] = arr[i - 1];
+          arr[rankIdx] = gameId;
+        } else {
+          arr[rankIdx] = gameId;
+        }
+      }
+    } else {
+      if (prevIdx >= 0 && prevIdx !== rankIdx) arr[prevIdx] = null;
+      arr[rankIdx] = gameId;
+    }
+
     await saveGoty();
     showToast(`🏆 ${year} #${rankIdx + 1}`);
     return true;
@@ -2004,10 +2134,11 @@
       const slots = GT.state.goty[yr].slice(0, 5).map((gid, idx) => {
         const g = gid ? gamesById.get(gid) || null : null;
         return `
-          <div class="goty-slot ${idx === 0 ? 'rank-1' : ''}">
+          <div class="goty-slot ${idx === 0 ? 'rank-1' : ''}" data-goty-slot-y="${esc(yr)}" data-goty-slot-i="${idx}" ${g ? 'draggable="true"' : ''}>
+            ${g ? `<span class="goty-drag-handle" title="${esc(GT.isDe() ? 'Ziehen zum Verschieben' : 'Drag to reorder')}">⋮⋮</span>` : ''}
             <span class="goty-rank-badge">${idx === 0 ? '👑 #1' : '#' + (idx + 1)}</span>
             ${g ? `
-              ${gameCoverSrc(g) ? `<img src="${esc(gameCoverSrc(g))}" style="width:32px;height:42px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" />` : ''}
+              ${gameCoverSrc(g) ? `<img src="${esc(gameCoverSrc(g))}" style="width:32px;height:42px;object-fit:cover;border-radius:4px;flex-shrink:0;" alt="" decoding="async" />` : ''}
               <div style="flex:1;min-width:0;cursor:pointer;" data-jump-game="${esc(g.id)}">
                 <div style="font-weight:700;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(g.title)}</div>
                 <div class="small-text muted">${esc(GT.fmtHours(g.hours))} · ${g.rating ? g.rating + '/10' : t('lbl_unrated')}</div>
@@ -2035,7 +2166,7 @@
   function renderGotyPickerList(q) {
     const s = q.trim().toLowerCase();
     const matches = (GT.state.games || [])
-      .filter((g) => !s || g.title.toLowerCase().includes(s))
+      .filter((g) => !s || String(g.title || '').toLowerCase().includes(s))
       .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.hours || 0) - (a.hours || 0))
       .slice(0, 60);
     document.getElementById('gotyPickList').innerHTML = matches.map((g) => `
@@ -2140,7 +2271,7 @@
       }))
     ];
     const gameHits = (GT.state.games || [])
-      .filter((g) => !s || g.title.toLowerCase().includes(s) || (g.genres || []).some((gn) => gn.toLowerCase().includes(s)))
+      .filter((g) => !s || String(g.title || '').toLowerCase().includes(s) || (g.genres || []).some((gn) => String(gn || '').toLowerCase().includes(s)))
       .slice(0, 10)
       .map((g) => ({
         ico: '🎮', title: g.title, sub: `${statusLabel(g.status)} · ${GT.fmtHours(g.hours)}`,
@@ -2549,7 +2680,73 @@
       }
     }
   });
-  document.getElementById('gotyPickSearch').oninput = (e) => renderGotyPickerList(e.target.value);
+  // GOTY Drag & Drop reordering (within a year or across years)
+  let gotyDragSrc = null;
+  const gotyTlEl = document.getElementById('gotyTimelineList');
+  if (gotyTlEl) {
+    gotyTlEl.addEventListener('dragstart', (e) => {
+      const slot = e.target.closest('.goty-slot[draggable="true"]');
+      if (!slot) return;
+      gotyDragSrc = {
+        year: slot.getAttribute('data-goty-slot-y'),
+        idx: Number(slot.getAttribute('data-goty-slot-i')),
+      };
+      slot.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', `${gotyDragSrc.year}:${gotyDragSrc.idx}`);
+      }
+    });
+    gotyTlEl.addEventListener('dragover', (e) => {
+      if (!gotyDragSrc) return;
+      const slot = e.target.closest('.goty-slot[data-goty-slot-y]');
+      if (!slot) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      gotyTlEl.querySelectorAll('.goty-slot.drag-over-slot').forEach((s) => { if (s !== slot) s.classList.remove('drag-over-slot'); });
+      slot.classList.add('drag-over-slot');
+    });
+    gotyTlEl.addEventListener('dragleave', (e) => {
+      const slot = e.target.closest('.goty-slot[data-goty-slot-y]');
+      if (slot && !slot.contains(e.relatedTarget)) slot.classList.remove('drag-over-slot');
+    });
+    gotyTlEl.addEventListener('dragend', () => {
+      gotyDragSrc = null;
+      gotyTlEl.querySelectorAll('.goty-slot.dragging, .goty-slot.drag-over-slot').forEach((s) => s.classList.remove('dragging', 'drag-over-slot'));
+    });
+    gotyTlEl.addEventListener('drop', async (e) => {
+      if (!gotyDragSrc) return;
+      const targetSlot = e.target.closest('.goty-slot[data-goty-slot-y]');
+      const src = gotyDragSrc;
+      gotyDragSrc = null;
+      gotyTlEl.querySelectorAll('.goty-slot.dragging, .goty-slot.drag-over-slot').forEach((s) => s.classList.remove('dragging', 'drag-over-slot'));
+      if (!targetSlot) return;
+      e.preventDefault();
+      const dstYr = targetSlot.getAttribute('data-goty-slot-y');
+      const dstIdx = Number(targetSlot.getAttribute('data-goty-slot-i'));
+      if (src.year === dstYr && src.idx === dstIdx) return;
+      ensureGotyYear(src.year);
+      ensureGotyYear(dstYr);
+      const srcId = GT.state.goty[src.year][src.idx];
+      if (!srcId) return;
+      const dstId = GT.state.goty[dstYr][dstIdx];
+      if (src.year === dstYr) {
+        GT.state.goty[src.year][src.idx] = dstId || null;
+        GT.state.goty[dstYr][dstIdx] = srcId;
+      } else {
+        GT.state.goty[dstYr] = GT.state.goty[dstYr].map((id, i) => (id === srcId && i !== dstIdx ? null : id));
+        if (dstId) {
+          GT.state.goty[src.year] = GT.state.goty[src.year].map((id, i) => (id === dstId && i !== src.idx ? null : id));
+        }
+        GT.state.goty[src.year][src.idx] = dstId || null;
+        GT.state.goty[dstYr][dstIdx] = srcId;
+      }
+      await saveGoty();
+      showToast(GT.isDe() ? `🏆 GOTY verschoben → ${dstYr} #${dstIdx + 1}` : `🏆 GOTY moved → ${dstYr} #${dstIdx + 1}`);
+    });
+  }
+
+  document.getElementById('gotyPickSearch').oninput = debounce((e) => renderGotyPickerList(e.target.value), 90);
   document.getElementById('gotyPickList').addEventListener('click', async (e) => {
     const row = e.target.closest('[data-goty-choose]');
     if (!row) return;
@@ -2559,7 +2756,7 @@
   });
 
   // Command Palette input
-  document.getElementById('cmdPaletteInput').addEventListener('input', (e) => renderCmdPalette(e.target.value));
+  document.getElementById('cmdPaletteInput').addEventListener('input', debounce((e) => renderCmdPalette(e.target.value), 90));
   document.getElementById('cmdPaletteInput').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' && cmdItems.length) { e.preventDefault(); setCmdActiveIdx((cmdActiveIdx + 1) % cmdItems.length); }
     else if (e.key === 'ArrowUp' && cmdItems.length) { e.preventDefault(); setCmdActiveIdx((cmdActiveIdx - 1 + cmdItems.length) % cmdItems.length); }
@@ -2629,6 +2826,10 @@
     const file = imgItem.getAsFile();
     if (!file) return;
     e.preventDefault();
+    if (file.size > 15 * 1024 * 1024) {
+      showToast(GT.isDe() ? 'Cover-Bild ist zu groß (max. 15 MB).' : 'Cover image exceeds 15 MB limit.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async () => {
       const res = await window.pywebview?.api?.save_pasted_cover_dataurl?.(String(reader.result || ''), '');
@@ -2678,7 +2879,11 @@
       dpEl.classList.remove('drag-over');
       const gid = GT.selectedGameId;
       if (!gid) return;
-      const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type && f.type.startsWith('image/'));
+      const rawFiles = [...(e.dataTransfer?.files || [])].filter((f) => f.type && f.type.startsWith('image/'));
+      const files = rawFiles.filter((f) => f.size <= 25 * 1024 * 1024);
+      if (rawFiles.length > files.length) {
+        showToast(GT.isDe() ? 'Einige Bilder wurden übersprungen (über 25 MB).' : 'Skipped image(s) larger than 25 MB.');
+      }
       if (!files.length) return;
       const items = await Promise.all(files.slice(0, 20).map((f) => new Promise((resolve) => {
         const r = new FileReader();

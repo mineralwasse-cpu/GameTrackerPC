@@ -427,7 +427,10 @@
       btn_run_health: '🔍 Run Check',
       btn_clean_health: '🧹 Clean Up Orphaned Files & Dead Links',
       set_health_hint: 'Click “Run Check” to scan your library, cover cache, and screenshots.',
-      set_danger_title: '⚠️ Danger Zone',
+      set_general_behav_title: '⚙️ General, Formats & Casino',
+      set_data_tools_title: '🛠️ Data Tools',
+      stats_reset_layout: '↺ Reset Layout',
+      set_danger_title: '⚠️ Reset & Danger Zone',
       set_reset_db_lbl: 'Reset Entire Database',
       set_reset_db_desc: 'Clears all games, GOTY rankings, and sessions (automatically creates a pre_reset backup first).',
       btn_reset_db: '🗑️ Reset Database',
@@ -916,7 +919,10 @@
       btn_run_health: '🔍 Prüfung starten',
       btn_clean_health: '🧹 Verwaiste Dateien & tote Links bereinigen',
       set_health_hint: 'Klicke auf „Prüfung starten“, um Bibliothek, Cover-Cache und Screenshots zu prüfen.',
-      set_danger_title: '⚠️ Gefahrenzone',
+      set_general_behav_title: '⚙️ Allgemein, Formate & Casino',
+      set_data_tools_title: '🛠️ Daten-Werkzeuge',
+      stats_reset_layout: '↺ Layout zurücksetzen',
+      set_danger_title: '⚠️ Reset & Gefahrenzone',
       set_reset_db_lbl: 'Komplette Datenbank zurücksetzen',
       set_reset_db_desc: 'Löscht alle Spiele, GOTY-Listen und Sessions (legt vorher automatisch ein pre_reset-Backup an).',
       btn_reset_db: '🗑️ Datenbank zurücksetzen',
@@ -1081,7 +1087,18 @@
   const CHANGELOG_HTML = {
     en: `
       <div class="readme-doc">
-                                                                                <div class="changelog-entry">
+                                                                                        <div class="changelog-entry">
+          <h4>v7.6.0 — Casino Fix, GOTY Details &amp; Drag-Drop, Uniform Stats + Drag-Drop, Performance &amp; Hardening (49 Fixes)</h4>
+          <ul>
+            <li><strong>Casino Restored:</strong> Fixed the <code>casino.banIds</code> → <code>casino.bannedIds</code> crash in <code>getCasinoPool()</code> so all 5 Casino modes (Deluxe Wheel, Slot Machine, Mystery Cards, Battle Royale, 3D Dice) work seamlessly again.</li>
+            <li><strong>GOTY in Game Details &amp; Drag-and-Drop:</strong> Assign or remove Personal GOTY ranks (#1–#5 for any year) directly inside the Detail Panel with smart conflict dialogs (<strong>Swap</strong> within the same year, <strong>Insert &amp; shift down</strong>, or <strong>Replace</strong>); reorder or move slots via Drag &amp; Drop in the GOTY Hall of Fame tab.</li>
+            <li><strong>Uniform Stats Cards + Expand Modal + Drag-and-Drop:</strong> All Stats cards now share a clean uniform height (preventing <em>Spending by Year</em> from stretching neighbors), open their complete untruncated view in a modal on click, and can be freely reordered via Drag &amp; Drop (persisted in settings with a <em>Reset Layout</em> button).</li>
+            <li><strong>Reorganized Settings Menu:</strong> Grouped all visual cards at the top of <em>Appearance &amp; General</em>, introduced a dedicated <em>General, Formats &amp; Casino</em> card, moved <em>Screenshot Notifications</em> into the Screenshots card, added a <em>Data Tools</em> heading, and combined <em>Reset &amp; Danger Zone</em>.</li>
+            <li><strong>Performance &amp; SSD Engine (~90× Faster UI Reload, 4.6× Faster Saves):</strong> Replaced <code>copy.deepcopy</code> in <code>get_state_for_ui()</code> with shallow copies; switched internal DB &amp; auto-backups to compact JSON with <code>allow_nan=False</code>; cached <code>applyToDOM()</code> by language, <code>getEnrichedSessions()</code> in Analytics, <code>scopedPrice</code> in Stats, and sort keys in <code>sortGamesBySpec()</code>; added <code>decoding="async"</code>, <code>contain: layout style paint</code>, quiet background screenshot refreshes, search debouncing, <code>ZIP_STORED</code> for images in Media-ZIP exports, Registry-change-only autostart writes, and batched Scanner Auto-HLTB with offline fail-fast.</li>
+            <li><strong>Security, JSON Bridge &amp; Bug Fixes:</strong> Fixed <code>_parse_num()</code> NaN/Infinity corruption risk, non-blocking HLTB timeout (<code>shutdown(wait=False)</code>), <code>patch_game()</code> stale <code>localCover</code>, Edit Modal background tracker-hour protection, <code>toggle_pause()</code> final seconds, Web-JSON merge PC-tracker protection + BOM (<code>utf-8-sig</code>) + GOTY dedup + linear indexing, Pillow/size validation on screenshot &amp; Wrapped PNG paths, LAN-Sync 15s timeout &amp; lock safety, screenshot loop guard, Health Cleanup for all orphaned covers &amp; dead banners, card cover <code>onerror</code> fallback, fuzz-hardened settings/GOTY validation, and localized status bar &amp; toasts.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.5.0 — SSD Protection, Hardened Security, Offline Fail-Fast &amp; Tracker Overhaul (56 Fixes)</h4>
           <ul>
             <li><strong>SSD &amp; PC Efficiency:</strong> Added payload-hash deduplication in <code>save()</code>, dirty-only <code>exit</code> auto-backups, unchanged window-geometry skip, zero-<code>mkdir</code> cached <code>get_backup_info()</code>, startup write-probe skip for existing standard DBs, batched saves in HLTB batch (every 15) &amp; multi-screenshot imports, blocking <code>accept()</code> in Single-Instance wake listener (zero 1s CPU wakeups), and smart <code>setup_and_run.bat</code> dependency caching.</li>
@@ -1192,7 +1209,18 @@
     `,
     de: `
       <div class="readme-doc">
-                                                                                <div class="changelog-entry">
+                                                                                        <div class="changelog-entry">
+          <h4>v7.6.0 — Casino-Fix, GOTY-Details &amp; Drag-&amp;-Drop, Gleichmäßige Stats + Drag-&amp;-Drop, Speed &amp; Härtung (49 Fixes)</h4>
+          <ul>
+            <li><strong>Casino wiederhergestellt:</strong> Tippfehler <code>casino.banIds</code> → <code>casino.bannedIds</code> in <code>getCasinoPool()</code> behoben – alle 5 Casino-Modi (Glücksrad, Slot-Machine, Mystery-Karten, Battle Royale, 3D-Würfel) laufen wieder einwandfrei.</li>
+            <li><strong>GOTY in den Game Details &amp; Drag &amp; Drop:</strong> GOTY-Plätze (#1–#5 pro Jahr) direkt im Detail-Panel vergeben oder entfernen – inklusive Konfliktdialog (<strong>Tauschen</strong> im selben Jahr, <strong>Einschieben &amp; nach unten verschieben</strong> oder <strong>Überschreiben</strong>); Plätze im GOTY-Reiter jetzt frei per Drag &amp; Drop sortierbar.</li>
+            <li><strong>Einheitliche Stats-Karten + Vollansicht + Drag &amp; Drop:</strong> Alle Statistik-Karten haben nun eine einheitliche Höhe (<em>Ausgaben pro Jahr</em> zieht Nachbarkarten nicht mehr in die Länge), öffnen per Klick die ungekürzte Detailansicht im Modal und lassen sich frei per Drag &amp; Drop anordnen (dauerhaft gespeichert inkl. <em>Layout zurücksetzen</em>).</li>
+            <li><strong>Aufgeräumtes Settings-Menü:</strong> Alle Optik-Karten oben unter <em>Aussehen &amp; Allgemein</em> gebündelt, eigene Karte <em>Allgemein, Formate &amp; Casino</em>, <em>Screenshot-Benachrichtigungen</em> direkt bei den Windows-11-Screenshots, klare Überschrift <em>Daten-Werkzeuge</em> und vereinte <em>Reset &amp; Gefahrenzone</em>.</li>
+            <li><strong>Performance- &amp; SSD-Turbo (~90× schnellerer UI-Reload, 4,6× schnelleres Speichern):</strong> Flache Kopie in <code>get_state_for_ui()</code> statt <code>copy.deepcopy</code>; kompaktes JSON + <code>allow_nan=False</code> für interne DB &amp; Auto-Backups; Sprach-Cache in <code>applyToDOM()</code>, Session-Cache in Analytics, vorab berechnete Sortier-/Stats-Werte, <code>decoding="async"</code>, <code>contain: layout style paint</code>, ruhige Hintergrund-Screenshot-Updates, Such-Debounce, <code>ZIP_STORED</code> für Bilder im Media-ZIP, Registry-Schreibschutz bei unverändertem Autostart sowie gebündeltes Scanner-Auto-HLTB mit Offline-Abbruch.</li>
+            <li><strong>Sicherheit, JSON-Bridge &amp; Bugfixes:</strong> <code>NaN</code>/<code>Infinity</code>-Schutz in <code>_parse_num()</code>, nicht-blockierender HLTB-Timeout, <code>patch_game()</code>-<code>localCover</code>-Fix, Tracker-Minuten-Schutz im Edit-Modal, Restsekunden bei <code>toggle_pause()</code>, Web-JSON-Merge schützt PC-Tracker-Stunden + UTF-8-BOM (<code>utf-8-sig</code>) + GOTY-Duplikatschutz + linearer Index, Pillow-/Größenprüfung für Screenshot-Imports &amp; Wrapped-PNG, LAN-Sync-Timeout &amp; Lock-Schutz, Screenshot-Endlosschleifen-Schutz, Health-Cleanup räumt alle verwaisten Cover &amp; Banner auf, reparierter Cover-<code>onerror</code>-Fallback, Fuzz-gehärtete Settings-/GOTY-Validierung sowie lokalisierte Statusleiste &amp; Toasts.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.5.0 — SSD-Schonung, Sicherheits-Härtung, Offline-Schutz &amp; Tracker-Upgrade (56 Fixes)</h4>
           <ul>
             <li><strong>SSD- &amp; PC-Schonung:</strong> SHA-1-Hash-Deduplizierung in <code>save()</code> (schreibt niemals identische JSON-Daten neu), <code>exit</code>-Backups nur bei echten Änderungen, kein <code>save()</code> bei unveränderter Fenstergeometrie, Cache-Check vor <code>mkdir()</code> in <code>get_backup_info()</code>, kein Start-Schreibtest bei vorhandener Standard-DB, gebündeltes Speichern im HLTB-Batch (alle 15) &amp; beim Mehrfach-Screenshot-Import, blockierendes <code>accept()</code> ohne 1-Sek.-CPU-Wakeups sowie schnelles <code>setup_and_run.bat</code> mit <code>requirements.txt</code>-Prüfung.</li>
@@ -1319,8 +1347,11 @@
       }
       return s;
     },
-    applyToDOM() {
+    _lastAppliedLang: null,
+    applyToDOM(force = false) {
       const lang = this.getLang();
+      if (!force && this._lastAppliedLang === lang) return;
+      this._lastAppliedLang = lang;
       document.documentElement.lang = lang;
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         el.textContent = this.t(el.getAttribute('data-i18n'));

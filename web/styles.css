@@ -1308,3 +1308,201 @@ body.resizing-detail #detailPanel { transition: none !important; }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ============================================================================
+   v7.6 Glass GPU Containment, Uniform Stats Cards + DnD, GOTY DnD & Detail GOTY
+   ============================================================================ */
+.game-card {
+  contain: layout style paint;
+}
+[data-bg-glass="0"] .game-card,
+[data-bg-glass="0"] .stat-card,
+[data-bg-glass="0"] .an-card,
+[data-bg-glass="0"] .set-card,
+[data-bg-glass="0"] .toolbar-card,
+[data-bg-glass="0"] .kpi,
+[data-bg-glass="0"] .goty-year-block,
+[data-bg-glass="0"] #detailPanel,
+[data-bg-glass="0"] .stats-filter-bar {
+  backdrop-filter: none !important;
+}
+
+/* Uniform height Stats Grid Cards + Expandable Overflow + Drag & Drop */
+.stats-grid {
+  align-items: stretch;
+}
+.stat-card {
+  height: 312px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  transition: border-color .16s ease, transform .14s ease, opacity .14s ease, box-shadow .16s ease;
+}
+.stat-card-head {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+.stat-card-head-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.stat-card-head-left h3 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--muted);
+  cursor: grab;
+  font-size: .82rem;
+  letter-spacing: -1px;
+  flex-shrink: 0;
+  user-select: none;
+  opacity: .55;
+  transition: opacity .15s ease, background .15s ease, color .15s ease;
+}
+.stat-card:hover .stat-drag-handle {
+  opacity: 1;
+}
+.stat-drag-handle:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.stat-drag-handle:active {
+  cursor: grabbing;
+}
+.stat-card.dragging {
+  opacity: .42;
+  transform: scale(.985);
+}
+.stat-card.drag-over-card {
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 50%, transparent), 0 8px 24px rgba(0, 0, 0, .35);
+}
+.stat-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stat-card-body.is-clipped::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--panel) 92%);
+}
+[data-bg-glass="1"] .stat-card-body.is-clipped::after {
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--panel) 92%, var(--bg-deep)) 94%);
+}
+.stat-expand-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* GOTY Drag & Drop Slots */
+.goty-slot[draggable="true"] {
+  cursor: grab;
+  transition: border-color .14s ease, background .14s ease, opacity .14s ease, transform .12s ease;
+}
+.goty-slot[draggable="true"]:active {
+  cursor: grabbing;
+}
+.goty-drag-handle {
+  color: var(--muted);
+  font-size: .8rem;
+  letter-spacing: -1px;
+  opacity: .55;
+  user-select: none;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+.goty-slot:hover .goty-drag-handle {
+  opacity: 1;
+  color: var(--text);
+}
+.goty-slot.dragging {
+  opacity: .42;
+}
+.goty-slot.drag-over-slot {
+  border-color: var(--gold) !important;
+  background: color-mix(in srgb, var(--gold) 14%, var(--panel-2)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent);
+}
+
+/* Detail Panel GOTY Assignment Box */
+.dp-goty-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel-2) 88%, var(--gold) 4%);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, var(--gold) 25%);
+}
+.dp-goty-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.dp-goty-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 197, 66, .16);
+  border: 1px solid rgba(245, 197, 66, .45);
+  color: var(--gold);
+  font-size: .74rem;
+  font-weight: 700;
+}
+.dp-goty-chip button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: .72rem;
+  opacity: .75;
+}
+.dp-goty-chip button:hover {
+  opacity: 1;
+  color: #fca5a5;
+}
+.dp-goty-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dp-goty-form input[type="number"] {
+  width: 76px;
+  padding: 4px 7px;
+  font-size: .8rem;
+}
+.dp-goty-form select {
+  padding: 4px 7px;
+  font-size: .8rem;
+}

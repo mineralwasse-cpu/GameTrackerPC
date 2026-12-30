@@ -267,6 +267,7 @@
             <option value="all">All Launchers</option>
           </select>
           <span class="pill" id="statsFilterCount" style="margin-left:auto;">0</span>
+          <button class="small ghost" id="btnStatsResetOrder" type="button" data-i18n="stats_reset_layout" title="Reset card order">↺ Reset Layout</button>
         </div>
         <div class="stats-grid" id="statsGrid"></div>
       </section>
@@ -413,19 +414,6 @@
 
                 <div class="set-row">
                   <div class="set-row-info">
-                    <span class="set-row-title" data-i18n="set_lang_lbl">Language / Sprache</span>
-                    <span class="set-row-desc" data-i18n="set_lang_desc">First launch defaults to English; switches UI, Tray, notifications &amp; exports live.</span>
-                  </div>
-                  <div class="set-row-ctrl">
-                    <select id="setLang">
-                      <option value="en">English (Default)</option>
-                      <option value="de">Deutsch</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="set-row">
-                  <div class="set-row-info">
                     <span class="set-row-title" data-i18n="set_density_lbl">UI Scaling / Density</span>
                     <span class="set-row-desc" data-i18n="set_density_desc">Adjust spacing and font scale for 1080p, 1440p, or 4K monitors.</span>
                   </div>
@@ -436,85 +424,6 @@
                       <option value="large" data-i18n="set_density_large">Large (comfortable)</option>
                     </select>
                   </div>
-                </div>
-
-                <div class="set-row">
-                  <div class="set-row-info">
-                    <span class="set-row-title" data-i18n="set_playtime_fmt_lbl">Playtime Format</span>
-                    <span class="set-row-desc" data-i18n="set_playtime_fmt_desc">Display hours as decimals (125.5 h) or hours &amp; minutes (125h 30m).</span>
-                  </div>
-                  <div class="set-row-ctrl">
-                    <select id="dsPlaytimeFormat" data-autosave-ds>
-                      <option value="decimal" data-i18n="pt_fmt_decimal">Decimal Hours (125.5 h)</option>
-                      <option value="hm" data-i18n="pt_fmt_hm">Hours &amp; Minutes (125h 30m)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="set-row">
-                  <div class="set-row-info">
-                    <span class="set-row-title" data-i18n="set_currency_lbl">Currency Symbol</span>
-                    <span class="set-row-desc" data-i18n="set_currency_desc">Displayed across Library, Stats, Casino, CSV &amp; HTML exports.</span>
-                  </div>
-                  <div class="set-row-ctrl">
-                    <select id="dsCurrency" data-autosave-ds>
-                      <option value="€">€ (Euro)</option>
-                      <option value="$">$ (USD)</option>
-                      <option value="£">£ (GBP)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="set-row">
-                  <div class="set-row-info">
-                    <span class="set-row-title" data-i18n="set_startview_lbl">Default Startup View</span>
-                    <span class="set-row-desc" data-i18n="set_startview_desc">Choose which screen opens automatically when launching the app.</span>
-                  </div>
-                  <div class="set-row-ctrl">
-                    <select id="dsStartView" data-autosave-ds>
-                      <option value="library" data-i18n="nav_library">Library</option>
-                      <option value="backlog" data-i18n="nav_backlog">Backlog</option>
-                      <option value="casino" data-i18n="nav_casino">Casino</option>
-                      <option value="stats" data-i18n="nav_stats">Stats</option>
-                      <option value="analytics" data-i18n="nav_analytics">Session Analytics</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div class="set-card">
-                <div class="set-card-head"><h3 data-i18n="set_win_title">🖥️ Windows &amp; System Tray</h3></div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_autostart_lbl">Start with Windows</span><span class="set-row-desc" data-i18n="set_win_autostart_desc">Launches automatically in the current user account (no admin rights needed).</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="dsAutostart" data-autosave-ds /><span class="gt-switch-track"></span></label>
-                </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_startmin_lbl">Start minimized to System Tray</span><span class="set-row-desc" data-i18n="set_win_startmin_desc">Opens silently in the background taskbar tray.</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="dsStartMin" data-autosave-ds /><span class="gt-switch-track"></span></label>
-                </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_minclose_lbl">Minimize to System Tray on Close (“×”)</span><span class="set-row-desc" data-i18n="set_win_minclose_desc">Keeps Auto-Tracker and Win+Shift+S watcher alive when closing the window.</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="dsMinOnClose" data-autosave-ds /><span class="gt-switch-track"></span></label>
-                </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_notif_lbl">Session Notifications</span><span class="set-row-desc" data-i18n="set_win_notif_desc">Show a Windows toast when a tracked game session is saved.</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="dsNotifAll" data-autosave-ds /><span class="gt-switch-track"></span></label>
-                </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_notifshot_lbl">Screenshot Notifications</span><span class="set-row-desc" data-i18n="set_win_notifshot_desc">Show a Windows toast when Win+Shift+S is captured into a game.</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="dsNotifShot" data-autosave-ds /><span class="gt-switch-track"></span></label>
-                </div>
-              </div>
-
-              <div class="set-card">
-                <div class="set-card-head"><h3 data-i18n="set_casino_prefs_title">🎰 Casino Preferences</h3></div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_casino_sound_lbl">Casino Sound Effects</span><span class="set-row-desc" data-i18n="set_casino_sound_desc">Web-Audio synth sounds for Wheel pins, Slot reels, Cards, and Jackpot.</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="setSoundEnabled" /><span class="gt-switch-track"></span></label>
-                </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_casino_confetti_lbl">Jackpot Confetti Burst</span><span class="set-row-desc" data-i18n="set_casino_confetti_desc">Show celebratory confetti particles when a winner is drawn.</span></div>
-                  <label class="gt-switch"><input type="checkbox" id="dsCasinoConfetti" data-autosave-ds /><span class="gt-switch-track"></span></label>
                 </div>
               </div>
 
@@ -579,6 +488,90 @@
                 <div class="set-row">
                   <div class="set-row-info"><span class="set-row-title" data-i18n="set_card_year_lbl">Show Release Year</span><span class="set-row-desc" data-i18n="set_card_year_desc">Display the release year badge on game cards.</span></div>
                   <label class="gt-switch"><input type="checkbox" id="dsCardShowYear" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_general_behav_title">⚙️ General, Formats &amp; Casino</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_lang_lbl">Language / Sprache</span>
+                    <span class="set-row-desc" data-i18n="set_lang_desc">First launch defaults to English; switches UI, Tray, notifications &amp; exports live.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="setLang">
+                      <option value="en">English (Default)</option>
+                      <option value="de">Deutsch</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_playtime_fmt_lbl">Playtime Format</span>
+                    <span class="set-row-desc" data-i18n="set_playtime_fmt_desc">Display hours as decimals (125.5 h) or hours &amp; minutes (125h 30m).</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsPlaytimeFormat" data-autosave-ds>
+                      <option value="decimal" data-i18n="pt_fmt_decimal">Decimal Hours (125.5 h)</option>
+                      <option value="hm" data-i18n="pt_fmt_hm">Hours &amp; Minutes (125h 30m)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_currency_lbl">Currency Symbol</span>
+                    <span class="set-row-desc" data-i18n="set_currency_desc">Displayed across Library, Stats, Casino, CSV &amp; HTML exports.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsCurrency" data-autosave-ds>
+                      <option value="€">€ (Euro)</option>
+                      <option value="$">$ (USD)</option>
+                      <option value="£">£ (GBP)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_startview_lbl">Default Startup View</span>
+                    <span class="set-row-desc" data-i18n="set_startview_desc">Choose which screen opens automatically when launching the app.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsStartView" data-autosave-ds>
+                      <option value="library" data-i18n="nav_library">Library</option>
+                      <option value="backlog" data-i18n="nav_backlog">Backlog</option>
+                      <option value="casino" data-i18n="nav_casino">Casino</option>
+                      <option value="stats" data-i18n="nav_stats">Stats</option>
+                      <option value="analytics" data-i18n="nav_analytics">Session Analytics</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_casino_sound_lbl">Casino Sound Effects</span><span class="set-row-desc" data-i18n="set_casino_sound_desc">Web-Audio synth sounds for Wheel pins, Slot reels, Cards, and Jackpot.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="setSoundEnabled" /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_casino_confetti_lbl">Jackpot Confetti Burst</span><span class="set-row-desc" data-i18n="set_casino_confetti_desc">Show celebratory confetti particles when a winner is drawn.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCasinoConfetti" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_win_title">🖥️ Windows &amp; System Tray</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_autostart_lbl">Start with Windows</span><span class="set-row-desc" data-i18n="set_win_autostart_desc">Launches automatically in the current user account (no admin rights needed).</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsAutostart" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_startmin_lbl">Start minimized to System Tray</span><span class="set-row-desc" data-i18n="set_win_startmin_desc">Opens silently in the background taskbar tray.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsStartMin" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_minclose_lbl">Minimize to System Tray on Close (“×”)</span><span class="set-row-desc" data-i18n="set_win_minclose_desc">Keeps Auto-Tracker and Win+Shift+S watcher alive when closing the window.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsMinOnClose" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_notif_lbl">Session Notifications</span><span class="set-row-desc" data-i18n="set_win_notif_desc">Show a Windows toast when a tracked game session is saved.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsNotifAll" data-autosave-ds /><span class="gt-switch-track"></span></label>
                 </div>
               </div>
             </div>
@@ -709,6 +702,10 @@
                 <div class="set-row">
                   <div class="set-row-info"><span class="set-row-title" data-i18n="set_shots_watch_lbl">Capture Screenshots During Active Sessions</span><span class="set-row-desc" data-i18n="set_shots_watch_desc">Watches your Windows Screenshots folder passively while playing.</span></div>
                   <label class="gt-switch"><input type="checkbox" id="dsShotWatch" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_notifshot_lbl">Screenshot Notifications</span><span class="set-row-desc" data-i18n="set_win_notifshot_desc">Show a Windows toast when Win+Shift+S is captured into a game.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsNotifShot" data-autosave-ds /><span class="gt-switch-track"></span></label>
                 </div>
                 <div class="set-row">
                   <div class="set-row-info"><span class="set-row-title" data-i18n="set_shots_mode_lbl">File Behavior</span><span class="set-row-desc" data-i18n="set_shots_mode_desc">Copy keeps your original snip in Windows Pictures; Move keeps it only inside GameTracker.</span></div>
@@ -872,6 +869,7 @@
               </div>
 
               <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_data_tools_title">🛠️ Data Tools</h3></div>
                 <div class="set-row">
                   <div class="set-row-info">
                     <span class="set-row-title" data-i18n="set_backfill_dates_title">📅 Backfill Purchase Dates from Release Date</span>
@@ -883,7 +881,8 @@
                 </div>
               </div>
 
-              <div class="set-card">
+              <div class="set-card danger-card">
+                <div class="set-card-head"><h3 style="color:#fca5a5;" data-i18n="set_danger_title">⚠️ Reset &amp; Danger Zone</h3></div>
                 <div class="set-row">
                   <div class="set-row-info">
                     <span class="set-row-title" data-i18n="set_reset_settings_title">Reset Settings to Defaults</span>
@@ -893,10 +892,6 @@
                     <button class="warn small" id="btnResetSettingsOnly" type="button" data-i18n="btn_reset_settings">↩️ Reset Settings</button>
                   </div>
                 </div>
-              </div>
-
-              <div class="set-card danger-card">
-                <div class="set-card-head"><h3 style="color:#fca5a5;" data-i18n="set_danger_title">⚠️ Danger Zone</h3></div>
                 <div class="set-row">
                   <div class="set-row-info">
                     <span class="set-row-title" data-i18n="set_reset_db_lbl">Reset Entire Database</span>
@@ -916,7 +911,7 @@
                   <img src="logo.png" alt="Rado GameTracker Logo" />
                   <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
                     <div style="font-size:1.15rem;font-weight:800;">GameTracker PC — Rado Edition</div>
-                    <div class="small-text muted" id="helpVersionLine">v7.5.0</div>
+                    <div class="small-text muted" id="helpVersionLine">v7.6.0</div>
                     <div class="inline-row" style="margin-top:4px;">
                       <button class="small ghost" data-action="open-data-dir" type="button">📁 Data</button>
                       <button class="small ghost" data-action="open-backup-dir" type="button">🗂️ Backups</button>
@@ -1274,6 +1269,20 @@
   </div>
 </div>
 
+<!-- Full Stat Card Detail Modal (v7.6) -->
+<div class="modal-backdrop" id="statDetailModal">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-head">
+      <h2 id="statDetailModalTitle">Details</h2>
+      <button class="small ghost" data-close="statDetailModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="stat-expand-modal-body" id="statDetailModalBody"></div>
+    </div>
+    <div class="modal-foot"><button class="ghost small" data-close="statDetailModal" type="button" data-i18n="btn_close">Close</button></div>
+  </div>
+</div>
+
 <!-- GOTY Game Picker Modal -->
 <div class="modal-backdrop" id="gotyPickModal">
   <div class="modal" style="max-width:500px;">
@@ -1312,6 +1321,7 @@
     </div>
     <div class="modal-foot">
       <button class="ghost small" id="ndCancelBtn" type="button" data-i18n="btn_cancel">Cancel</button>
+      <button class="warn small" id="ndAltBtn" type="button" style="display:none;">Alt</button>
       <button class="primary small" id="ndOkBtn" type="button">OK</button>
     </div>
   </div>

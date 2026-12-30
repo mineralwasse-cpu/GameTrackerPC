@@ -68,6 +68,8 @@ class LanSyncServer:
             expires_ref = time.time() + timeout_sec
 
             class SyncHandler(BaseHTTPRequestHandler):
+                timeout = 15
+
                 def log_message(self, format, *args):
                     pass
 
@@ -120,8 +122,9 @@ class LanSyncServer:
                         logger.log("LANSync", "iPhone/Browser downloaded Web-JSON")
                         return
 
-                    games_cnt = len(storage_ref.state.get("games", []))
-                    is_de = storage_ref.state.get("lang", "en") == "de"
+                    with storage_ref._lock:
+                        games_cnt = len(storage_ref.state.get("games", []))
+                        is_de = storage_ref.state.get("lang", "en") == "de"
                     l_title = "GameTracker WLAN-Sync" if is_de else "GameTracker Wi-Fi Sync"
                     l_sub = f"Direkte Verbindung zu deinem PC im lokalen Heimnetz ({games_cnt} Spiele bereit)." if is_de else f"Direct local network connection to your PC ({games_cnt} games ready)."
                     l_s1 = "1. PC → iPhone (Web-JSON laden)" if is_de else "1. PC → iPhone (Download Web-JSON)"
@@ -190,7 +193,7 @@ async function uploadJson(){{
                         if length <= 0 or length > 25 * 1024 * 1024:
                             self._send_json(400, {"ok": False, "error": "Invalid file size"})
                             return
-                        raw = self.rfile.read(length).decode("utf-8")
+                        raw = self.rfile.read(length).decode("utf-8-sig")
                         data = json.loads(raw)
                         res = storage_ref.merge_web_json_payload(data)
                         if res.get("ok") and on_import_ref:

@@ -6,6 +6,7 @@ import hashlib
 import html as html_lib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -18,7 +19,7 @@ import ipaddress
 import socket
 import urllib.parse
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.logger import logger
 from core.win_utils import (
@@ -106,6 +107,7 @@ DEFAULT_DESKTOP_SETTINGS = {
     "reduceAnimations": False,
     "protectWeeklyBackups": True,
     "ignoredProcesses": DEFAULT_IGNORED_PROCESSES,
+    "statsCardOrder": [],
     "windowState": dict(DEFAULT_WINDOW_STATE),
 }
 
@@ -232,7 +234,8 @@ def _csv_safe_cell(val: Any) -> Any:
 
 def _parse_num(val: Any) -> float:
     if isinstance(val, (int, float)):
-        return float(val) if val == val else 0.0
+        f = float(val)
+        return f if math.isfinite(f) else 0.0
     s = str(val or "").strip()
     if not s:
         return 0.0
@@ -244,9 +247,32 @@ def _parse_num(val: Any) -> float:
     else:
         s = s.replace(",", ".")
     try:
-        return float(s)
+        f = float(s)
+        return f if math.isfinite(f) else 0.0
     except Exception:
         return 0.0
+
+
+def _safe_int(val: Any, default: int) -> int:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        f = float(val)
+        if not math.isfinite(f):
+            return default
+        return int(round(f))
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val: Any, default: float) -> float:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        f = float(val)
+        return f if math.isfinite(f) else default
+    except (TypeError, ValueError):
+        return default
 
 
 def _has_numeric(val: Any) -> bool:
@@ -412,7 +438,6 @@ def _game_total_price(g: Dict[str, Any]) -> float:
 class Storage:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._active_game_id_provider: Optional[Callable[[], Optional[str]]] = None
         self._undo_stack: Dict[str, Dict[str, Any]] = {}
         self._cover_color_cache: Dict[str, Tuple[int, int, str]] = {}
         self._backup_info_cache: Optional[Tuple[str, bool, Dict[str, Any]]] = None
@@ -430,9 +455,6 @@ class Storage:
         self.state: Dict[str, Any] = self._default_state()
         self.load()
         logger.log("Storage", f"Active storage [{self.storage_mode}]: {self.data_dir}")
-
-    def set_active_game_provider(self, provider: Callable[[], Optional[str]]) -> None:
-        self._active_game_id_provider = provider
 
     @staticmethod
     def _default_state() -> Dict[str, Any]:
@@ -639,7 +661,7 @@ class Storage:
                         if isinstance(g, dict) and not g.get("deletedAt")
                     ]
                     self._last_saved_hash = hashlib.sha1(
-                        json.dumps(self.state, ensure_ascii=False, indent=2).encode("utf-8")
+                        json.dumps(self.state, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
                     ).hexdigest()
                     self._dirty_since_backup = False
             except Exception as exc:
@@ -658,7 +680,7 @@ class Storage:
     def save(self) -> None:
         """Thread-safe atomic write with payload-hash deduplication & Windows rename retry."""
         with self._lock:
-            payload = json.dumps(self.state, ensure_ascii=False, indent=2)
+            payload = json.dumps(self.state, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
             payload_hash = hashlib.sha1(payload.encode("utf-8")).hexdigest()
             if payload_hash == self._last_saved_hash and self.db_path.exists():
                 return
@@ -689,7 +711,7 @@ class Storage:
 
     def get_state_for_ui(self) -> Dict[str, Any]:
         with self._lock:
-            snap = copy.deepcopy(self.state)
+            snap = dict(self.state)
             self.covers_dir.mkdir(parents=True, exist_ok=True)
             existing_covers = set()
             try:
@@ -699,14 +721,18 @@ class Storage:
                             existing_covers.add(entry.name)
             except OSError:
                 pass
-            for g in snap.get("games", []):
-                lc = Path(str(g.get("localCover") or "")).name
-                if not lc and str(g.get("cover") or "").startswith("local://"):
-                    lc = Path(str(g["cover"])[len("local://"):]).name
+            games_out = []
+            for g in self.state.get("games", []):
+                gcopy = dict(g)
+                lc = Path(str(gcopy.get("localCover") or "")).name
+                if not lc and str(gcopy.get("cover") or "").startswith("local://"):
+                    lc = Path(str(gcopy["cover"])[len("local://"):]).name
                 if lc and lc in existing_covers:
-                    g["localCoverUri"] = (self.covers_dir / lc).as_uri()
+                    gcopy["localCoverUri"] = (self.covers_dir / lc).as_uri()
                 else:
-                    g["localCoverUri"] = ""
+                    gcopy["localCoverUri"] = ""
+                games_out.append(gcopy)
+            snap["games"] = games_out
             return snap
 
     def get_storage_info(self) -> Dict[str, Any]:
@@ -870,12 +896,22 @@ class Storage:
                 return {"ok": True, "kind": kind, "restored": restored}
             elif kind == "delete_session":
                 sess = payload.get("session")
-                if sess:
-                    self.state.setdefault("sessions", []).append(sess)
-                    self._adjust_game_minutes_locked(sess["gameId"], float(sess.get("durationMin") or 0))
-                    self.save()
-                    logger.log("Storage", f"Undo restored session {sess.get('id')}")
-                    return {"ok": True, "kind": kind}
+                if isinstance(sess, dict):
+                    sid = sess.get("id")
+                    gid = sess.get("gameId")
+                    existing_sids = {s.get("id") for s in self.state.get("sessions", [])}
+                    target_game = next((g for g in self.state.get("games", []) if g.get("id") == gid), None)
+                    if sid not in existing_sids and target_game is not None:
+                        self.state.setdefault("sessions", []).append(sess)
+                        self._adjust_game_minutes_locked(gid, float(sess.get("durationMin") or 0))
+                        day_iso = str(sess.get("start") or "")[:10]
+                        if re.match(r"^\d{4}-\d{2}-\d{2}$", day_iso):
+                            if not target_game.get("lastPlayed") or day_iso > str(target_game.get("lastPlayed")):
+                                target_game["lastPlayed"] = day_iso
+                        self.save()
+                        logger.log("Storage", f"Undo restored session {sid}")
+                        return {"ok": True, "kind": kind}
+                    return {"ok": False, "error": "Associated game no longer exists or session already restored."}
             return {"ok": False, "error": "Unknown undo type."}
 
     def upsert_game(self, game_data: Dict[str, Any], defer_save: bool = False) -> Dict[str, Any]:
@@ -932,6 +968,10 @@ class Storage:
                 if k in ("id", "_exactMinutes", "_preTrackerHours"):
                     continue
                 merged[k] = copy.deepcopy(v)
+            if "cover" in patch and "localCover" not in patch:
+                new_cov = str(patch.get("cover") or "").strip()
+                if new_cov != str(existing.get("cover") or "").strip():
+                    merged["localCover"] = ""
             merged["id"] = gid
             merged["updatedAt"] = int(patch.get("updatedAt") or int(time.time() * 1000))
             return self.upsert_game(merged)
@@ -953,6 +993,10 @@ class Storage:
                 "gotyUpdatedAt": self.state.get("gotyUpdatedAt", 0),
             })
 
+            for rg in removed:
+                lc_name = Path(str(rg.get("localCover") or "")).name
+                if lc_name:
+                    self._cover_color_cache.pop(lc_name, None)
             self.state["games"] = [g for g in self.state["games"] if g.get("id") not in id_set]
             if removed_sessions:
                 self.state["sessions"] = [s for s in self.state.get("sessions", []) if s.get("gameId") not in id_set]
@@ -1029,7 +1073,19 @@ class Storage:
                         cleaned.append(c)
                 self.state["customLaunchers"] = cleaned
             if "goty" in partial and isinstance(partial["goty"], dict):
-                self.state["goty"] = partial["goty"]
+                clean_goty: Dict[str, List[Optional[str]]] = {}
+                for yr_k, arr in partial["goty"].items():
+                    yr_s = str(yr_k or "").strip()
+                    if not re.match(r"^(19[7-9]\d|20\d\d|2100)$", yr_s) or not isinstance(arr, list):
+                        continue
+                    slots: List[Optional[str]] = [None, None, None, None, None]
+                    seen_yr = set()
+                    for idx, val in enumerate(arr[:5]):
+                        if isinstance(val, str) and val.strip() and val.strip() not in seen_yr:
+                            slots[idx] = val.strip()
+                            seen_yr.add(val.strip())
+                    clean_goty[yr_s] = slots
+                self.state["goty"] = clean_goty
                 self.state["gotyUpdatedAt"] = int(time.time() * 1000)
             self.save()
             return {"ok": True}
@@ -1196,7 +1252,7 @@ class Storage:
             return {"ok": False, "error": "Blocked non-public cover URL"}
         try:
             opener = urllib.request.build_opener(_SafePublicRedirectHandler())
-            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.5"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.6"})
             with opener.open(req, timeout=8) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 data = resp.read(5 * 1024 * 1024)
@@ -1209,12 +1265,12 @@ class Storage:
                 ext = ".webp"
             fname = f"{url_hash}{ext}"
             target = self.covers_dir / fname
-            target.write_bytes(data)
 
             with self._lock:
                 g = next((x for x in self.state.get("games", []) if x.get("id") == game_id), None)
                 if not g or str(g.get("cover") or "").strip() != url:
                     return {"ok": False, "stale": True, "error": "Cover changed during download"}
+                target.write_bytes(data)
                 g["localCover"] = fname
                 if not defer_save:
                     self.save()
@@ -1623,19 +1679,21 @@ class Storage:
             if isinstance(parsed, dict):
                 for l in (parsed.get("customLaunchers") or []):
                     self._register_launcher_locked(l)
-                inc_key = parsed.get("rawgKey") or parsed.get("apiKey") or (parsed.get("settings") or {}).get("apiKey") or ""
+                settings_obj = parsed.get("settings") if isinstance(parsed.get("settings"), dict) else {}
+                inc_key = parsed.get("rawgKey") or parsed.get("apiKey") or settings_obj.get("apiKey") or ""
                 if inc_key and not self.state.get("rawgKey"):
                     self.state["rawgKey"] = str(inc_key).strip()
                     self.state["apiKeyUpdatedAt"] = (
-                        parsed.get("apiKeyUpdatedAt")
-                        or (parsed.get("settings") or {}).get("apiKeyUpdatedAt")
+                        _safe_int(parsed.get("apiKeyUpdatedAt"), 0)
+                        or _safe_int(settings_obj.get("apiKeyUpdatedAt"), 0)
                         or int(time.time() * 1000)
                     )
 
             added = 0
             updated = 0
             by_id = {g["id"]: g for g in self.state["games"]}
-            by_title = {g["title"].lower(): g for g in self.state["games"]}
+            id_to_idx = {g["id"]: i for i, g in enumerate(self.state["games"])}
+            by_title = {str(g.get("title") or "").lower(): g for g in self.state["games"]}
             id_map: Dict[str, str] = {}
 
             for raw in incoming_games:
@@ -1643,19 +1701,31 @@ class Storage:
                     continue
                 _, _, playtime_found = extract_hours_from_raw(raw)
                 norm = self.normalize_game_dict(raw)
-                match = by_id.get(norm["id"]) or by_title.get(norm["title"].lower())
+                match = by_id.get(norm["id"]) or by_title.get(str(norm.get("title") or "").lower())
                 if match:
                     id_map[norm["id"]] = match["id"]
-                    idx = next(i for i, x in enumerate(self.state["games"]) if x["id"] == match["id"])
-                    incoming_newer = int(norm.get("updatedAt") or 0) > int(match.get("updatedAt") or 0)
+                    idx = id_to_idx[match["id"]]
+                    inc_upd = _safe_int(norm.get("updatedAt"), 0)
+                    loc_upd = _safe_int(match.get("updatedAt"), 0)
+                    incoming_newer = inc_upd > loc_upd
                     primary = norm if incoming_newer else match
                     fallback = match if incoming_newer else norm
 
+                    tracker_ts = _safe_int(match.get("_trackerUpdatedAt"), 0)
+                    preserve_exact_min = False
                     merged_hours = primary["hours"]
                     if float(match.get("hours") or 0) == 0.0 and float(norm.get("hours") or 0) > 0.0:
                         merged_hours = norm["hours"]
                     elif incoming_newer and not playtime_found:
                         merged_hours = match["hours"]
+                        preserve_exact_min = True
+                    elif tracker_ts > 0 and float(match.get("hours") or 0) > float(norm.get("hours") or 0) and (
+                        tracker_ts >= inc_upd or "exeNames" not in raw
+                    ):
+                        merged_hours = match["hours"]
+                        preserve_exact_min = True
+                    elif not incoming_newer:
+                        preserve_exact_min = True
 
                     rel_date, rel_year = normalize_release_info(
                         primary.get("releaseDate") or fallback.get("releaseDate"),
@@ -1720,25 +1790,29 @@ class Storage:
                             if (not incoming_newer and match.get("status") == "Completed")
                             else (primary.get("completedAt") or fallback.get("completedAt") or "")
                         ),
-                        "is100Percent": bool(match.get("is100Percent") or norm.get("is100Percent")),
-                        "isEndless": bool(match.get("isEndless") or norm.get("isEndless")),
+                        "is100Percent": bool(primary.get("is100Percent")) if "is100Percent" in raw else bool(match.get("is100Percent")),
+                        "isEndless": bool(primary.get("isEndless")) if "isEndless" in raw else bool(match.get("isEndless")),
                         "localCover": (
                             match.get("localCover") or ""
                             if (primary.get("cover") or fallback.get("cover") or "") == (match.get("cover") or "")
                             else ""
                         ),
                     }, preserve_from=match)
-                    merged_game["_exactMinutes"] = round(float(merged_hours) * 60.0, 4)
+                    if preserve_exact_min and match.get("_exactMinutes") is not None:
+                        merged_game["_exactMinutes"] = match["_exactMinutes"]
+                    else:
+                        merged_game["_exactMinutes"] = round(float(merged_hours) * 60.0, 4)
                     self.state["games"][idx] = merged_game
                     by_id[match["id"]] = merged_game
-                    by_title[merged_game["title"].lower()] = merged_game
+                    by_title[str(merged_game.get("title") or "").lower()] = merged_game
                     updated += 1
                 else:
                     id_map[norm["id"]] = norm["id"]
                     norm["_exactMinutes"] = round(float(norm["hours"]) * 60.0, 4)
+                    id_to_idx[norm["id"]] = len(self.state["games"])
                     self.state["games"].append(norm)
                     by_id[norm["id"]] = norm
-                    by_title[norm["title"].lower()] = norm
+                    by_title[str(norm.get("title") or "").lower()] = norm
                     added += 1
 
             if incoming_goty is not None:
@@ -1748,15 +1822,18 @@ class Storage:
                     out: List[Optional[str]] = [None, None, None, None, None]
                     if not isinstance(arr, list):
                         return out
+                    seen_in_yr = set()
                     for idx, gid in enumerate(arr[:5]):
-                        if not gid:
+                        if not gid or not isinstance(gid, str):
                             continue
                         mapped = id_map.get(gid, gid)
-                        if mapped in valid_ids:
+                        if mapped in valid_ids and mapped not in seen_in_yr:
                             out[idx] = mapped
+                            seen_in_yr.add(mapped)
                     return out
 
-                has_explicit_ts = isinstance(parsed, dict) and int(parsed.get("gotyUpdatedAt") or 0) > 0
+                raw_goty_ts = _safe_int(parsed.get("gotyUpdatedAt"), 0) if isinstance(parsed, dict) else 0
+                has_explicit_ts = raw_goty_ts > 0
                 has_entries = any(isinstance(arr, list) and any(arr) for arr in incoming_goty.values())
                 exp_ts = 0
                 if isinstance(parsed, dict) and parsed.get("exportedAt"):
@@ -1765,8 +1842,8 @@ class Storage:
                     except Exception:
                         exp_ts = 0
 
-                incoming_ts = int(parsed.get("gotyUpdatedAt") or 0) if has_explicit_ts else (exp_ts if has_entries else 0)
-                local_ts = int(self.state.get("gotyUpdatedAt") or 0)
+                incoming_ts = raw_goty_ts if has_explicit_ts else (exp_ts if has_entries else 0)
+                local_ts = _safe_int(self.state.get("gotyUpdatedAt"), 0)
 
                 if incoming_ts > local_ts:
                     if has_explicit_ts:
@@ -1787,10 +1864,13 @@ class Storage:
                         cur = self.state.setdefault("goty", {}).setdefault(str(yr), [None, None, None, None, None])
                         while len(cur) < 5:
                             cur.append(None)
+                        cur_set = {x for x in cur if x}
                         for idx, mapped in enumerate(map_goty_arr(arr)):
-                            if mapped and not cur[idx]:
+                            if mapped and not cur[idx] and mapped not in cur_set:
                                 cur[idx] = mapped
+                                cur_set.add(mapped)
 
+            self._cover_color_cache.clear()
             self.save()
             logger.log("Storage", f"JSON Merge complete: +{added} added, {updated} updated (safety: {safety.get('file')})")
             return {
@@ -1985,6 +2065,8 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 export_db["apiKeyUpdatedAt"] = None
 
             try:
+                target_resolved = target_zip_path.resolve()
+                compressed_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".zip"}
                 with zipfile.ZipFile(target_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
                     zf.writestr(
                         "gametracker_db.json",
@@ -1992,10 +2074,17 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     )
                     if self.media_dir.exists():
                         for file_path in self.media_dir.rglob("*"):
-                            if file_path.is_file():
-                                rel = file_path.relative_to(self.data_dir)
-                                zf.write(file_path, arcname=str(rel))
-                                media_count += 1
+                            if not file_path.is_file():
+                                continue
+                            try:
+                                if file_path.resolve() == target_resolved:
+                                    continue
+                            except OSError:
+                                pass
+                            rel = file_path.relative_to(self.data_dir)
+                            ctype = zipfile.ZIP_STORED if file_path.suffix.lower() in compressed_exts else zipfile.ZIP_DEFLATED
+                            zf.write(file_path, arcname=str(rel), compress_type=ctype)
+                            media_count += 1
                 return {"ok": True, "path": str(target_zip_path), "mediaCount": media_count}
             except Exception as exc:
                 logger.log("Storage", f"Media-ZIP export failed: {exc}", "ERROR")
@@ -2091,13 +2180,16 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 gdir = self.get_game_media_dir(gid, create=False)
                 kept_media = []
                 for m in (g.get("media") or []):
-                    fpath = gdir / m.get("file", "")
-                    if fpath.exists():
+                    m_fname = Path(str(m.get("file") or "")).name
+                    fpath = (gdir / m_fname) if m_fname else None
+                    if fpath is not None and fpath.is_file():
                         referenced.add(fpath.resolve())
                         kept_media.append(m)
                     else:
                         cleaned_refs += 1
                 g["media"] = kept_media
+                if g.get("bannerMediaId") and not any(m.get("id") == g.get("bannerMediaId") for m in kept_media):
+                    g["bannerMediaId"] = ""
                 cov = str(g.get("cover") or "").strip()
                 lc = str(g.get("localCover") or "").strip()
                 eff_lc = lc or (Path(cov[len("local://"):]).name if cov.startswith("local://") else "")
@@ -2130,7 +2222,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
 
             if self.covers_dir.exists():
                 for item in list(self.covers_dir.iterdir()):
-                    if item.is_file() and item.name.startswith("custom_") and item.resolve() not in referenced_covers:
+                    if item.is_file() and item.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif") and item.resolve() not in referenced_covers:
                         try:
                             item.unlink()
                             deleted_orphans += 1
@@ -2192,19 +2284,16 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
             ds.update(self.state.get("desktopSettings", {}))
 
             if "minSessionMinutes" in partial:
-                ds["minSessionMinutes"] = max(1, min(60, int(partial["minSessionMinutes"] or 2)))
+                ds["minSessionMinutes"] = max(1, min(60, _safe_int(partial["minSessionMinutes"], ds.get("minSessionMinutes", 2))))
             if "pollIntervalSec" in partial:
-                ds["pollIntervalSec"] = max(2, min(60, int(partial["pollIntervalSec"] or 5)))
+                ds["pollIntervalSec"] = max(2, min(60, _safe_int(partial["pollIntervalSec"], ds.get("pollIntervalSec", 5))))
             if "autoSaveMinutes" in partial:
-                ds["autoSaveMinutes"] = max(1, min(60, int(partial["autoSaveMinutes"] or 5)))
+                ds["autoSaveMinutes"] = max(1, min(60, _safe_int(partial["autoSaveMinutes"], ds.get("autoSaveMinutes", 5))))
             if "autoBackupRetention" in partial:
-                ds["autoBackupRetention"] = max(1, min(200, int(partial["autoBackupRetention"] or 15)))
+                ds["autoBackupRetention"] = max(1, min(200, _safe_int(partial["autoBackupRetention"], ds.get("autoBackupRetention", 15))))
             if "autoBackupMaxMB" in partial:
-                try:
-                    mb = float(partial["autoBackupMaxMB"] or 50)
-                except Exception:
-                    mb = 50.0
-                ds["autoBackupMaxMB"] = max(1, min(5000, round(mb, 1)))
+                mb = _safe_float(partial["autoBackupMaxMB"], float(ds.get("autoBackupMaxMB", 50)))
+                ds["autoBackupMaxMB"] = max(1.0, min(5000.0, round(mb, 1)))
             if "autoBackupLimitMode" in partial:
                 lm = str(partial["autoBackupLimitMode"] or "both").strip().lower()
                 ds["autoBackupLimitMode"] = lm if lm in ("count", "size", "both") else "both"
@@ -2294,17 +2383,18 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 m = str(partial["bgLogoMode"] or "center").strip().lower()
                 ds["bgLogoMode"] = m if m in ("off", "center") else "center"
             if "bgLogoOpacity" in partial:
-                try:
-                    ds["bgLogoOpacity"] = max(0, min(20, int(round(float(partial["bgLogoOpacity"])))))
-                except (TypeError, ValueError):
-                    pass
+                ds["bgLogoOpacity"] = max(0, min(20, _safe_int(partial["bgLogoOpacity"], int(ds.get("bgLogoOpacity", 7)))))
             if "bgGlassIntensity" in partial:
-                try:
-                    gi = max(0, min(100, int(round(float(partial["bgGlassIntensity"])))))
-                    ds["bgGlassIntensity"] = gi
-                    ds["bgGlassCards"] = gi > 0
-                except (TypeError, ValueError):
-                    pass
+                gi = max(0, min(100, _safe_int(partial["bgGlassIntensity"], int(ds.get("bgGlassIntensity", 40)))))
+                ds["bgGlassIntensity"] = gi
+                ds["bgGlassCards"] = gi > 0
+            if "statsCardOrder" in partial and isinstance(partial["statsCardOrder"], list):
+                cleaned_ord = []
+                for cid in partial["statsCardOrder"][:40]:
+                    s_cid = str(cid or "").strip()
+                    if s_cid and re.match(r"^[a-zA-Z0-9_-]{1,40}$", s_cid) and s_cid not in cleaned_ord:
+                        cleaned_ord.append(s_cid)
+                ds["statsCardOrder"] = cleaned_ord
             elif "bgGlassCards" in partial:
                 gc = bool(partial["bgGlassCards"])
                 ds["bgGlassCards"] = gc
@@ -2427,7 +2517,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
             ds = self.state.get("desktopSettings", {})
             protect_weekly = bool(ds.get("protectWeeklyBackups", True))
             custom = str(ds.get("autoBackupDir") or "").strip()
-            expected_key = custom if custom else str(self.data_dir / "backups")
+            expected_key = str(Path(custom)) if custom else str(self.data_dir / "backups")
             if (
                 not force
                 and self._backup_info_cache is not None
@@ -2473,7 +2563,6 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
         with self._lock:
             if only_if_dirty and not self._dirty_since_backup:
                 return {"ok": True, "skipped": True, "reason": "unchanged"}
-        with self._lock:
             try:
                 bdir = self.get_backup_dir()
                 ts = time.strftime("%Y-%m-%d_%H-%M-%S")
@@ -2483,7 +2572,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 if target.exists():
                     fname = f"gametracker_backup_{ts}_{int(time.time() * 1000) % 1000:03d}_{safe_reason}.json"
                     target = bdir / fname
-                payload = json.dumps(self.state, ensure_ascii=False, indent=2)
+                payload = json.dumps(self.state, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
                 target.write_text(payload, encoding="utf-8")
 
                 self._dirty_since_backup = False
@@ -2538,6 +2627,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 for g in self.state["games"]
                 if isinstance(g, dict) and not g.get("deletedAt")
             ]
+            self._cover_color_cache.clear()
             self._invalidate_backup_cache_locked()
             self.save()
             logger.log("Storage", f"Restored backup: {safe_name} (safety: {safety.get('file')})")
@@ -2615,7 +2705,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 raw = base64.b64decode(m.group(2))
             except Exception:
                 continue
-            if len(raw) < 64 or len(raw) > 25 * 1024 * 1024:
+            if len(raw) < 64 or len(raw) > 25 * 1024 * 1024 or not _validate_image_bytes(raw):
                 continue
             mid = f"m_{uuid.uuid4().hex[:10]}"
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -2655,11 +2745,20 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
             ext = src.suffix.lower()
             if ext not in (".png", ".jpg", ".jpeg", ".webp"):
                 continue
+            try:
+                sz = src.stat().st_size
+                if sz < 64 or sz > 25 * 1024 * 1024:
+                    continue
+                raw_img = src.read_bytes()
+            except OSError:
+                continue
+            if not _validate_image_bytes(raw_img):
+                continue
             mid = f"m_{uuid.uuid4().hex[:10]}"
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             fname = f"drop_{ts}_{mid}{ext}"
             try:
-                shutil.copy2(src, mdir / fname)
+                (mdir / fname).write_bytes(raw_img)
             except OSError:
                 continue
             entry = {

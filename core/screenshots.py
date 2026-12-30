@@ -78,6 +78,13 @@ class ScreenshotWatcher:
             self._watched_dir = None
             logger.log("Screenshots", "Windows Screenshots folder not found", "WARN")
             return
+        try:
+            watch_dir.resolve().relative_to(self.storage.data_dir.resolve())
+            self._watched_dir = None
+            logger.log("Screenshots", f"Blocked watch folder inside app data dir: {watch_dir}", "WARN")
+            return
+        except ValueError:
+            pass
 
         self._watched_dir = watch_dir
         handler = _ScreenshotEventHandler(self._handle_candidate)

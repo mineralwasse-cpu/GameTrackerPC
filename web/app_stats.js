@@ -3,6 +3,7 @@
 
   const GT = window.GT;
   let statsRankingsCache = {};
+  let statsDetailsCache = {};
   const statsFilter = { noEndless: false, paidOnly: false, launcher: 'all' };
 
   function buildPieSVG(entries, valueFmt) {
@@ -86,6 +87,35 @@
     if (btnPaid) btnPaid.classList.toggle('active-chip', statsFilter.paidOnly);
   }
 
+  const DEFAULT_STATS_ORDER = [
+    'goty', 'backlogForecast', 'spendingByYear', 'hltbReality',
+    'launcherComparison', 'releaseEra', 'trophyDrop', 'priceRatingMatrix',
+    'bestValue', 'moneyPit', 'mostPlayed', 'mostExpensive',
+    'averagesMedians', 'ratingDist', 'completionRate', 'paidVsFree',
+    'activityByYear', 'playtimeByGenre', 'spendingByLauncher', 'insightsOutliers',
+  ];
+
+  function getOrderedStatCards(cardMap) {
+    const saved = Array.isArray(GT.state.desktopSettings?.statsCardOrder)
+      ? GT.state.desktopSettings.statsCardOrder
+      : [];
+    const seen = new Set();
+    const out = [];
+    for (const id of saved) {
+      if (cardMap[id] && !seen.has(id)) {
+        out.push(cardMap[id]);
+        seen.add(id);
+      }
+    }
+    for (const id of DEFAULT_STATS_ORDER) {
+      if (cardMap[id] && !seen.has(id)) {
+        out.push(cardMap[id]);
+        seen.add(id);
+      }
+    }
+    return out;
+  }
+
   function renderStats() {
     const allGames = GT.state.games || [];
     const esc = GT.esc;
@@ -94,10 +124,28 @@
 
     populateStatsLauncherFilter(allGames);
 
+    const activeLauncher = statsFilter.launcher;
+    // Precompute scopedCopies & scopedPrice ONCE per game for snappy stats rendering
+    const copiesCache = new Map();
+    const priceCache = new Map();
+    for (const g of allGames) {
+      const list = g.copies || [];
+      const sc = activeLauncher === 'all' ? list : list.filter((c) => (c.platform || 'Unknown') === activeLauncher);
+      copiesCache.set(g.id, sc);
+      priceCache.set(g.id, sc.reduce((s, c) => s + Math.max(0, Number(c.price) || 0), 0));
+    }
+    const scopedCopies = (g) => copiesCache.get(g.id) || [];
+    const scopedPrice = (g) => priceCache.get(g.id) || 0;
+    const scopedEph = (g) => {
+      const p = scopedPrice(g), h = Number(g.hours) || 0;
+      if (p <= 0) return 0;
+      return h > 0 ? p / h : Infinity;
+    };
+
     const games = allGames.filter((g) => {
       if (statsFilter.noEndless && g.isEndless) return false;
-      if (statsFilter.paidOnly) { const cs = statsFilter.launcher === 'all' ? (g.copies || []) : (g.copies || []).filter((c) => (c.platform || 'Unknown') === statsFilter.launcher); if (cs.reduce((s, c) => s + Math.max(0, Number(c.price) || 0), 0) <= 0) return false; }
-      if (statsFilter.launcher !== 'all' && !GT.gameLaunchersUnique(g).includes(statsFilter.launcher)) return false;
+      if (statsFilter.paidOnly && scopedPrice(g) <= 0) return false;
+      if (activeLauncher !== 'all' && !GT.gameLaunchersUnique(g).includes(activeLauncher)) return false;
       return true;
     });
 
@@ -105,28 +153,18 @@
     if (cntPill) cntPill.textContent = games.length === allGames.length ? `${allGames.length}` : `${games.length} / ${allGames.length}`;
 
     const totalHours = games.reduce((s, g) => s + (Number(g.hours) || 0), 0);
-    const activeLauncher = statsFilter.launcher;
-    const scopedCopies = (g) => {
-      const list = g.copies || [];
-      return activeLauncher === 'all' ? list : list.filter((c) => (c.platform || 'Unknown') === activeLauncher);
-    };
-    const scopedPrice = (g) => scopedCopies(g).reduce((s, c) => s + Math.max(0, Number(c.price) || 0), 0);
-    const scopedEph = (g) => {
-      const p = scopedPrice(g), h = Number(g.hours) || 0;
-      if (p <= 0) return 0;
-      return h > 0 ? p / h : Infinity;
-    };
 
     // GOTY preview
+    const allGamesById = new Map(allGames.map((g) => [g.id, g]));
     const gotyYears = Object.keys(GT.state.goty || {})
-      .filter((y) => Array.isArray(GT.state.goty[y]) && GT.state.goty[y].some((id) => id && allGames.some((g) => g.id === id)))
+      .filter((y) => Array.isArray(GT.state.goty[y]) && GT.state.goty[y].some((id) => id && allGamesById.has(id)))
       .sort((a, b) => Number(b) - Number(a));
     let latestGotyHTML = `<div class="muted small-text">${de ? 'Noch kein GOTY ausgewählt – klicken zum Starten.' : 'No GOTY picked yet — click to start your Hall of Fame.'}</div>`;
     if (gotyYears.length) {
       const ly = gotyYears[0];
       const arr = GT.state.goty[ly] || [];
       const rows = arr.slice(0, 3).map((id, i) => {
-        const g = id ? allGames.find((x) => x.id === id) : null;
+        const g = id ? allGamesById.get(id) : null;
         if (!g) return '';
         return `<div class="rank-row"><span class="rank-num">#${i + 1}</span><span class="rank-title">${esc(g.title)}</span><span class="rank-metric">${esc(GT.fmtHours(g.hours))}</span></div>`;
       }).join('');
@@ -164,12 +202,11 @@
       .sort((a, b) => (Number(b.hours) || 0) - (Number(a.hours) || 0))
       .map((g) => ({ id: g.id, title: g.title, metric: `${g.rating}/10`, sub: GT.fmtHours(g.hours) }));
 
-    // NEW 1: Backlog Time & Value Forecast ("Pile of Shame")
+    // 1. Backlog Time & Value Forecast
     const blGames = games.filter((g) => g.status === 'Backlog');
     const blEstHours = blGames.reduce((s, g) => s + (g.isEndless ? 0 : (Number(g.estimatedHours) || 0)), 0);
     const blWithEstCnt = blGames.filter((g) => !g.isEndless && Number(g.estimatedHours) > 0).length;
     const blValue = blGames.reduce((s, g) => s + scopedPrice(g), 0);
-    // Estimate yearly gaming pace from recent sessions or fallback 400h/yr
     const allSess = GT.state.sessions || [];
     const oneYrAgo = Date.now() - 365 * 86400000;
     const yrSessMin = allSess.filter((s) => {
@@ -179,7 +216,7 @@
     const paceHoursYr = yrSessMin >= 600 ? (yrSessMin / 60) : 0;
     const yearsToClear = paceHoursYr > 0 && blEstHours > 0 ? (blEstHours / paceHoursYr) : null;
 
-    // NEW 2: Spending by Year (from purchaseDate per copy)
+    // 2. Spending by Year (compact newest 6 in card preview; ALL years in full modal!)
     const spendByYear = {};
     const startedByYear = {};
     const totalCopiesByYear = {};
@@ -195,9 +232,9 @@
         }
       });
     });
-    const spYears = Object.keys(spendByYear).sort();
-    const maxSpYr = Math.max(1, ...spYears.map((y) => spendByYear[y]));
-    const spendYearHTML = spYears.length ? `<div class="bar-chart">${spYears.map((y) => {
+    const spYearsAll = Object.keys(spendByYear).sort((a, b) => Number(b) - Number(a));
+    const maxSpYr = Math.max(1, ...spYearsAll.map((y) => spendByYear[y]));
+    const buildSpendRows = (yrList) => yrList.length ? `<div class="bar-chart">${yrList.map((y) => {
       const val = spendByYear[y];
       const cnt = totalCopiesByYear[y] || 1;
       const pctStarted = Math.round(((startedByYear[y] || 0) / cnt) * 100);
@@ -207,8 +244,10 @@
         <span class="bar-val" style="font-size:.73rem;">${val.toFixed(0)} ${cur} · Ø${(val / cnt).toFixed(0)} · ${pctStarted}% ${de ? 'gest.' : 'play'}</span>
       </div>`;
     }).join('')}</div>` : `<div class="muted small-text">${de ? 'Trage beim Bearbeiten pro Kopie ein Kaufdatum ein, um Jahresausgaben zu sehen.' : 'Add an optional purchase date per copy in Edit Game to unlock yearly spending stats.'}</div>`;
+    const spendYearPreviewHTML = buildSpendRows(spYearsAll.slice(0, 6));
+    const spendYearFullHTML = buildSpendRows(spYearsAll);
 
-    // NEW 3: HLTB vs. Reality Factor (completed non-endless games with estimatedHours)
+    // 3. HLTB vs. Reality
     const hltbComp = games.filter((g) => g.status === 'Completed' && !g.isEndless && Number(g.estimatedHours) > 0 && Number(g.hours) > 0)
       .map((g) => ({ id: g.id, title: g.title, h: Number(g.hours), est: Number(g.estimatedHours), ratio: Number(g.hours) / Number(g.estimatedHours) }));
     const avgRatio = hltbComp.length ? (hltbComp.reduce((s, x) => s + x.ratio, 0) / hltbComp.length) : 0;
@@ -218,7 +257,7 @@
       id: x.id, title: x.title, metric: `${x.ratio.toFixed(2)}×`, sub: `${GT.fmtHours(x.h)} vs ~${x.est} h HLTB`
     }));
 
-    // NEW 4: Launcher Deep Comparison Table
+    // 4. Launcher Deep Comparison
     const lStatsMap = {};
     games.forEach((g) => {
       const h = Number(g.hours) || 0;
@@ -238,7 +277,7 @@
       });
     });
     const lRows = Object.values(lStatsMap).sort((a, b) => b.hours - a.hours);
-    const launcherTableHTML = lRows.length ? `
+    const buildLauncherTable = (rows) => rows.length ? `
       <div style="overflow-x:auto;">
         <table class="stats-table">
           <thead><tr>
@@ -246,7 +285,7 @@
             <th class="num">${de ? 'Zeit' : 'Hours'}</th><th class="num">Ø Rating</th>
             <th class="num">Ø ${cur}/h</th><th class="num">${de ? 'Abschluss' : 'Done'}</th>
           </tr></thead>
-          <tbody>${lRows.map((x) => {
+          <tbody>${rows.map((x) => {
             const avgR = x.rCnt ? (x.rSum / x.rCnt).toFixed(1) : '—';
             const eph = x.hours > 0 && x.spend > 0 ? `${(x.spend / x.hours).toFixed(2)}` : '—';
             const cr = x.fin > 0 ? `${Math.round((x.comp / x.fin) * 100)}%` : '—';
@@ -261,8 +300,10 @@
           }).join('')}</tbody>
         </table>
       </div>` : `<div class="muted small-text">—</div>`;
+    const launcherTablePreviewHTML = buildLauncherTable(lRows.slice(0, 6));
+    const launcherTableFullHTML = buildLauncherTable(lRows);
 
-    // NEW 5: Release Era & Decades Chart
+    // 5. Release Era & Decades
     const eraMap = {};
     games.forEach((g) => {
       const y = GT.gameReleaseYear(g);
@@ -284,7 +325,7 @@
       </div>`;
     }).join('')}</div>` : `<div class="muted small-text">—</div>`;
 
-    // NEW 6: 100% Trophy & Drop Analysis
+    // 6. 100% Trophy & Drop Analysis
     const nonEnd = games.filter((g) => !g.isEndless);
     const endlessCnt = games.length - nonEnd.length;
     const compNonEnd = nonEnd.filter((g) => g.status === 'Completed');
@@ -302,7 +343,7 @@
     });
     const topDropGenre = Object.entries(dropGenreCounts).sort((a, b) => b[1] - a[1])[0];
 
-    // NEW 7: Price vs Rating 4-Quadrant Matrix
+    // 7. Price vs Rating 4-Quadrant Matrix
     const ratedPaid = games.filter((g) => g.rating !== null && g.rating !== undefined && scopedPrice(g) > 0);
     const pThresh = 25;
     const rThresh = 8;
@@ -321,7 +362,7 @@
       mostExpensive: { title: de ? 'Teuerste Spiele' : 'Most Expensive Games', items: mostExpensive },
       lowRatedSinks: { title: de ? 'Zeitfresser mit niedrigem Rating' : 'Low-Rated Time Sinks', items: lowRatedSinks },
       hltbDiff: { title: de ? 'HLTB vs. Realität' : 'HLTB vs. Reality', items: hltbDiffItems },
-      qGem: { title: de ? `💎 Hidden Gems (<${pThresh} ${cur}, ≥${rThresh}/10)` : `💎 Hidden Gems (<${pThresh} ${cur}, ≥${rThresh}/10)`, items: toQuadItems(qGem) },
+      qGem: { title: `💎 Hidden Gems (<${pThresh} ${cur}, ≥${rThresh}/10)`, items: toQuadItems(qGem) },
       qHit: { title: de ? `🏆 Vollpreis-Hits (≥${pThresh} ${cur}, ≥${rThresh}/10)` : `🏆 Full-Price Hits (≥${pThresh} ${cur}, ≥${rThresh}/10)`, items: toQuadItems(qHit) },
       qRegret: { title: de ? `😬 Fehlkäufe (≥${pThresh} ${cur}, <${rThresh}/10)` : `😬 Regrets (≥${pThresh} ${cur}, <${rThresh}/10)`, items: toQuadItems(qRegret) },
       qCasual: { title: de ? `🎮 Kurzweilig (<${pThresh} ${cur}, <${rThresh}/10)` : `🎮 Casual (<${pThresh} ${cur}, <${rThresh}/10)`, items: toQuadItems(qCasual) },
@@ -337,8 +378,9 @@
     const freeGames = games.filter((g) => scopedPrice(g) <= 0);
     const paidHours = paidGames.reduce((s, g) => s + (Number(g.hours) || 0), 0);
     const freeHours = freeGames.reduce((s, g) => s + (Number(g.hours) || 0), 0);
-    const avgPaidPrice = paidGames.length ? paidGames.reduce((s, g) => s + scopedPrice(g), 0) / paidGames.length : 0;
-    const avgPaidEph = paidHours > 0 ? paidGames.reduce((s, g) => s + scopedPrice(g), 0) / paidHours : 0;
+    const totalPaidSpend = paidGames.reduce((s, g) => s + scopedPrice(g), 0);
+    const avgPaidPrice = paidGames.length ? totalPaidSpend / paidGames.length : 0;
+    const avgPaidEph = paidHours > 0 ? totalPaidSpend / paidHours : 0;
 
     const rCounts = Array(11).fill(0);
     games.forEach((g) => {
@@ -374,10 +416,12 @@
 
     const actMap = {};
     games.forEach((g) => { if (g.lastPlayed && /^\d{4}/.test(g.lastPlayed)) { const y = g.lastPlayed.slice(0, 4); actMap[y] = (actMap[y] || 0) + 1; } });
-    const actYears = Object.keys(actMap).sort((a, b) => Number(b) - Number(a)).slice(0, 8);
-    const maxAct = Math.max(1, ...actYears.map((y) => actMap[y]));
-    const actHTML = actYears.length ? `<div class="bar-chart">${actYears.map((y) => `
+    const actYearsAll = Object.keys(actMap).sort((a, b) => Number(b) - Number(a));
+    const maxAct = Math.max(1, ...actYearsAll.map((y) => actMap[y]));
+    const buildActRows = (yrList) => yrList.length ? `<div class="bar-chart">${yrList.map((y) => `
       <div class="bar-row"><span class="val-strong">${esc(y)}</span><div class="bar-track"><div class="bar-fill" style="width:${(actMap[y] / maxAct) * 100}%;"></div></div><span class="bar-val">${actMap[y]}</span></div>`).join('')}</div>` : `<div class="muted small-text">—</div>`;
+    const actPreviewHTML = buildActRows(actYearsAll.slice(0, 6));
+    const actFullHTML = buildActRows(actYearsAll);
 
     const genreHoursMap = {};
     const genreRatingAgg = {};
@@ -402,99 +446,148 @@
       scopedCopies(g).forEach((c) => { platformSpendMap[c.platform || 'Unknown'] = (platformSpendMap[c.platform || 'Unknown'] || 0) + (Number(c.price) || 0); });
     });
 
+    const buildFullBarList = (mapObj, fmtVal) => {
+      const entries = Object.entries(mapObj).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) return `<div class="muted small-text">—</div>`;
+      const mx = Math.max(1, entries[0][1]);
+      return `<div class="bar-chart">${entries.map(([k, v]) => `
+        <div class="bar-row" style="grid-template-columns:135px 1fr 82px;">
+          <span class="val-strong" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(k)}">${esc(k)}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${(v / mx) * 100}%;"></div></div>
+          <span class="bar-val">${fmtVal(v)}</span>
+        </div>`).join('')}</div>`;
+    };
+
     const bestRatedGenre = Object.entries(genreRatingAgg).filter(([, v]) => v.cnt >= 2).map(([n, v]) => ({ name: n, avg: v.sum / v.cnt, cnt: v.cnt })).sort((a, b) => b.avg - a.avg)[0];
     const bestValueGenre = Object.entries(genreValAgg).filter(([, v]) => v.hours >= 5 && v.spent > 0).map(([n, v]) => ({ name: n, eph: v.spent / v.hours, cnt: v.cnt })).sort((a, b) => a.eph - b.eph)[0];
     const datedGames = games.filter((g) => GT.gameReleaseYear(g) !== null).sort((a, b) => (a.releaseDate || String(a.releaseYear)).localeCompare(b.releaseDate || String(b.releaseYear)));
     const oldestGame = datedGames[0];
     const newestGame = datedGames[datedGames.length - 1];
     const viewAll = de ? 'Alle →' : 'View all →';
+    const moreHint = de ? 'Details →' : 'Expand →';
 
-    document.getElementById('statsGrid').innerHTML = `
-      <div class="stat-card clickable" id="statGotyCard"><div class="stat-card-head"><h3>🏆 Personal GOTY Hall of Fame</h3><span class="more-hint">${de ? 'Zeitstrahl →' : 'Open →'}</span></div>${latestGotyHTML}</div>
+    const backlogBody = `
+      <div class="insight-grid">
+        <div class="insight-box"><div class="lbl">${de ? 'Offene HLTB-Stunden' : 'Remaining HLTB Hours'}</div><div class="val" style="color:var(--accent);">${GT.fmtHours(blEstHours)}</div><div class="sub">${blWithEstCnt} / ${blGames.length} ${de ? 'Spiele geschätzt' : 'games estimated'}</div></div>
+        <div class="insight-box"><div class="lbl">${de ? 'Ungespielter Wert' : 'Unplayed Value'}</div><div class="val" style="color:#fcd34d;">${blValue.toFixed(2)} ${cur}</div><div class="sub">${blGames.length} Backlog-${de ? 'Titel' : 'titles'}</div></div>
+        <div class="insight-box" style="grid-column:1/-1;"><div class="lbl">${de ? 'Geschätzte Dauer bei aktuellem Tempo' : 'Est. Time to Clear (Current Pace)'}</div><div class="val">${yearsToClear ? `~${yearsToClear.toFixed(1)} ${de ? 'Jahre' : 'years'}` : (de ? 'Noch zu wenig Session-Daten' : 'Need more recent session data')}</div><div class="sub">${paceHoursYr > 0 ? `${Math.round(paceHoursYr)} h/${de ? 'Jahr' : 'yr'} (365d)` : (de ? 'Tracker sammelt Tempo automatisch' : 'Auto-Tracker builds pace automatically')}</div></div>
+      </div>`;
 
-      <div class="stat-card"><div class="stat-card-head"><h3>⏳ ${de ? 'Backlog-Prognose (Pile of Shame)' : 'Backlog Forecast (Pile of Shame)'}</h3></div>
-        <div class="insight-grid">
-          <div class="insight-box"><div class="lbl">${de ? 'Offene HLTB-Stunden' : 'Remaining HLTB Hours'}</div><div class="val" style="color:var(--accent);">${GT.fmtHours(blEstHours)}</div><div class="sub">${blWithEstCnt} / ${blGames.length} ${de ? 'Spiele geschätzt' : 'games estimated'}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? 'Ungespielter Wert' : 'Unplayed Value'}</div><div class="val" style="color:#fcd34d;">${blValue.toFixed(2)} ${cur}</div><div class="sub">${blGames.length} Backlog-${de ? 'Titel' : 'titles'}</div></div>
-          <div class="insight-box" style="grid-column:1/-1;"><div class="lbl">${de ? 'Geschätzte Dauer bei aktuellem Tempo' : 'Est. Time to Clear (Current Pace)'}</div><div class="val">${yearsToClear ? `~${yearsToClear.toFixed(1)} ${de ? 'Jahre' : 'years'}` : (de ? 'Noch zu wenig Session-Daten' : 'Need more recent session data')}</div><div class="sub">${paceHoursYr > 0 ? `${Math.round(paceHoursYr)} h/${de ? 'Jahr' : 'yr'} (365d)` : (de ? 'Tracker sammelt Tempo automatisch' : 'Auto-Tracker builds pace automatically')}</div></div>
-        </div>
+    const hltbBody = hltbComp.length ? `<div class="insight-grid">
+      <div class="insight-box"><div class="lbl">${de ? 'Dein Spielstil-Faktor' : 'Your Pace Factor'}</div><div class="val" style="color:var(--accent);">${avgRatio.toFixed(2)}×</div><div class="sub">${hltbComp.length} ${de ? 'abgeschlossene Spiele' : 'completed games'}</div></div>
+      <div class="insight-box"><div class="lbl">${de ? 'Schnellster Run' : 'Fastest Run'}</div><div class="val" style="color:#86efac;">${fastestRun.ratio.toFixed(2)}×</div><div class="sub">${esc(fastestRun.title)}</div></div>
+      <div class="insight-box" style="grid-column:1/-1;"><div class="lbl">${de ? 'Größter Zeitfresser vs. HLTB' : 'Biggest Time Stretch vs. HLTB'}</div><div class="val" style="color:#fcd34d;">${longestRun.ratio.toFixed(2)}× · ${esc(longestRun.title)}</div><div class="sub">${GT.fmtHours(longestRun.h)} vs ~${longestRun.est} h</div></div>
+    </div>` : `<div class="muted small-text">${de ? 'Schließe Spiele mit HLTB-Schätzung ab, um deinen Faktor zu sehen.' : 'Complete games with HLTB estimates to see your pace factor.'}</div>`;
+
+    const trophyBody = `
+      <div class="dual-split">
+        <div class="insight-box"><div class="lbl">🏆 ${de ? '100%-Quote (Abschlüsse)' : '100% Rate (Completed)'}</div><div class="val" style="color:#fde68a;">${comp100.length} / ${compNonEnd.length} (${pct100OfComp}%)</div><div class="sub">${de ? 'Ø bis 100%:' : 'Avg to 100%:'} ${GT.fmtHours(avgHrs100)}</div></div>
+        <div class="insight-box"><div class="lbl">🛑 ${de ? 'Abbruch-Analyse' : 'Drop Analysis'}</div><div class="val" style="color:#fca5a5;">${droppedGames.length} (${GT.fmtHours(avgDropHrs)})</div><div class="sub">${topDropGenre ? `${de ? 'Top-Genre:' : 'Top genre:'} ${esc(topDropGenre[0])} (${topDropGenre[1]})` : (de ? 'Noch keine Abbrüche' : 'No drops yet')}</div></div>
+      </div>`;
+
+    const matrixBody = `
+      <div class="quad-grid">
+        <div class="quad-box q-gem" data-open-ranking="qGem"><div class="quad-title"><span>💎 Hidden Gems</span><span class="quad-cnt">${qGem.length}</span></div><div class="quad-sub">&lt;${pThresh} ${cur} · ≥${rThresh}/10</div></div>
+        <div class="quad-box q-hit" data-open-ranking="qHit"><div class="quad-title"><span>🏆 ${de ? 'Vollpreis-Hits' : 'Full-Price Hits'}</span><span class="quad-cnt">${qHit.length}</span></div><div class="quad-sub">≥${pThresh} ${cur} · ≥${rThresh}/10</div></div>
+        <div class="quad-box q-casual" data-open-ranking="qCasual"><div class="quad-title"><span>🎮 ${de ? 'Kurzweilig' : 'Casual'}</span><span class="quad-cnt">${qCasual.length}</span></div><div class="quad-sub">&lt;${pThresh} ${cur} · &lt;${rThresh}/10</div></div>
+        <div class="quad-box q-regret" data-open-ranking="qRegret"><div class="quad-title"><span>😬 ${de ? 'Fehlkäufe' : 'Regrets'}</span><span class="quad-cnt">${qRegret.length}</span></div><div class="quad-sub">≥${pThresh} ${cur} · &lt;${rThresh}/10</div></div>
+      </div>`;
+
+    const avgMedBody = `
+      <div class="insight-grid">
+        <div class="insight-box"><div class="lbl">${de ? 'Ø Spielzeit / Spiel' : 'Avg Playtime / Game'}</div><div class="val">${GT.fmtHours(avgHours)}</div></div>
+        <div class="insight-box"><div class="lbl">${de ? 'Median-Spielzeit' : 'Median Playtime'}</div><div class="val">${GT.fmtHours(medianHours)}</div></div>
+        <div class="insight-box"><div class="lbl">${de ? 'Ø Preis (Bezahlt)' : 'Avg Price (Paid)'}</div><div class="val">${avgPaidPrice.toFixed(2)} ${cur}</div></div>
+        <div class="insight-box"><div class="lbl">${de ? `Ø ${cur}/h (Bezahlt)` : `Avg ${cur}/h (Paid)`}</div><div class="val">${avgPaidEph > 0 ? avgPaidEph.toFixed(2) + ` ${cur}/h` : '—'}</div></div>
+      </div>`;
+
+    const paidFreeBody = `
+      <div class="insight-grid">
+        <div class="insight-box"><div class="lbl">${esc(GT.t('lbl_paid'))}</div><div class="val">${paidGames.length} (${((paidGames.length / totalN) * 100).toFixed(1)}%)</div><div class="sub">${GT.fmtHours(paidHours)} (${totalHours > 0 ? ((paidHours / totalHours) * 100).toFixed(1) : '0.0'}%)</div></div>
+        <div class="insight-box"><div class="lbl">${esc(GT.t('lbl_free'))}</div><div class="val" style="color:var(--accent-2);">${freeGames.length} (${((freeGames.length / totalN) * 100).toFixed(1)}%)</div><div class="sub">${GT.fmtHours(freeHours)} (${totalHours > 0 ? ((freeHours / totalHours) * 100).toFixed(1) : '0.0'}%)</div></div>
+      </div>`;
+
+    const genrePieHTML = buildPieSVG(topWithOther(genreHoursMap), (v) => v.toFixed(0) + ' h');
+    const launcherPieHTML = buildPieSVG(topWithOther(platformSpendMap), (v) => v.toFixed(0) + ` ${cur}`);
+
+    const insightsBody = `
+      <div class="insight-grid">
+        <div class="insight-box"><div class="lbl">${de ? 'Bestes Genre (Ø Rating)' : 'Best Genre (Avg Rating)'}</div><div class="val">${bestRatedGenre ? esc(bestRatedGenre.name) : '—'}</div><div class="sub">${bestRatedGenre ? `${bestRatedGenre.avg.toFixed(2)}/10 (${bestRatedGenre.cnt})` : ''}</div></div>
+        <div class="insight-box"><div class="lbl">Best Value Genre</div><div class="val">${bestValueGenre ? esc(bestValueGenre.name) : '—'}</div><div class="sub">${bestValueGenre ? `${bestValueGenre.eph.toFixed(2)} ${cur}/h (${bestValueGenre.cnt})` : ''}</div></div>
+        <div class="insight-box"><div class="lbl">${de ? 'Ältestes Spiel' : 'Oldest Game'}</div><div class="val">${oldestGame ? esc(oldestGame.title) : '—'}</div><div class="sub">${oldestGame ? esc(oldestGame.releaseDate || oldestGame.releaseYear) : ''}</div></div>
+        <div class="insight-box"><div class="lbl">${de ? 'Neuestes Spiel' : 'Newest Game'}</div><div class="val">${newestGame ? esc(newestGame.title) : '—'}</div><div class="sub">${newestGame ? esc(newestGame.releaseDate || newestGame.releaseYear) : ''}</div></div>
       </div>
-
-      <div class="stat-card"><div class="stat-card-head"><h3>💰 ${de ? 'Ausgaben pro Jahr (Kaufdatum)' : 'Spending by Year (Purchase Date)'}</h3></div>${spendYearHTML}</div>
-
-      <div class="stat-card ${hltbDiffItems.length ? 'clickable' : ''}" ${hltbDiffItems.length ? 'data-open-ranking="hltbDiff"' : ''}>
-        <div class="stat-card-head"><h3>⏱️ ${de ? 'HLTB vs. Realität' : 'HLTB vs. Reality'}</h3>${hltbDiffItems.length ? `<span class="more-hint">${viewAll}</span>` : ''}</div>
-        ${hltbComp.length ? `<div class="insight-grid">
-          <div class="insight-box"><div class="lbl">${de ? 'Dein Spielstil-Faktor' : 'Your Pace Factor'}</div><div class="val" style="color:var(--accent);">${avgRatio.toFixed(2)}×</div><div class="sub">${hltbComp.length} ${de ? 'abgeschlossene Spiele' : 'completed games'}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? 'Schnellster Run' : 'Fastest Run'}</div><div class="val" style="color:#86efac;">${fastestRun.ratio.toFixed(2)}×</div><div class="sub">${esc(fastestRun.title)}</div></div>
-          <div class="insight-box" style="grid-column:1/-1;"><div class="lbl">${de ? 'Größter Zeitfresser vs. HLTB' : 'Biggest Time Stretch vs. HLTB'}</div><div class="val" style="color:#fcd34d;">${longestRun.ratio.toFixed(2)}× · ${esc(longestRun.title)}</div><div class="sub">${GT.fmtHours(longestRun.h)} vs ~${longestRun.est} h</div></div>
-        </div>` : `<div class="muted small-text">${de ? 'Schließe Spiele mit HLTB-Schätzung ab, um deinen Faktor zu sehen.' : 'Complete games with HLTB estimates to see your pace factor.'}</div>`}
+      <div class="stat-card-head" style="margin-top:4px;">
+        <span class="small-text muted" style="font-weight:700;">${de ? 'Zeitfresser mit niedrigem Rating (≤ 5/10)' : 'Low-Rated Time Sinks (≤ 5/10)'}</span>
+        ${lowRatedSinks.length ? `<button class="small ghost" data-open-ranking="lowRatedSinks" type="button">${viewAll}</button>` : ''}
       </div>
+      ${renderRankPreview(lowRatedSinks, 3)}`;
 
-      <div class="stat-card"><div class="stat-card-head"><h3>🖥️ ${de ? 'Launcher-Tiefenvergleich' : 'Launcher Deep Comparison'}</h3></div>${launcherTableHTML}</div>
+    const cardDefs = {
+      goty: { id: 'goty', title: '🏆 Personal GOTY Hall of Fame', body: latestGotyHTML, isGoty: true, hint: de ? 'Zeitstrahl →' : 'Open →' },
+      backlogForecast: { id: 'backlogForecast', title: `⏳ ${de ? 'Backlog-Prognose (Pile of Shame)' : 'Backlog Forecast (Pile of Shame)'}`, body: backlogBody, fullBody: backlogBody, hint: moreHint },
+      spendingByYear: { id: 'spendingByYear', title: `💰 ${de ? 'Ausgaben pro Jahr (Kaufdatum)' : 'Spending by Year (Purchase Date)'}`, body: spendYearPreviewHTML, fullBody: spendYearFullHTML, hint: spYearsAll.length > 6 ? `${viewAll} (${spYearsAll.length})` : moreHint },
+      hltbReality: { id: 'hltbReality', title: `⏱️ ${de ? 'HLTB vs. Realität' : 'HLTB vs. Reality'}`, body: hltbBody, fullBody: hltbBody, rankingKey: hltbDiffItems.length ? 'hltbDiff' : null, hint: hltbDiffItems.length ? viewAll : moreHint },
+      launcherComparison: { id: 'launcherComparison', title: `🖥️ ${de ? 'Launcher-Tiefenvergleich' : 'Launcher Deep Comparison'}`, body: launcherTablePreviewHTML, fullBody: launcherTableFullHTML, hint: lRows.length > 6 ? `${viewAll} (${lRows.length})` : moreHint },
+      releaseEra: { id: 'releaseEra', title: `📀 ${de ? 'Release-Ära & Dekaden' : 'Release Era & Decades'}`, body: eraHTML, fullBody: eraHTML, hint: moreHint },
+      trophyDrop: { id: 'trophyDrop', title: `🏆 ${de ? '100%-Trophäen & Abbruch-Analyse' : '100% Trophy & Drop Analysis'}`, body: trophyBody, fullBody: trophyBody, hint: moreHint },
+      priceRatingMatrix: { id: 'priceRatingMatrix', title: `💎 ${de ? 'Preis vs. Bewertung (Matrix)' : 'Price vs. Rating (Matrix)'}`, body: matrixBody, fullBody: matrixBody, noCardModal: true, hint: '' },
+      bestValue: { id: 'bestValue', title: `💎 Best Value (${cur}/h)`, body: renderRankPreview(bestValue), rankingKey: 'bestValue', hint: viewAll },
+      moneyPit: { id: 'moneyPit', title: `💸 Money Pit (${cur}/h)`, body: renderRankPreview(moneyPit), rankingKey: 'moneyPit', hint: viewAll },
+      mostPlayed: { id: 'mostPlayed', title: `⏱️ ${de ? 'Meistgespielt' : 'Most Played'}`, body: renderRankPreview(mostPlayed), rankingKey: 'mostPlayed', hint: viewAll },
+      mostExpensive: { id: 'mostExpensive', title: `🏷️ ${de ? 'Teuerste Spiele' : 'Most Expensive'}`, body: renderRankPreview(mostExpensive), rankingKey: 'mostExpensive', hint: viewAll },
+      averagesMedians: { id: 'averagesMedians', title: `📐 ${de ? 'Durchschnitt & Median' : 'Averages & Medians'}`, body: avgMedBody, fullBody: avgMedBody, hint: moreHint },
+      ratingDist: { id: 'ratingDist', title: `⭐ ${de ? 'Bewertungsverteilung (1–10)' : 'Rating Distribution (1–10)'}`, body: ratingBarsHTML, fullBody: ratingBarsHTML, hint: moreHint },
+      completionRate: { id: 'completionRate', title: `📈 ${de ? 'Abschluss- & Backlog-Quote' : 'Completion & Backlog Rate'}`, body: completionHTML, fullBody: completionHTML, hint: moreHint },
+      paidVsFree: { id: 'paidVsFree', title: `💳 ${de ? 'Bezahlt vs. Kostenlos' : 'Paid vs. Free'}`, body: paidFreeBody, fullBody: paidFreeBody, hint: moreHint },
+      activityByYear: { id: 'activityByYear', title: `📅 ${de ? 'Aktivität pro Jahr (Last Played)' : 'Activity by Year (Last Played)'}`, body: actPreviewHTML, fullBody: actFullHTML, hint: actYearsAll.length > 6 ? `${viewAll} (${actYearsAll.length})` : moreHint },
+      playtimeByGenre: { id: 'playtimeByGenre', title: `🧩 ${de ? 'Spielzeit nach Haupt-Genre' : 'Playtime by Primary Genre'}`, body: genrePieHTML, fullBody: `${genrePieHTML}<hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />${buildFullBarList(genreHoursMap, (v) => v.toFixed(1) + ' h')}`, hint: moreHint },
+      spendingByLauncher: { id: 'spendingByLauncher', title: `🖥️ ${de ? 'Ausgaben nach Launcher' : 'Spending by Launcher'}`, body: launcherPieHTML, fullBody: `${launcherPieHTML}<hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />${buildFullBarList(platformSpendMap, (v) => v.toFixed(2) + ' ' + cur)}`, hint: moreHint },
+      insightsOutliers: { id: 'insightsOutliers', title: `🔎 ${de ? 'Insights & Ausreißer' : 'Insights & Outliers'}`, body: insightsBody, fullBody: insightsBody, hint: moreHint },
+    };
 
-      <div class="stat-card"><div class="stat-card-head"><h3>📀 ${de ? 'Release-Ära & Dekaden' : 'Release Era & Decades'}</h3></div>${eraHTML}</div>
+    statsDetailsCache = {};
+    const ordered = getOrderedStatCards(cardDefs);
+    const dragTitle = esc(de ? 'Ziehen zum Anordnen' : 'Drag to reorder');
 
-      <div class="stat-card"><div class="stat-card-head"><h3>🏆 ${de ? '100%-Trophäen & Abbruch-Analyse' : '100% Trophy & Drop Analysis'}</h3></div>
-        <div class="dual-split">
-          <div class="insight-box"><div class="lbl">🏆 ${de ? '100%-Quote (Abschlüsse)' : '100% Rate (Completed)'}</div><div class="val" style="color:#fde68a;">${comp100.length} / ${compNonEnd.length} (${pct100OfComp}%)</div><div class="sub">${de ? 'Ø bis 100%:' : 'Avg to 100%:'} ${GT.fmtHours(avgHrs100)}</div></div>
-          <div class="insight-box"><div class="lbl">🛑 ${de ? 'Abbruch-Analyse' : 'Drop Analysis'}</div><div class="val" style="color:#fca5a5;">${droppedGames.length} (${GT.fmtHours(avgDropHrs)})</div><div class="sub">${topDropGenre ? `${de ? 'Top-Genre:' : 'Top genre:'} ${esc(topDropGenre[0])} (${topDropGenre[1]})` : (de ? 'Noch keine Abbrüche' : 'No drops yet')}</div></div>
-        </div>
-      </div>
+    const gridEl = document.getElementById('statsGrid');
+    gridEl.innerHTML = ordered.map((c) => {
+      if (c.fullBody) statsDetailsCache[c.id] = { title: c.title, html: c.fullBody };
+      const clickAttr = c.isGoty
+        ? 'id="statGotyCard"'
+        : (c.rankingKey ? `data-open-ranking="${esc(c.rankingKey)}"` : (c.noCardModal ? '' : `data-open-stat-detail="${esc(c.id)}"`));
+      const isClickable = Boolean(c.isGoty || c.rankingKey || !c.noCardModal);
+      return `
+        <div class="stat-card ${isClickable ? 'clickable' : ''}" data-stat-card-id="${esc(c.id)}" draggable="true" ${clickAttr}>
+          <div class="stat-card-head">
+            <div class="stat-card-head-left">
+              <span class="stat-drag-handle" title="${dragTitle}">⋮⋮</span>
+              <h3 title="${esc(c.title)}">${c.title}</h3>
+            </div>
+            ${c.hint ? `<span class="more-hint">${c.hint}</span>` : ''}
+          </div>
+          <div class="stat-card-body">${c.body}</div>
+        </div>`;
+    }).join('');
 
-      <div class="stat-card"><div class="stat-card-head"><h3>💎 ${de ? 'Preis vs. Bewertung (Matrix)' : 'Price vs. Rating (Matrix)'}</h3></div>
-        <div class="quad-grid">
-          <div class="quad-box q-gem" data-open-ranking="qGem"><div class="quad-title"><span>💎 Hidden Gems</span><span class="quad-cnt">${qGem.length}</span></div><div class="quad-sub">&lt;${pThresh} ${cur} · ≥${rThresh}/10</div></div>
-          <div class="quad-box q-hit" data-open-ranking="qHit"><div class="quad-title"><span>🏆 ${de ? 'Vollpreis-Hits' : 'Full-Price Hits'}</span><span class="quad-cnt">${qHit.length}</span></div><div class="quad-sub">≥${pThresh} ${cur} · ≥${rThresh}/10</div></div>
-          <div class="quad-box q-casual" data-open-ranking="qCasual"><div class="quad-title"><span>🎮 ${de ? 'Kurzweilig' : 'Casual'}</span><span class="quad-cnt">${qCasual.length}</span></div><div class="quad-sub">&lt;${pThresh} ${cur} · &lt;${rThresh}/10</div></div>
-          <div class="quad-box q-regret" data-open-ranking="qRegret"><div class="quad-title"><span>😬 ${de ? 'Fehlkäufe' : 'Regrets'}</span><span class="quad-cnt">${qRegret.length}</span></div><div class="quad-sub">≥${pThresh} ${cur} · &lt;${rThresh}/10</div></div>
-        </div>
-      </div>
-
-      <div class="stat-card clickable" data-open-ranking="bestValue"><div class="stat-card-head"><h3>💎 Best Value (${cur}/h)</h3><span class="more-hint">${viewAll}</span></div>${renderRankPreview(bestValue)}</div>
-      <div class="stat-card clickable" data-open-ranking="moneyPit"><div class="stat-card-head"><h3>💸 Money Pit (${cur}/h)</h3><span class="more-hint">${viewAll}</span></div>${renderRankPreview(moneyPit)}</div>
-      <div class="stat-card clickable" data-open-ranking="mostPlayed"><div class="stat-card-head"><h3>⏱️ ${de ? 'Meistgespielt' : 'Most Played'}</h3><span class="more-hint">${viewAll}</span></div>${renderRankPreview(mostPlayed)}</div>
-      <div class="stat-card clickable" data-open-ranking="mostExpensive"><div class="stat-card-head"><h3>🏷️ ${de ? 'Teuerste Spiele' : 'Most Expensive'}</h3><span class="more-hint">${viewAll}</span></div>${renderRankPreview(mostExpensive)}</div>
-
-      <div class="stat-card"><div class="stat-card-head"><h3>📐 ${de ? 'Durchschnitt & Median' : 'Averages & Medians'}</h3></div>
-        <div class="insight-grid">
-          <div class="insight-box"><div class="lbl">${de ? 'Ø Spielzeit / Spiel' : 'Avg Playtime / Game'}</div><div class="val">${GT.fmtHours(avgHours)}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? 'Median-Spielzeit' : 'Median Playtime'}</div><div class="val">${GT.fmtHours(medianHours)}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? 'Ø Preis (Bezahlt)' : 'Avg Price (Paid)'}</div><div class="val">${avgPaidPrice.toFixed(2)} ${cur}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? `Ø ${cur}/h (Bezahlt)` : `Avg ${cur}/h (Paid)`}</div><div class="val">${avgPaidEph > 0 ? avgPaidEph.toFixed(2) + ` ${cur}/h` : '—'}</div></div>
-        </div>
-      </div>
-
-      <div class="stat-card"><div class="stat-card-head"><h3>⭐ ${de ? 'Bewertungsverteilung (1–10)' : 'Rating Distribution (1–10)'}</h3></div>${ratingBarsHTML}</div>
-      <div class="stat-card"><div class="stat-card-head"><h3>📈 ${de ? 'Abschluss- & Backlog-Quote' : 'Completion & Backlog Rate'}</h3></div>${completionHTML}</div>
-
-      <div class="stat-card"><div class="stat-card-head"><h3>💳 ${de ? 'Bezahlt vs. Kostenlos' : 'Paid vs. Free'}</h3></div>
-        <div class="insight-grid">
-          <div class="insight-box"><div class="lbl">${esc(GT.t('lbl_paid'))}</div><div class="val">${paidGames.length} (${((paidGames.length / totalN) * 100).toFixed(1)}%)</div><div class="sub">${GT.fmtHours(paidHours)} (${totalHours > 0 ? ((paidHours / totalHours) * 100).toFixed(1) : '0.0'}%)</div></div>
-          <div class="insight-box"><div class="lbl">${esc(GT.t('lbl_free'))}</div><div class="val" style="color:var(--accent-2);">${freeGames.length} (${((freeGames.length / totalN) * 100).toFixed(1)}%)</div><div class="sub">${GT.fmtHours(freeHours)} (${totalHours > 0 ? ((freeHours / totalHours) * 100).toFixed(1) : '0.0'}%)</div></div>
-        </div>
-      </div>
-
-      <div class="stat-card"><div class="stat-card-head"><h3>📅 ${de ? 'Aktivität pro Jahr (Last Played)' : 'Activity by Year (Last Played)'}</h3></div>${actHTML}</div>
-      <div class="stat-card"><div class="stat-card-head"><h3>🧩 ${de ? 'Spielzeit nach Haupt-Genre' : 'Playtime by Primary Genre'}</h3></div>${buildPieSVG(topWithOther(genreHoursMap), (v) => v.toFixed(0) + ' h')}</div>
-      <div class="stat-card"><div class="stat-card-head"><h3>🖥️ ${de ? 'Ausgaben nach Launcher' : 'Spending by Launcher'}</h3></div>${buildPieSVG(topWithOther(platformSpendMap), (v) => v.toFixed(0) + ` ${cur}`)}</div>
-
-      <div class="stat-card"><div class="stat-card-head"><h3>🔎 ${de ? 'Insights & Ausreißer' : 'Insights & Outliers'}</h3></div>
-        <div class="insight-grid">
-          <div class="insight-box"><div class="lbl">${de ? 'Bestes Genre (Ø Rating)' : 'Best Genre (Avg Rating)'}</div><div class="val">${bestRatedGenre ? esc(bestRatedGenre.name) : '—'}</div><div class="sub">${bestRatedGenre ? `${bestRatedGenre.avg.toFixed(2)}/10 (${bestRatedGenre.cnt})` : ''}</div></div>
-          <div class="insight-box"><div class="lbl">Best Value Genre</div><div class="val">${bestValueGenre ? esc(bestValueGenre.name) : '—'}</div><div class="sub">${bestValueGenre ? `${bestValueGenre.eph.toFixed(2)} ${cur}/h (${bestValueGenre.cnt})` : ''}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? 'Ältestes Spiel' : 'Oldest Game'}</div><div class="val">${oldestGame ? esc(oldestGame.title) : '—'}</div><div class="sub">${oldestGame ? esc(oldestGame.releaseDate || oldestGame.releaseYear) : ''}</div></div>
-          <div class="insight-box"><div class="lbl">${de ? 'Neuestes Spiel' : 'Newest Game'}</div><div class="val">${newestGame ? esc(newestGame.title) : '—'}</div><div class="sub">${newestGame ? esc(newestGame.releaseDate || newestGame.releaseYear) : ''}</div></div>
-        </div>
-        <div class="stat-card-head" style="margin-top:4px;">
-          <span class="small-text muted" style="font-weight:700;">${de ? 'Zeitfresser mit niedrigem Rating (≤ 5/10)' : 'Low-Rated Time Sinks (≤ 5/10)'}</span>
-          ${lowRatedSinks.length ? `<button class="small ghost" data-open-ranking="lowRatedSinks" type="button">${viewAll}</button>` : ''}
-        </div>
-        ${renderRankPreview(lowRatedSinks, 3)}
-      </div>
-    `;
+    // Mark cards whose content exceeds uniform height with subtle fade
+    requestAnimationFrame(() => {
+      gridEl.querySelectorAll('.stat-card-body').forEach((bodyEl) => {
+        if (bodyEl.scrollHeight > bodyEl.clientHeight + 2) {
+          bodyEl.classList.add('is-clipped');
+        }
+      });
+    });
   }
   GT.renderStats = renderStats;
+
+  async function saveStatsOrder(newOrder) {
+    if (!GT.state.desktopSettings) GT.state.desktopSettings = {};
+    GT.state.desktopSettings.statsCardOrder = newOrder;
+    try {
+      await window.pywebview?.api?.save_desktop_settings?.({ statsCardOrder: newOrder });
+    } catch (_) {}
+  }
 
   // Global Stats Filter Bar wiring
   document.getElementById('statsFltAll')?.addEventListener('click', () => {
@@ -513,22 +606,89 @@
     statsFilter.launcher = e.target.value || 'all';
     renderStats();
   });
+  document.getElementById('btnStatsResetOrder')?.addEventListener('click', async () => {
+    await saveStatsOrder([]);
+    renderStats();
+    GT.showToast(GT.isDe() ? 'Stats-Layout auf Standard zurückgesetzt' : 'Stats card layout reset to default');
+  });
 
-  document.getElementById('statsGrid').addEventListener('click', (e) => {
+  const statsGridEl = document.getElementById('statsGrid');
+  let dragStatCardId = null;
+
+  statsGridEl.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.stat-card[data-stat-card-id]');
+    if (!card) return;
+    dragStatCardId = card.getAttribute('data-stat-card-id');
+    card.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragStatCardId);
+    }
+  });
+  statsGridEl.addEventListener('dragover', (e) => {
+    if (!dragStatCardId) return;
+    const card = e.target.closest('.stat-card[data-stat-card-id]');
+    if (!card) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    statsGridEl.querySelectorAll('.stat-card.drag-over-card').forEach((c) => { if (c !== card) c.classList.remove('drag-over-card'); });
+    if (card.getAttribute('data-stat-card-id') !== dragStatCardId) card.classList.add('drag-over-card');
+  });
+  statsGridEl.addEventListener('dragleave', (e) => {
+    const card = e.target.closest('.stat-card[data-stat-card-id]');
+    if (card && !card.contains(e.relatedTarget)) card.classList.remove('drag-over-card');
+  });
+  statsGridEl.addEventListener('dragend', () => {
+    dragStatCardId = null;
+    statsGridEl.querySelectorAll('.stat-card.dragging, .stat-card.drag-over-card').forEach((c) => c.classList.remove('dragging', 'drag-over-card'));
+  });
+  statsGridEl.addEventListener('drop', async (e) => {
+    if (!dragStatCardId) return;
+    const targetCard = e.target.closest('.stat-card[data-stat-card-id]');
+    const srcId = dragStatCardId;
+    dragStatCardId = null;
+    statsGridEl.querySelectorAll('.stat-card.dragging, .stat-card.drag-over-card').forEach((c) => c.classList.remove('dragging', 'drag-over-card'));
+    if (!targetCard) return;
+    e.preventDefault();
+    const dstId = targetCard.getAttribute('data-stat-card-id');
+    if (!dstId || srcId === dstId) return;
+    const curIds = [...statsGridEl.querySelectorAll('.stat-card[data-stat-card-id]')].map((el) => el.getAttribute('data-stat-card-id'));
+    const fromIdx = curIds.indexOf(srcId);
+    const toIdx = curIds.indexOf(dstId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    curIds.splice(fromIdx, 1);
+    curIds.splice(toIdx, 0, srcId);
+    await saveStatsOrder(curIds);
+    renderStats();
+  });
+
+  statsGridEl.addEventListener('click', (e) => {
+    if (e.target.closest('.stat-drag-handle')) return;
+    const rEl = e.target.closest('[data-open-ranking]');
+    if (rEl) {
+      const key = rEl.getAttribute('data-open-ranking');
+      const data = statsRankingsCache[key];
+      if (!data) return;
+      document.getElementById('rankingModalTitle').textContent = `${data.title} (${data.items.length})`;
+      document.getElementById('rankingModalList').innerHTML = data.items.map((it, i) => `
+        <div class="rank-row clickable-row" data-jump-game="${GT.esc(it.id)}">
+          <span class="rank-num">#${i + 1}</span>
+          <span class="rank-title">${GT.esc(it.title)}</span>
+          <span class="rank-sub">${GT.esc(it.sub || '')}</span>
+          <span class="rank-metric">${GT.esc(it.metric)}</span>
+        </div>`).join('') || `<div class="muted small-text">—</div>`;
+      GT.openModal('rankingModal');
+      return;
+    }
     if (e.target.closest('#statGotyCard')) { GT.switchView('goty'); return; }
-    const rCard = e.target.closest('[data-open-ranking]');
-    if (!rCard) return;
-    const key = rCard.getAttribute('data-open-ranking');
-    const data = statsRankingsCache[key];
-    if (!data) return;
-    document.getElementById('rankingModalTitle').textContent = `${data.title} (${data.items.length})`;
-    document.getElementById('rankingModalList').innerHTML = data.items.map((it, i) => `
-      <div class="rank-row clickable-row" data-jump-game="${GT.esc(it.id)}">
-        <span class="rank-num">#${i + 1}</span>
-        <span class="rank-title">${GT.esc(it.title)}</span>
-        <span class="rank-sub">${GT.esc(it.sub || '')}</span>
-        <span class="rank-metric">${GT.esc(it.metric)}</span>
-      </div>`).join('') || `<div class="muted small-text">—</div>`;
-    GT.openModal('rankingModal');
+    const dCard = e.target.closest('[data-open-stat-detail]');
+    if (dCard) {
+      const cid = dCard.getAttribute('data-open-stat-detail');
+      const info = statsDetailsCache[cid];
+      if (!info) return;
+      document.getElementById('statDetailModalTitle').textContent = info.title;
+      document.getElementById('statDetailModalBody').innerHTML = info.html;
+      GT.openModal('statDetailModal');
+    }
   });
 })();

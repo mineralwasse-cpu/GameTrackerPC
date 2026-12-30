@@ -24,7 +24,7 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "7.5.0 (Rado Glass Edition)"
+APP_VERSION = "7.6.0 (Rado Glass Edition)"
 
 
 class DesktopAPI:
@@ -168,19 +168,23 @@ class DesktopAPI:
     def get_tracker_status(self) -> Dict[str, Any]:
         st = self.tracker.get_status()
         st["screenshots"] = self.screenshots.get_status()
-        st["totalMediaCount"] = sum(
-            len(g.get("media", [])) for g in self.storage.state.get("games", [])
-        )
+        with self.storage._lock:
+            ds = self.storage.state.get("desktopSettings", {})
+            st["totalMediaCount"] = sum(
+                len(g.get("media", [])) for g in self.storage.state.get("games", [])
+            )
+            auto_bk_en = bool(ds.get("autoBackupEnabled", True))
+            last_web_exp = str(ds.get("lastWebExportAt") or "")
         st["storage"] = self.storage.get_storage_info()
         binfo = self.storage.get_backup_info()
         st["backups"] = {
-            "enabled": bool(self.storage.state.get("desktopSettings", {}).get("autoBackupEnabled", True)),
+            "enabled": auto_bk_en,
             "count": binfo["count"],
             "totalMB": binfo["totalMB"],
             "lastBackupAt": binfo["lastBackupAt"],
         }
         st["lanSync"] = self.lan_sync.get_status()
-        st["lastWebExportAt"] = str(self.storage.state.get("desktopSettings", {}).get("lastWebExportAt") or "")
+        st["lastWebExportAt"] = last_web_exp
         return st
 
     def toggle_tracking(self) -> Dict[str, Any]:
@@ -243,15 +247,27 @@ class DesktopAPI:
                 import time as _t
                 rawg_key = str(self.storage.state.get("rawgKey") or "")
                 any_upd = False
+                consec_net_err = 0
                 for entry in newly_added[:25]:
                     metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
                     hres = fetch_estimated_hours(entry["title"], rawg_key=rawg_key, metric=metric)
                     if hres.get("ok") and hres.get("hours"):
-                        if self.storage.set_hltb_result_if_missing(entry["id"], float(hres["hours"]), hres.get("hltbData")):
+                        consec_net_err = 0
+                        if self.storage.set_hltb_result_if_missing(
+                            entry["id"], float(hres["hours"]), hres.get("hltbData"), defer_save=True
+                        ):
                             any_upd = True
+                    elif hres.get("networkError"):
+                        consec_net_err += 1
+                        if consec_net_err >= 3:
+                            break
+                    else:
+                        consec_net_err = 0
                     _t.sleep(0.35)
-                if any_upd and self._on_state_changed:
-                    self._on_state_changed("hltb_auto")
+                if any_upd:
+                    self.storage.save()
+                    if self._on_state_changed:
+                        self._on_state_changed("hltb_auto")
 
             threading.Thread(target=_auto_hltb_added, name="ScannerAutoHLTB", daemon=True).start()
         return {"ok": True, "linked": linked, "addedGames": added_games}
@@ -287,12 +303,14 @@ class DesktopAPI:
 
     # -------- Desktop Settings & Storage --------
     def get_desktop_settings(self) -> Dict[str, Any]:
-        raw_ds = self.storage.state.get("desktopSettings")
-        ds = dict(raw_ds) if isinstance(raw_ds, dict) else {}
+        with self.storage._lock:
+            raw_ds = self.storage.state.get("desktopSettings")
+            ds = dict(raw_ds) if isinstance(raw_ds, dict) else {}
+            default_bdir = str(self.storage.data_dir / "backups")
         ds["autostartEnabled"] = get_autostart_enabled()
         auto_dir = get_windows_screenshots_dir()
         ds["detectedScreenshotDir"] = str(auto_dir) if auto_dir else ""
-        ds["defaultBackupDir"] = str(self.storage.data_dir / "backups")
+        ds["defaultBackupDir"] = default_bdir
         ds["storageInfo"] = self.storage.get_storage_info()
         ds["backupInfo"] = self.storage.get_backup_info()
         ds["coverCacheInfo"] = self.storage.get_cover_cache_info()
@@ -302,11 +320,14 @@ class DesktopAPI:
         if not isinstance(payload, dict):
             return {"ok": False}
         if "autostartEnabled" in payload:
-            set_autostart_enabled(bool(payload["autostartEnabled"]))
+            desired_as = bool(payload["autostartEnabled"])
+            if desired_as != get_autostart_enabled():
+                set_autostart_enabled(desired_as)
 
-        prev_ds = self.storage.state.get("desktopSettings", {})
-        prev_dir = prev_ds.get("customScreenshotDir", "")
-        prev_watch = bool(prev_ds.get("screenshotWatchEnabled", True))
+        with self.storage._lock:
+            prev_ds = self.storage.state.get("desktopSettings", {})
+            prev_dir = prev_ds.get("customScreenshotDir", "")
+            prev_watch = bool(prev_ds.get("screenshotWatchEnabled", True))
 
         updated = self.storage.update_desktop_settings(payload)
         if (
@@ -314,7 +335,7 @@ class DesktopAPI:
             or bool(updated.get("screenshotWatchEnabled", True)) != prev_watch
         ):
             self.screenshots.restart()
-        return {"ok": True, "settings": self.get_desktop_settings()}
+        return {"ok": True, "settings": updated}
 
     def switch_storage_location(self, mode: str, custom_dir: str = "", copy_data: bool = True) -> Dict[str, Any]:
         self.tracker.reset_active_session(discard=True)
@@ -411,7 +432,7 @@ class DesktopAPI:
         try:
             if target.stat().st_size > 25 * 1024 * 1024:
                 return {"ok": False, "error": "JSON file exceeds 25 MB limit."}
-            parsed = json.loads(target.read_text(encoding="utf-8"))
+            parsed = json.loads(target.read_text(encoding="utf-8-sig"))
         except Exception as exc:
             return {"ok": False, "error": f"Failed to parse JSON: {exc}"}
         res = self.storage.merge_web_json_payload(parsed)
@@ -469,17 +490,29 @@ class DesktopAPI:
             return {"ok": False, "error": "No window"}
         if not isinstance(data_url, str) or "," not in data_url:
             return {"ok": False, "error": "Invalid image data"}
+        try:
+            safe_year = max(1970, min(2100, int(year)))
+        except (TypeError, ValueError):
+            safe_year = datetime.now().year
+        try:
+            raw = base64.b64decode(data_url.split(",", 1)[1])
+        except Exception as exc:
+            return {"ok": False, "error": f"Invalid image encoding: {exc}"}
+        if len(raw) < 64 or len(raw) > 15 * 1024 * 1024:
+            return {"ok": False, "error": "Invalid image size"}
+        from core.storage import _validate_image_bytes
+        if not _validate_image_bytes(raw):
+            return {"ok": False, "error": "Data is not a valid PNG image"}
         result = self._window.create_file_dialog(
             webview.SAVE_DIALOG,
             directory=str(self.storage.get_backup_dir()),
-            save_filename=f"GameTracker_Wrapped_{year}.png",
+            save_filename=f"GameTracker_Wrapped_{safe_year}.png",
             file_types=("PNG Image (*.png)",),
         )
         if not result:
             return {"ok": False, "cancelled": True}
         target = Path(result if isinstance(result, str) else result[0])
         try:
-            raw = base64.b64decode(data_url.split(",", 1)[1])
             target.write_bytes(raw)
             return {"ok": True, "path": str(target)}
         except Exception as exc:

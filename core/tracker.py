@@ -2,7 +2,7 @@ import copy
 import threading
 import time
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 import psutil
 
@@ -80,7 +80,6 @@ class ProcessTracker:
         self.active_session: Optional[Dict[str, Any]] = None
         self.manual_timer: Optional[Dict[str, Any]] = None
 
-        self.storage.set_active_game_provider(self.get_active_game_id)
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -142,6 +141,7 @@ class ProcessTracker:
         with self._lock:
             self.paused = not self.paused
             if self.paused and self.active_session:
+                self._tick_active_only_locked()
                 self._finalize_active_session_locked()
             logger.log("Tracker", f"Tracking {'paused' if self.paused else 'resumed'}")
             return self.paused

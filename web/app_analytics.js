@@ -66,11 +66,23 @@
     return out;
   }
 
+  let _enrichedCacheKey = null;
+  let _enrichedCacheVal = null;
   function getEnrichedSessions() {
     const games = GT.state.games || [];
+    const rawSess = GT.state.sessions || [];
+    if (
+      _enrichedCacheKey
+      && _enrichedCacheKey.demo === demoMode
+      && _enrichedCacheKey.games === games
+      && _enrichedCacheKey.sess === rawSess
+      && _enrichedCacheKey.mediaSize === mediaBySession.size
+    ) {
+      return _enrichedCacheVal;
+    }
     const gameMap = new Map(games.map((g) => [g.id, g]));
-    const raw = demoMode ? buildDemoSessions() : (GT.state.sessions || []);
-    return raw.map((s) => {
+    const raw = demoMode ? buildDemoSessions() : rawSess;
+    const out = raw.map((s) => {
       const startDt = new Date(s.start);
       const endDt = new Date(s.end || s.start);
       if (isNaN(startDt.getTime())) return null;
@@ -86,6 +98,9 @@
         mediaCount: mediaBySession.get(s.id) || 0,
       };
     }).filter(Boolean);
+    _enrichedCacheKey = { demo: demoMode, games, sess: rawSess, mediaSize: mediaBySession.size };
+    _enrichedCacheVal = out;
+    return out;
   }
 
   function applyAnFilters(all) {
@@ -498,7 +513,7 @@
       }
     } catch (_) {}
     ctx.fillStyle = '#64748b'; ctx.font = '600 15px "Segoe UI", sans-serif';
-    ctx.fillText('Created with GameTracker PC v7.5 · Rado Glass Edition', 64, 672);
+    ctx.fillText('Created with GameTracker PC v7.6 · Rado Glass Edition', 64, 672);
 
     let dataUrl = '';
     try {
@@ -782,8 +797,9 @@
       await window.pywebview.api.delete_media_item(activeLightboxItem.gameId, activeLightboxItem.id);
       GT.closeModal('lightboxModal');
       await GT.reloadState();
+      activeLightboxItem = null;
       if (GT.activeView === 'gallery') loadGalleryGrid();
-      GT.showToast('Screenshot copy deleted');
+      GT.showToast(GT.isDe() ? 'Screenshot-Kopie gelöscht' : 'Screenshot copy deleted');
     }
   };
 
@@ -1322,9 +1338,7 @@
   document.querySelectorAll('[data-autosave-ds]').forEach((el) => {
     el.addEventListener('change', () => saveDesktopSettingsFromUI(true));
   });
-  document.getElementById('settingsSearchInput').addEventListener('input', (e) => {
-    applySettingsSearch(e.target.value);
-  });
+  document.getElementById('settingsSearchInput').addEventListener('input', GT.debounce ? GT.debounce((e) => applySettingsSearch(e.target.value), 90) : ((e) => applySettingsSearch(e.target.value)));
 
   document.getElementById('accentSwatchRow').addEventListener('click', (e) => {
     const pill = e.target.closest('[data-accent-pick]');
@@ -1507,7 +1521,7 @@
         if (GT.state.rawgKey) {
           try {
             const hits = await GT.searchRAWG(g.title);
-            const best = hits.find((h) => h.title.toLowerCase() === g.title.toLowerCase()) || hits[0];
+            const best = hits.find((h) => String(h.title || '').toLowerCase() === String(g.title || '').toLowerCase()) || hits[0];
             if (best) {
               if (!curCover && best.cover) { curCover = best.cover; patch.cover = best.cover; }
               if (!curGenres.length && best.genres?.length) { curGenres = best.genres; patch.genres = best.genres; }
@@ -1519,7 +1533,7 @@
         if (GT.batchRunning && !curCover) {
           try {
             const hits = await GT.searchCheapShark(g.title);
-            const best = hits.find((h) => h.title.toLowerCase() === g.title.toLowerCase()) || hits[0];
+            const best = hits.find((h) => String(h.title || '').toLowerCase() === String(g.title || '').toLowerCase()) || hits[0];
             if (best?.cover) { curCover = best.cover; patch.cover = best.cover; }
             await sleep(200);
           } catch (e) { if (e && (e.message === 'TIMEOUT' || e.name === 'TypeError')) hadNetErr = true; }
@@ -1527,7 +1541,7 @@
         if (GT.batchRunning && (!curGenres.length || !curRelDate || !curCover)) {
           try {
             const hits = await GT.searchWikidata(g.title, true);
-            const best = hits.find((h) => h.title.toLowerCase() === g.title.toLowerCase()) || hits[0];
+            const best = hits.find((h) => String(h.title || '').toLowerCase() === String(g.title || '').toLowerCase()) || hits[0];
             if (best) {
               if (!curGenres.length && best.genres?.length) { curGenres = best.genres; patch.genres = best.genres; }
               if (!curRelDate && best.releaseDate) { curRelDate = best.releaseDate; patch.releaseDate = best.releaseDate; patch.releaseYear = best.releaseYear; }
@@ -1651,9 +1665,10 @@
         if (sbTxt) sbTxt.textContent = `Timer: ${st.manualTimer.gameTitle}`;
         sbSess.textContent = `⏱️ ${dStr}`; sbSess.style.display = 'inline-flex';
       } else if (st.paused) {
+        const de = GT.isDe();
         topPill.className = 'paused'; topDot.className = 'dot paused'; if (sbDot) sbDot.className = 'dot paused';
-        topTxt.textContent = 'Auto-Tracker paused';
-        if (sbTxt) sbTxt.textContent = 'Tracker: Paused';
+        topTxt.textContent = de ? 'Auto-Tracker pausiert' : 'Auto-Tracker paused';
+        if (sbTxt) sbTxt.textContent = de ? 'Tracker: Pausiert' : 'Tracker: Paused';
         if (menuLbl) menuLbl.textContent = GT.t('dd_resume_tracking');
         sbSess.style.display = 'none';
       } else if (st.activeSession) {
@@ -1664,9 +1679,10 @@
         if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
         sbSess.textContent = `⏱️ Session: ${dStr}`; sbSess.style.display = 'inline-flex';
       } else {
+        const de = GT.isDe();
         topPill.className = ''; topDot.className = 'dot'; if (sbDot) sbDot.className = 'dot live';
-        topTxt.textContent = `Tracker ready · ${st.trackedGamesCount} games (≥ ${minM} min)`;
-        if (sbTxt) sbTxt.textContent = `Tracker: Active (${st.trackedGamesCount} games)`;
+        topTxt.textContent = de ? `Tracker bereit · ${st.trackedGamesCount} Spiele (≥ ${minM} Min.)` : `Tracker ready · ${st.trackedGamesCount} games (≥ ${minM} min)`;
+        if (sbTxt) sbTxt.textContent = de ? `Tracker: Aktiv (${st.trackedGamesCount} Spiele)` : `Tracker: Active (${st.trackedGamesCount} games)`;
         if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
         sbSess.style.display = 'none';
       }
@@ -1674,9 +1690,10 @@
       const shEn = st.screenshots?.enabled !== false;
       const hasLiveSess = Boolean(st.manualTimer || st.activeSession);
       if (sbShots) {
+        const de = GT.isDe();
         sbShots.textContent = !shEn
-          ? '📸 Win+Shift+S: Off'
-          : (st.screenshots?.active ? '📸 Win+Shift+S: Ready' : '📸 Win+Shift+S: No Folder');
+          ? (de ? '📸 Win+Shift+S: Aus' : '📸 Win+Shift+S: Off')
+          : (st.screenshots?.active ? (de ? '📸 Win+Shift+S: Bereit' : '📸 Win+Shift+S: Ready') : (de ? '📸 Win+Shift+S: Kein Ordner' : '📸 Win+Shift+S: No Folder'));
       }
       if (topShotsPill && topShotsTxt) {
         topShotsPill.classList.remove('shots-off', 'shots-on', 'shots-live');
@@ -1767,7 +1784,7 @@
         if (res?.ok) {
           await GT.reloadState();
           refreshStatusBar();
-          GT.showToast(`JSON merged: +${res.added} added, ${res.updated} updated (pre_import backup created)`);
+          GT.showToast(GT.isDe() ? `JSON gemergt: +${res.added} neu, ${res.updated} aktualisiert (pre_import-Backup erstellt)` : `JSON merged: +${res.added} added, ${res.updated} updated (pre_import backup created)`);
         } else if (res && !res.cancelled) {
           GT.showToast(res.error || 'Import failed');
         }

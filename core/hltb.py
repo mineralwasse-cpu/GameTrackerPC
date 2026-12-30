@@ -21,13 +21,16 @@ def _query_hltb(title: str, metric: str = "main_extra", timeout: float = 6.0) ->
     try:
         from howlongtobeatpy import HowLongToBeat
 
-        with ThreadPoolExecutor(max_workers=1) as ex:
-            fut = ex.submit(lambda: HowLongToBeat(input_minimum_similarity=0.45).search(q))
-            try:
-                results = fut.result(timeout=timeout)
-            except FuturesTimeoutError:
-                logger.log("HLTB", f"HLTB query timed out after {timeout:.0f}s for '{q}'", "WARN")
-                return {"_networkError": True}
+        ex = ThreadPoolExecutor(max_workers=1)
+        fut = ex.submit(lambda: HowLongToBeat(input_minimum_similarity=0.45).search(q))
+        try:
+            results = fut.result(timeout=timeout)
+        except FuturesTimeoutError:
+            fut.cancel()
+            logger.log("HLTB", f"HLTB query timed out after {timeout:.0f}s for '{q}'", "WARN")
+            return {"_networkError": True}
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
         if not results:
             return None
 
@@ -79,7 +82,7 @@ def _query_rawg_playtime(title: str, rawg_key: str, timeout: float = 6.0) -> Opt
             "https://api.rawg.io/api/games?"
             + urllib.parse.urlencode({"key": key, "search": q, "page_size": 5})
         )
-        req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.5"})
+        req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.6"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         hits = data.get("results") or []
@@ -155,6 +158,7 @@ class HltbBatchRunner:
             "rawgHits": 0,
             "currentTitle": "",
             "finished": False,
+            "offlineAborted": False,
         }
 
     def get_status(self) -> Dict[str, Any]:
@@ -182,6 +186,7 @@ class HltbBatchRunner:
                     "rawgHits": 0,
                     "currentTitle": "",
                     "finished": True,
+                    "offlineAborted": False,
                 }
                 return {"ok": True, "alreadyComplete": True, "status": dict(self._status)}
 
@@ -195,6 +200,7 @@ class HltbBatchRunner:
                 "rawgHits": 0,
                 "currentTitle": targets[0]["title"],
                 "finished": False,
+                "offlineAborted": False,
             }
             self._thread = threading.Thread(
                 target=self._run_worker,

@@ -364,6 +364,8 @@ def _scan_xbox_and_riot() -> List[Dict[str, Any]]:
         try:
             import ctypes
             kernel32 = ctypes.windll.kernel32
+            kernel32.GetDriveTypeW.argtypes = [ctypes.c_wchar_p]
+            kernel32.GetDriveTypeW.restype = ctypes.c_uint
             DRIVE_FIXED = 3
             for drv in "CDEFGHIJKLMNOPQRSTUVWXYZ":
                 if kernel32.GetDriveTypeW(f"{drv}:\\") == DRIVE_FIXED:
