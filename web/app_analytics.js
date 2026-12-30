@@ -1549,7 +1549,7 @@
     if (!await GT.confirm(
       copy
         ? (de ? 'Speicherort wechseln und alle vorhandenen Daten sicher kopieren?' : 'Switch storage location and safely copy all existing data?')
-        : (de ? 'Speicherort wechseln OHNE vorhandene Daten zu kopieren?' : 'Switch storage location WITHOUT copying existing data?'),
+        : (de ? 'Speicherort wechseln OHNE vorhandene Daten zu kopieren?\n\nDeine bisherigen Daten im alten Ordner bleiben unberührt. Ist der Zielordner leer, startet dort eine neue Datenbank.' : 'Switch storage location WITHOUT copying existing data?\n\nYour existing data in the previous folder remains untouched. If the target folder is empty, a new database is started there.'),
       de ? 'Speicherort wechseln' : 'Switch Storage Location'
     )) return;
     const res = await window.pywebview.api.switch_storage_location(mode, custom, copy);
