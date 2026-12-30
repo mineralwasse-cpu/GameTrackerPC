@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="en" data-theme="midnight" data-density="normal">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: file: data: blob:; font-src 'self' data:; connect-src 'self' https://api.rawg.io https://www.cheapshark.com https://www.wikidata.org; object-src 'none'; base-uri 'self';" />
+  <title>GameTracker PC</title>
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="appFrame">
+
+  <!-- 1. MODERN 3-COLUMN TOP HEADER -->
+  <header id="topHeader">
+    <div class="header-left">
+      <div class="brand-badge" data-action="nav:library" title="GameTracker PC">
+        <img src="icon.png" class="brand-logo" alt="Rado Logo" />
+        <span>GameTracker PC</span>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <button class="primary top-center-btn" id="btnAddGameTop" type="button" data-i18n="btn_add_game">+ Add Game</button>
+      <button class="top-center-btn" id="btnSettingsTop" type="button">⚙️ <span data-i18n="nav_settings">Settings</span></button>
+      <span class="header-sep" aria-hidden="true"></span>
+      <div id="topLivePill" title="Click to pause/resume tracker (or stop console timer)">
+        <span class="dot" id="topLiveDot"></span>
+        <span id="topLiveText">Starting Auto-Tracker...</span>
+      </div>
+      <div id="topShotsPill" class="shots-on" title="Click to toggle automatic Win+Shift+S screenshot capture">
+        <span id="topShotsDot"></span>
+        <span id="topShotsText" data-i18n="top_shots_on">Shots: On</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <button class="top-quit-btn" id="btnQuitTop" data-action="quit-app" type="button" title="Quit GameTracker PC">⏻ <span data-i18n="top_quit">Quit</span></button>
+    </div>
+  </header>
+
+  <!-- 2. MIDDLE WORKSPACE -->
+  <div id="workspace">
+    <aside id="sidebar">
+      <button class="nav-btn active" data-view="library" type="button" data-i18n-title="nav_library"><span class="nav-ico">📚</span><span data-i18n="nav_library">Library</span><span class="nav-cnt" id="navCntLibrary"></span></button>
+      <button class="nav-btn" data-view="backlog" type="button" data-i18n-title="nav_backlog"><span class="nav-ico">📋</span><span data-i18n="nav_backlog">Backlog</span><span class="nav-cnt" id="navCntBacklog"></span></button>
+      <button class="nav-btn" data-view="casino" type="button" data-i18n-title="nav_casino"><span class="nav-ico">🎰</span><span data-i18n="nav_casino">Casino</span></button>
+      <button class="nav-btn" data-view="stats" type="button" data-i18n-title="nav_stats"><span class="nav-ico">📊</span><span data-i18n="nav_stats">Stats</span></button>
+      <button class="nav-btn" data-view="analytics" type="button" data-i18n-title="nav_analytics"><span class="nav-ico">⏱️</span><span data-i18n="nav_analytics">Session Analytics</span><span class="nav-cnt" id="navCntSessions"></span></button>
+      <button class="nav-btn" data-view="gallery" type="button" data-i18n-title="nav_gallery"><span class="nav-ico">📸</span><span data-i18n="nav_gallery">Gallery</span><span class="nav-cnt" id="navCntMedia"></span></button>
+      <button class="nav-btn" data-view="goty" type="button" data-i18n-title="nav_goty"><span class="nav-ico">🏆</span><span data-i18n="nav_goty">GOTY Hall of Fame</span></button>
+
+      <div class="sidebar-spacer"></div>
+
+      <div class="sidebar-kbd-hint" data-action="open-cmd-palette" title="Global Quick Search (Ctrl+K)">
+        <span>⚡ <span data-i18n="quick_search">Quick Search</span></span><span class="kbd-chip">Ctrl+K</span>
+      </div>
+
+      <button class="nav-btn" data-action="open-settings-tab:help" type="button" data-i18n-title="nav_help_docs"><span class="nav-ico">ℹ️</span><span data-i18n="nav_help_docs">Help &amp; Docs</span></button>
+      <button class="sidebar-collapse-btn" id="btnToggleSidebarCollapse" type="button" title="Collapse / Expand Sidebar">
+        <span id="sidebarCollapseIco">◀</span><span class="lbl" id="sidebarCollapseLbl" data-i18n="sidebar_collapse">Collapse</span>
+      </button>
+    </aside>
+
+    <div id="mainStage">
+      <div id="appWatermark" aria-hidden="true"></div>
+      <main id="mainContent">
+
+      <!-- VIEW 1: LIBRARY -->
+      <section id="view-library" class="view active">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="toolbar-card">
+          <div class="toolbar-row">
+            <div class="search-input-wrap">
+              <input type="search" id="libSearch" data-i18n-ph="ph_lib_search" placeholder="Search title, genre, launcher, #tag, notes..." />
+            </div>
+            <select id="libFilterLauncher" class="small" data-searchable="1" title="Launcher"></select>
+            <select id="libFilterGenre" class="small" data-searchable="1" title="Genre"></select>
+            <select id="libFilterPrice" class="small" title="Price">
+              <option value="all" data-i18n="opt_all_prices">All Prices</option>
+              <option value="paid" data-i18n="opt_paid_only">Paid Only</option>
+              <option value="free" data-i18n="opt_free_only">Free Only</option>
+            </select>
+            <select id="libSortSelect" class="small" title="Sort">
+              <option value="lastPlayed:desc" data-i18n="sort_lastPlayed_desc">Last Played ↓</option>
+              <option value="hours:desc" data-i18n="sort_hours_desc">Playtime ↓</option>
+              <option value="hours:asc" data-i18n="sort_hours_asc">Playtime ↑</option>
+              <option value="rating:desc" data-i18n="sort_rating_desc">Rating ↓</option>
+              <option value="price:desc" data-i18n="sort_price_desc">Price ↓</option>
+              <option value="eurPerHour:asc" data-i18n="sort_eurPerHour_asc">Best Value (€/h) ↑</option>
+              <option value="title:asc" data-i18n="sort_title_asc">Title A–Z</option>
+              <option value="releaseYear:desc" data-i18n="sort_releaseYear_desc">Release Year ↓</option>
+              <option value="estimatedHours:asc" data-i18n="sort_estimatedHours_asc">Est. Length (HLTB) ↑</option>
+            </select>
+            <button class="small icon-btn" id="btnViewModeToggle" type="button" title="Toggle View: List / Cover Grid">⊞</button>
+            <span class="grid-zoom-wrap hidden" id="gridZoomWrap" title="Cover Grid Size">
+              <span>🔍</span>
+              <input type="range" id="gridZoomSlider" min="1" max="3" step="1" value="2" />
+            </span>
+            <button class="small icon-btn" id="btnMultiSelectToggle" type="button" title="Batch Edit (Multi-Select)">☑️</button>
+            <button class="small icon-btn" id="btnDetailPanelToggle" type="button" title="Toggle Detail Panel">◧</button>
+          </div>
+
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div class="status-pills" id="libStatusPills">
+              <button class="small active-chip" data-status-filter="all" type="button" data-i18n="lbl_all">All</button>
+              <button class="small" data-status-filter="Active" type="button" data-i18n="status_Active">Active</button>
+              <button class="small" data-status-filter="Backlog" type="button" data-i18n="status_Backlog">Backlog</button>
+              <button class="small" data-status-filter="Completed" type="button" data-i18n="status_Completed">Completed</button>
+              <button class="small" data-status-filter="Dropped" type="button" data-i18n="status_Dropped">Dropped</button>
+            </div>
+            <div class="inline-row">
+              <label class="checkline small-text"><input type="checkbox" id="libOnly100" /> <span data-i18n="chk_100">🏆 100%</span></label>
+              <label class="checkline small-text"><input type="checkbox" id="libOnlyEndless" /> <span data-i18n="chk_endless">♾️ Endless</span></label>
+              <label class="checkline small-text"><input type="checkbox" id="libOnlyGoty" /> <span data-i18n="chk_goty">GOTY</span></label>
+              <label class="checkline small-text"><input type="checkbox" id="libOnlyUnrated" /> <span data-i18n="chk_unrated">Unrated</span></label>
+              <label class="checkline small-text"><input type="checkbox" id="libOnlyMissing" /> <span data-i18n="chk_missing_meta">Missing Meta</span></label>
+              <button class="small ghost" id="btnResetLibFilters" type="button" data-i18n="btn_reset">Reset</button>
+            </div>
+          </div>
+
+          <div class="tag-bar" id="libTagBar" style="display:none;"></div>
+        </div>
+
+        <div id="batchBar">
+          <strong id="batchCountLbl">0 selected</strong>
+          <button class="small ghost" id="btnBatchSelectAll" type="button" data-i18n="btn_select_all_visible">Select All Visible</button>
+          <select id="batchStatusSel" class="small">
+            <option value="" data-i18n="batch_set_status">Set status...</option>
+            <option value="Active" data-i18n="status_Active">Active</option>
+            <option value="Backlog" data-i18n="status_Backlog">Backlog</option>
+            <option value="Completed" data-i18n="status_Completed">Completed</option>
+            <option value="Dropped" data-i18n="status_Dropped">Dropped</option>
+          </select>
+          <input type="text" id="batchAddGenreInp" class="small" data-i18n-ph="batch_add_genre" placeholder="Add genre..." style="width:140px;" />
+          <select id="batchLauncherSel" class="small"><option value="" data-i18n="batch_set_launcher">Set launcher...</option></select>
+          <button class="primary small" id="btnBatchApply" type="button" data-i18n="btn_apply">Apply</button>
+          <button class="danger small" id="btnBatchDelete" type="button">🗑️ <span data-i18n="btn_delete">Delete</span></button>
+          <button class="ghost small" id="btnBatchCancel" style="margin-left:auto;" type="button" data-i18n="btn_done">Done</button>
+        </div>
+
+        <div class="game-list" id="libraryList"></div>
+      </section>
+
+      <!-- VIEW 2: DEDICATED BACKLOG -->
+      <section id="view-backlog" class="view">
+        <div class="toolbar-card">
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div class="inline-row">
+              <h2 style="margin:0;font-size:1.08rem;">📋 <span data-i18n="backlog_title">Backlog Games</span> <span class="pill" id="backlogCountPill">0</span></h2>
+              <span class="small-text muted" id="backlogValueSummary"></span>
+            </div>
+            <button class="primary small" data-action="nav:casino" type="button">🎰 <span data-i18n="nav_casino">Casino</span> ▸</button>
+          </div>
+          <div class="toolbar-row">
+            <div class="search-input-wrap">
+              <input type="search" id="blSearch" data-i18n-ph="ph_bl_search" placeholder="Search backlog games..." />
+            </div>
+            <select id="blFilterLauncher" class="small" data-searchable="1"></select>
+            <select id="blFilterGenre" class="small" data-searchable="1"></select>
+            <select id="blSortSelect" class="small">
+              <option value="price:desc" data-i18n="sort_price_desc">Price ↓</option>
+              <option value="price:asc" data-i18n="sort_price_asc">Price ↑</option>
+              <option value="estimatedHours:asc" data-i18n="sort_estimatedHours_asc">Est. Length (HLTB) ↑</option>
+              <option value="estimatedHours:desc" data-i18n="sort_estimatedHours_desc">Est. Length (HLTB) ↓</option>
+              <option value="releaseYear:desc" data-i18n="sort_releaseYear_desc">Release Year ↓</option>
+              <option value="releaseYear:asc" data-i18n="sort_releaseYear_asc">Release Year ↑</option>
+              <option value="hours:asc" data-i18n="sort_hours_asc">Playtime ↑</option>
+              <option value="hours:desc" data-i18n="sort_hours_desc">Playtime ↓</option>
+              <option value="rating:desc" data-i18n="sort_rating_desc">Rating ↓</option>
+              <option value="title:asc" data-i18n="sort_title_asc">Title A–Z</option>
+            </select>
+            <button class="small ghost" id="btnResetBlFilters" type="button" data-i18n="btn_reset">Reset</button>
+          </div>
+        </div>
+        <div class="game-list" id="backlogList"></div>
+      </section>
+
+      <!-- VIEW 3: CASINO -->
+      <section id="view-casino" class="view">
+        <div class="casino-header">
+          <div class="inline-row" style="justify-content:space-between;">
+            <div class="inline-row">
+              <h2 style="margin:0;font-size:1.15rem;">🎰 <span data-i18n="casino_title">GameTracker Casino</span></h2>
+              <span class="pill" id="casinoPoolBadge">0</span>
+            </div>
+            <div class="inline-row">
+              <label class="checkline small-text"><input type="checkbox" id="casinoBlindChk" /> <span data-i18n="casino_blind">❓ Blind Mode (???)</span></label>
+              <label class="checkline small-text"><input type="checkbox" id="casinoConfettiChk" checked /> <span data-i18n="casino_confetti">✨ Confetti</span></label>
+              <button class="small ghost" id="btnCasinoSound" type="button" title="Toggle Sound">🔊</button>
+            </div>
+          </div>
+          <div class="casino-mode-tabs" id="casinoModeTabs">
+            <button class="active" data-casino-mode="wheel" type="button" data-i18n="casino_mode_wheel">🎡 Deluxe Wheel</button>
+            <button data-casino-mode="slots" type="button" data-i18n="casino_mode_slots">🎰 Slot Machine</button>
+            <button data-casino-mode="cards" type="button" data-i18n="casino_mode_cards">🃏 Mystery Cards</button>
+            <button data-casino-mode="royale" type="button" data-i18n="casino_mode_royale">💀 Battle Royale</button>
+            <button data-casino-mode="dice" type="button" data-i18n="casino_mode_dice">🎲 3D Dice</button>
+          </div>
+        </div>
+
+        <div class="casino-filters">
+          <div class="toolbar-row" id="casinoPoolRow"></div>
+          <div class="toolbar-row">
+            <select id="casinoWeightSel" class="small" title="Weighted Odds">
+              <option value="fair" data-i18n="casino_weight_fair">⚖️ Fair (Equal)</option>
+              <option value="moneypit" data-i18n="casino_weight_moneypit">💸 Money Pit Boost</option>
+              <option value="dust" data-i18n="casino_weight_dust">🕸️ Dust Collector Boost</option>
+              <option value="favs" data-i18n="casino_weight_favs">⭐ Favorites Boost</option>
+              <option value="short" data-i18n="casino_weight_short">⏱️ Short Game Boost</option>
+            </select>
+            <select id="casinoLengthSel" class="small" title="HLTB Length">
+              <option value="all" data-i18n="casino_len_all">Any Length</option>
+              <option value="short" data-i18n="casino_len_short">Short (&lt; 10h)</option>
+              <option value="med" data-i18n="casino_len_med">Medium (10–25h)</option>
+              <option value="long" data-i18n="casino_len_long">Long (25–50h)</option>
+              <option value="monster" data-i18n="casino_len_monster">Monster (50h+)</option>
+            </select>
+            <select id="casinoGenreSel" class="small" data-searchable="1"></select>
+            <select id="casinoLauncherSel" class="small" data-searchable="1"></select>
+            <select id="casinoPriceSel" class="small">
+              <option value="all" data-i18n="opt_all_prices">All Prices</option>
+              <option value="paid" data-i18n="opt_paid_only">Paid Only</option>
+              <option value="free" data-i18n="opt_free_only">Free Only</option>
+            </select>
+            <select id="casinoTagSel" class="small"></select>
+            <label class="checkline small-text"><input type="checkbox" id="casinoHide100" /> <span data-i18n="casino_hide_100">Hide 100%</span></label>
+            <label class="checkline small-text"><input type="checkbox" id="casinoHideEndless" /> <span data-i18n="casino_hide_endless">Hide Endless</span></label>
+            <label class="small-text muted" id="casinoSegWrap" style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;">
+              <span data-i18n="casino_segments">Segments:</span>
+              <select id="casinoSegSel" class="small">
+                <option value="4">4</option><option value="6">6</option><option value="8" selected>8</option>
+                <option value="12">12</option><option value="16">16</option><option value="24">24</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="casino-stage-grid">
+          <div class="casino-table-card" id="casinoTableArea"></div>
+          <div class="casino-side-col">
+            <div class="casino-winner-panel" id="casinoWinnerPanel"></div>
+            <div class="panel" id="casinoHistoryPanel" style="display:none;flex-direction:column;gap:6px;">
+              <div class="small-text muted" style="font-weight:700;" data-i18n="casino_history_title">Recent Draws:</div>
+              <div class="casino-history-row" id="casinoHistoryList"></div>
+            </div>
+            <div class="panel" id="casinoBanPanel" style="display:none;flex-direction:column;gap:6px;">
+              <div class="inline-row" style="justify-content:space-between;">
+                <span class="small-text muted" style="font-weight:700;" data-i18n="casino_banned_title">Out for Today (Session Ban List):</span>
+                <button class="small ghost" id="btnCasinoClearBans" type="button" data-i18n="casino_clear_bans">Restore All</button>
+              </div>
+              <div class="casino-history-row" id="casinoBanList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: STATS -->
+      <section id="view-stats" class="view">
+        <div class="stats-filter-bar" id="statsFilterBar">
+          <span class="small-text muted" style="font-weight:700;" data-i18n="stats_filter_lbl">🎛️ Filter:</span>
+          <button class="small active-chip" id="statsFltAll" type="button" data-i18n="stats_flt_all">All Games</button>
+          <button class="small" id="statsFltNoEndless" type="button" data-i18n="stats_flt_no_endless">Exclude Endless</button>
+          <button class="small" id="statsFltPaidOnly" type="button" data-i18n="stats_flt_paid_only">Paid Only</button>
+          <select id="statsFltLauncher" class="small" style="min-width:155px;">
+            <option value="all">All Launchers</option>
+          </select>
+          <span class="pill" id="statsFilterCount" style="margin-left:auto;">0</span>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+      </section>
+
+      <!-- VIEW 5: SESSION ANALYTICS & WRAPPED -->
+      <section id="view-analytics" class="view">
+        <div class="toolbar-card">
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div class="an-tabs" id="anTabs">
+              <button class="small active" data-an-tab="overview" type="button" data-i18n="an_tab_overview">📈 Rhythm &amp; Heatmaps</button>
+              <button class="small" data-an-tab="behavior" type="button" data-i18n="an_tab_behavior">🏆 Behavior &amp; Records</button>
+              <button class="small" data-an-tab="yoy" type="button" data-i18n="an_tab_yoy">⚖️ Year-over-Year (YoY)</button>
+              <button class="small" data-an-tab="timeline" type="button" data-i18n="an_tab_timeline">🕒 Session Timeline</button>
+              <button class="small" data-an-tab="wrapped" type="button" data-i18n="an_tab_wrapped">✨ GameTracker Wrapped</button>
+            </div>
+            <button class="small ghost" id="btnAnDemoToggle" type="button" data-i18n="an_demo_off">🧪 Demo Preview: Off</button>
+          </div>
+          <div class="toolbar-row">
+            <select id="anRange" class="small">
+              <option value="all" data-i18n="an_range_all">All Time</option>
+              <option value="today" data-i18n="an_range_today">Today</option>
+              <option value="week" data-i18n="an_range_week">This Week</option>
+              <option value="30d" data-i18n="an_range_30d">Last 30 Days</option>
+              <option value="thisYear" selected data-i18n="an_range_thisYear">This Year</option>
+              <option value="lastYear" data-i18n="an_range_lastYear">Last Year</option>
+              <option value="custom" data-i18n="an_range_custom">Custom Range</option>
+            </select>
+            <input type="date" id="anDateFrom" class="small" style="display:none;" />
+            <input type="date" id="anDateTo" class="small" style="display:none;" />
+            <select id="anGame" class="small" data-searchable="1"><option value="all" data-i18n="opt_all_games">All Games</option></select>
+            <select id="anGenre" class="small" data-searchable="1"><option value="all" data-i18n="opt_all_primary_genres">All Primary Genres</option></select>
+            <select id="anLauncher" class="small" data-searchable="1"><option value="all" data-i18n="opt_all_launchers">All Launchers</option></select>
+            <select id="anDayType" class="small">
+              <option value="all" data-i18n="an_day_all">All Days</option>
+              <option value="weekday" data-i18n="an_day_weekday">Weekdays (Mon–Fri)</option>
+              <option value="weekend" data-i18n="an_day_weekend">Weekends (Sat–Sun)</option>
+            </select>
+            <span class="small-text muted" id="anFooterInfo" style="margin-left:auto;"></span>
+          </div>
+        </div>
+        <div id="anContent" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </section>
+
+      <!-- VIEW 6: GALLERY -->
+      <section id="view-gallery" class="view">
+        <div class="toolbar-card">
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <div class="inline-row">
+              <select id="galGameFilter" class="small" data-searchable="1" style="min-width:230px;"></select>
+              <span class="small-text muted" id="galWatchInfo"></span>
+            </div>
+            <div class="inline-row">
+              <button class="small ghost" id="btnGalOpenFolder" type="button">📁 <span data-i18n="btn_open_folder">Open Folder</span></button>
+              <button class="small" id="btnGalRefresh" type="button">🔄 <span data-i18n="btn_refresh">Refresh</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </section>
+
+      <!-- VIEW 7: GOTY HALL OF FAME -->
+      <section id="view-goty" class="view">
+        <div class="toolbar-card">
+          <div class="toolbar-row" style="justify-content:space-between;">
+            <h2 style="margin:0;font-size:1.08rem;">🏆 <span data-i18n="nav_goty">GOTY Hall of Fame</span></h2>
+            <div class="inline-row">
+              <input type="number" id="gotyAddYearInput" class="small" min="1980" max="2035" style="width:96px;" />
+              <button class="primary small" id="btnGotyAddYear" type="button">+ <span data-i18n="btn_add">Add</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="goty-grid" id="gotyTimelineList"></div>
+      </section>
+
+      <!-- VIEW 8: MODERN 2-COLUMN SETTINGS -->
+      <section id="view-settings" class="view">
+        <div class="settings-shell">
+          <nav class="set-sidebar" id="setTabs" aria-label="Settings Categories">
+            <div class="set-sidebar-head">
+              <h2>⚙️ <span data-i18n="nav_settings">Settings</span></h2>
+              <span class="set-saved-badge" id="setSavedBadge" data-i18n="set_saved">Saved ✓</span>
+            </div>
+            <div class="set-search-wrap">
+              <input type="search" id="settingsSearchInput" class="set-search-input" data-i18n-ph="set_search_ph" placeholder="Search settings..." />
+            </div>
+            <button class="set-nav-btn active" data-set-tab="appearance" type="button"><span class="set-nav-ico">🎨</span><span data-i18n="set_cat_appearance">Appearance &amp; General</span></button>
+            <button class="set-nav-btn" data-set-tab="tracking" type="button"><span class="set-nav-ico">🎯</span><span data-i18n="set_cat_tracking">Tracking &amp; Launchers</span></button>
+            <button class="set-nav-btn" data-set-tab="metadata" type="button"><span class="set-nav-ico">🌐</span><span data-i18n="set_cat_metadata">Metadata, HLTB &amp; Media</span></button>
+            <button class="set-nav-btn" data-set-tab="sync" type="button"><span class="set-nav-ico">🔄</span><span data-i18n="set_cat_sync">Sync, Export &amp; Backups</span></button>
+            <button class="set-nav-btn" data-set-tab="maintenance" type="button"><span class="set-nav-ico">🩺</span><span data-i18n="set_cat_maintenance">Maintenance &amp; Danger Zone</span></button>
+            <button class="set-nav-btn" data-set-tab="help" type="button"><span class="set-nav-ico">ℹ️</span><span data-i18n="set_cat_help">Help, README &amp; Logs</span></button>
+          </nav>
+
+          <div class="set-content" id="setContentRoot">
+            <div class="set-search-empty" id="setSearchEmpty" data-i18n="set_search_empty">No settings match your search.</div>
+
+            <!-- CATEGORY 1: APPEARANCE & GENERAL -->
+            <div class="set-pane active" id="setPane-appearance">
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_themes_6_title">🎨 Design Templates (6 Themes)</h3></div>
+                <div class="theme-swatch-row" id="themeSwatchRow">
+                  <div class="theme-card" data-theme-pick="rado">
+                    <div class="theme-preview-bar"><span style="flex:1;background:#08111a"></span><span style="flex:1;background:#38bdf8"></span><span style="flex:1;background:#f5c542"></span></div>
+                    <span>Rado ★</span>
+                  </div>
+                  <div class="theme-card" data-theme-pick="midnight">
+                    <div class="theme-preview-bar"><span style="flex:1;background:#0c1017"></span><span style="flex:1;background:#1a2231"></span><span style="flex:1;background:#4f8cff"></span></div>
+                    <span>Midnight</span>
+                  </div>
+                  <div class="theme-card" data-theme-pick="oled">
+                    <div class="theme-preview-bar"><span style="flex:1;background:#000000"></span><span style="flex:1;background:#11151d"></span><span style="flex:1;background:#3b82f6"></span></div>
+                    <span>OLED</span>
+                  </div>
+                  <div class="theme-card" data-theme-pick="cyberpunk">
+                    <div class="theme-preview-bar"><span style="flex:1;background:#090612"></span><span style="flex:1;background:#1b1233"></span><span style="flex:1;background:#00e5ff"></span></div>
+                    <span>Cyberpunk</span>
+                  </div>
+                  <div class="theme-card" data-theme-pick="retro">
+                    <div class="theme-preview-bar"><span style="flex:1;background:#050d08"></span><span style="flex:1;background:#112418"></span><span style="flex:1;background:#22c55e"></span></div>
+                    <span>Retro</span>
+                  </div>
+                  <div class="theme-card" data-theme-pick="ember">
+                    <div class="theme-preview-bar"><span style="flex:1;background:#120f0d"></span><span style="flex:1;background:#251f1a"></span><span style="flex:1;background:#f97316"></span></div>
+                    <span>Ember</span>
+                  </div>
+                </div>
+
+                <div class="set-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_accent_lbl">Accent Color Override</span>
+                    <span class="set-row-desc" data-i18n="set_accent_desc">Optionally override the active theme accent (e.g. OLED + Gold or Rado + Gold).</span>
+                  </div>
+                  <div class="accent-swatch-row" id="accentSwatchRow">
+                    <button class="accent-pill active" data-accent-pick="auto" type="button"><span class="accent-dot" style="background:linear-gradient(135deg,#4f8cff,#f5c542)"></span><span data-i18n="accent_auto">Theme Default</span></button>
+                    <button class="accent-pill" data-accent-pick="blue" type="button"><span class="accent-dot" style="background:#4f8cff"></span><span data-i18n="accent_blue">Blue</span></button>
+                    <button class="accent-pill" data-accent-pick="cyan" type="button"><span class="accent-dot" style="background:#00e5ff"></span><span data-i18n="accent_cyan">Cyan</span></button>
+                    <button class="accent-pill" data-accent-pick="gold" type="button"><span class="accent-dot" style="background:#f5c542"></span><span data-i18n="accent_gold">Gold</span></button>
+                    <button class="accent-pill" data-accent-pick="green" type="button"><span class="accent-dot" style="background:#22c55e"></span><span data-i18n="accent_green">Green</span></button>
+                    <button class="accent-pill" data-accent-pick="purple" type="button"><span class="accent-dot" style="background:#a855f7"></span><span data-i18n="accent_purple">Purple</span></button>
+                    <button class="accent-pill" data-accent-pick="orange" type="button"><span class="accent-dot" style="background:#f97316"></span><span data-i18n="accent_orange">Orange</span></button>
+                    <button class="accent-pill" data-accent-pick="red" type="button"><span class="accent-dot" style="background:#ef4444"></span><span data-i18n="accent_red">Red</span></button>
+                  </div>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_lang_lbl">Language / Sprache</span>
+                    <span class="set-row-desc" data-i18n="set_lang_desc">First launch defaults to English; switches UI, Tray, notifications &amp; exports live.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="setLang">
+                      <option value="en">English (Default)</option>
+                      <option value="de">Deutsch</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_density_lbl">UI Scaling / Density</span>
+                    <span class="set-row-desc" data-i18n="set_density_desc">Adjust spacing and font scale for 1080p, 1440p, or 4K monitors.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="setUiDensity" data-autosave-ds>
+                      <option value="compact" data-i18n="set_density_compact">Compact (more content)</option>
+                      <option value="normal" data-i18n="set_density_normal">Normal (default)</option>
+                      <option value="large" data-i18n="set_density_large">Large (comfortable)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_playtime_fmt_lbl">Playtime Format</span>
+                    <span class="set-row-desc" data-i18n="set_playtime_fmt_desc">Display hours as decimals (125.5 h) or hours &amp; minutes (125h 30m).</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsPlaytimeFormat" data-autosave-ds>
+                      <option value="decimal" data-i18n="pt_fmt_decimal">Decimal Hours (125.5 h)</option>
+                      <option value="hm" data-i18n="pt_fmt_hm">Hours &amp; Minutes (125h 30m)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_currency_lbl">Currency Symbol</span>
+                    <span class="set-row-desc" data-i18n="set_currency_desc">Displayed across Library, Stats, Casino, CSV &amp; HTML exports.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsCurrency" data-autosave-ds>
+                      <option value="€">€ (Euro)</option>
+                      <option value="$">$ (USD)</option>
+                      <option value="£">£ (GBP)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_startview_lbl">Default Startup View</span>
+                    <span class="set-row-desc" data-i18n="set_startview_desc">Choose which screen opens automatically when launching the app.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsStartView" data-autosave-ds>
+                      <option value="library" data-i18n="nav_library">Library</option>
+                      <option value="backlog" data-i18n="nav_backlog">Backlog</option>
+                      <option value="casino" data-i18n="nav_casino">Casino</option>
+                      <option value="stats" data-i18n="nav_stats">Stats</option>
+                      <option value="analytics" data-i18n="nav_analytics">Session Analytics</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_win_title">🖥️ Windows &amp; System Tray</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_autostart_lbl">Start with Windows</span><span class="set-row-desc" data-i18n="set_win_autostart_desc">Launches automatically in the current user account (no admin rights needed).</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsAutostart" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_startmin_lbl">Start minimized to System Tray</span><span class="set-row-desc" data-i18n="set_win_startmin_desc">Opens silently in the background taskbar tray.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsStartMin" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_minclose_lbl">Minimize to System Tray on Close (“×”)</span><span class="set-row-desc" data-i18n="set_win_minclose_desc">Keeps Auto-Tracker and Win+Shift+S watcher alive when closing the window.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsMinOnClose" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_notif_lbl">Session Notifications</span><span class="set-row-desc" data-i18n="set_win_notif_desc">Show a Windows toast when a tracked game session is saved.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsNotifAll" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_win_notifshot_lbl">Screenshot Notifications</span><span class="set-row-desc" data-i18n="set_win_notifshot_desc">Show a Windows toast when Win+Shift+S is captured into a game.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsNotifShot" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_casino_prefs_title">🎰 Casino Preferences</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_casino_sound_lbl">Casino Sound Effects</span><span class="set-row-desc" data-i18n="set_casino_sound_desc">Web-Audio synth sounds for Wheel pins, Slot reels, Cards, and Jackpot.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="setSoundEnabled" /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_casino_confetti_lbl">Jackpot Confetti Burst</span><span class="set-row-desc" data-i18n="set_casino_confetti_desc">Show celebratory confetti particles when a winner is drawn.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCasinoConfetti" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_glass_title">✨ Background Emblem, Glass Look &amp; Motion</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_mode_lbl">Rado Background Emblem</span><span class="set-row-desc" data-i18n="set_bg_logo_mode_desc">Subtle centered Rado logo watermark behind the workspace.</span></div>
+                  <div class="set-row-ctrl">
+                    <select id="dsBgLogoMode" data-autosave-ds>
+                      <option value="center" data-i18n="opt_bg_center">Centered Emblem</option>
+                      <option value="off" data-i18n="opt_bg_off">Off</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_op_lbl">Emblem Intensity</span><span class="set-row-desc" data-i18n="set_bg_logo_op_desc">Adjust watermark visibility live (0% – 20%).</span></div>
+                  <div class="set-row-ctrl" style="min-width:190px;">
+                    <input type="range" id="dsBgLogoOpacity" min="0" max="20" step="1" value="7" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgLogoOpacityVal" style="min-width:44px;text-align:center;">7%</span>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_glass_lbl">Glass Look Intensity</span><span class="set-row-desc" data-i18n="set_bg_glass_desc">Adjust card translucency &amp; frosted blur live (0% = Solid, 100% = Strong Glass).</span></div>
+                  <div class="set-row-ctrl" style="min-width:190px;">
+                    <input type="range" id="dsBgGlassIntensity" min="0" max="100" step="5" value="40" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgGlassIntensityVal" style="min-width:48px;text-align:center;">40%</span>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_dyn_cover_lbl">Dynamic Cover Color in Detail Panel</span><span class="set-row-desc" data-i18n="set_dyn_cover_desc">Tints the Detail Panel border &amp; backdrop glow with the dominant color of the selected game cover.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsDynamicCoverColor" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_font_lbl">Display Font Style</span><span class="set-row-desc" data-i18n="set_font_desc">Switch heading &amp; KPI typography between Standard and Tech/Gaming (tabular numbers always on).</span></div>
+                  <div class="set-row-ctrl">
+                    <select id="dsDisplayFont" data-autosave-ds>
+                      <option value="default" data-i18n="opt_font_default">Standard (Clean)</option>
+                      <option value="tech" data-i18n="opt_font_tech">Tech / Gaming</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_reduce_anim_lbl">Reduce Animations</span><span class="set-row-desc" data-i18n="set_reduce_anim_desc">Disables smooth view fade-ins and hover transitions for instant switching.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsReduceAnimations" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_card_elems_title">🃏 Library Card Elements</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_card_hltb_lbl">Show HLTB Progress Bar</span><span class="set-row-desc" data-i18n="set_card_hltb_desc">Display the thin estimated-length progress bar on game cards.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCardShowHltb" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_card_eph_lbl">Show Price / Hour (€/h)</span><span class="set-row-desc" data-i18n="set_card_eph_desc">Show the calculated cost-per-hour value on cards.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCardShowEph" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_card_genres_lbl">Show Genres</span><span class="set-row-desc" data-i18n="set_card_genres_desc">Show genre tags on list cards.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCardShowGenres" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_card_year_lbl">Show Release Year</span><span class="set-row-desc" data-i18n="set_card_year_desc">Display the release year badge on game cards.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCardShowYear" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+              </div>
+            </div>
+
+            <!-- CATEGORY 2: TRACKING & LAUNCHERS -->
+            <div class="set-pane" id="setPane-tracking">
+              <div class="set-card">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_tracker_title">🎯 Standby-Safe Auto-Tracker</h3>
+                  <button class="small" data-action="toggle-tracking" id="btnSetToggleTrack" type="button" data-i18n="dd_pause_tracking">Pause Tracking</button>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_tracker_autostatus_lbl">Auto-Status (Backlog → Active)</span><span class="set-row-desc" data-i18n="set_tracker_autostatus_desc">Automatically switches a Backlog game to Active when its process starts.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsAutoStatus" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_tracker_minsess_lbl">Minimum Session Length (min)</span><span class="set-row-desc" data-i18n="set_tracker_minsess_desc">Sessions shorter than this threshold are ignored (e.g. quick update checks).</span></div>
+                  <div class="set-row-ctrl"><input type="number" id="dsMinSess" min="1" max="60" style="width:82px;" data-autosave-ds /></div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_tracker_poll_lbl">Process Poll Interval (sec)</span><span class="set-row-desc" data-i18n="set_tracker_poll_desc">Read-only check frequency. Standby/sleep jumps are clamped automatically.</span></div>
+                  <div class="set-row-ctrl"><input type="number" id="dsPollSec" min="2" max="60" style="width:82px;" data-autosave-ds /></div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_tracker_autosave_lbl">Auto-Save Interval (min)</span><span class="set-row-desc" data-i18n="set_tracker_autosave_desc">Writes active session progress to disk periodically for crash safety.</span></div>
+                  <div class="set-row-ctrl"><input type="number" id="dsAutoSave" min="1" max="60" style="width:82px;" data-autosave-ds /></div>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_scanner_title">🔍 Multi-Launcher PC Game Scanner</h3></div>
+                <p class="set-card-sub" data-i18n="set_scanner_desc">
+                  Runs on demand only (0% background usage). Scans Steam, Epic Games, Battle.net, EA App, Ubisoft Connect, GOG, or a custom folder to link .exe files.
+                </p>
+                <div class="inline-row">
+                  <button class="primary small" data-action="open-scanner" type="button" data-i18n="btn_scan_pc_now">🔍 Scan PC Games Now</button>
+                  <button class="small" data-action="open-exe-modal" type="button" data-i18n="btn_link_exe_manual">🎯 Link .exe Manually</button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_launchers_title">🚀 Custom Launchers</h3></div>
+                <p class="set-card-sub" data-i18n="set_launchers_desc">Manage custom launchers/platforms you added alongside the built-in ones.</p>
+                <div class="proc-chip-list" id="customLauncherChips"></div>
+                <div class="inline-row">
+                  <input type="text" id="newCustomLauncherInput" style="flex:1;" data-i18n-ph="set_launchers_add_ph" placeholder="Add custom launcher (e.g. itch.io, GOG)..." />
+                  <button class="primary small" id="btnAddCustomLauncher" type="button">+ <span data-i18n="btn_add">Add</span></button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_ignored_title">🚫 Ignored Processes</h3></div>
+                <p class="set-card-sub" data-i18n="set_ignored_desc">Launchers, browsers, and system tools listed here are filtered out from the process picker and never tracked.</p>
+                <div class="proc-chip-list" id="ignoredProcChips"></div>
+                <div class="inline-row">
+                  <input type="text" id="newIgnoredProcInput" style="flex:1;" data-i18n-ph="set_ignored_add_ph" placeholder="Add process (e.g. launcher.exe)..." />
+                  <button class="primary small" id="btnAddIgnoredProc" type="button">+ <span data-i18n="btn_add">Add</span></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- CATEGORY 3: METADATA, HLTB & MEDIA -->
+            <div class="set-pane" id="setPane-metadata">
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_rawg_card_title">🔑 RAWG API &amp; Batch Metadata</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_rawg_key_lbl">RAWG API Key</span>
+                    <span class="set-row-desc" id="setRawgStatus"></span>
+                  </div>
+                  <div class="set-row-ctrl" style="min-width:260px;">
+                    <input type="password" id="setRawgKey" style="flex:1;" placeholder="RAWG API Key..." />
+                    <button class="primary small" id="btnSaveRawgKey" type="button" data-i18n="btn_save">Save</button>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_rawg_batch_lbl">Fill Missing Covers, Genres &amp; Release Dates</span>
+                    <span class="set-row-desc" id="setMissingMetaSummary"></span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <button class="primary small" id="btnStartBatchFetch" type="button" data-i18n="btn_fill_meta_batch">✨ Fill Missing Metadata</button>
+                    <button class="danger small" id="btnStopBatchFetch" style="display:none;" type="button" data-i18n="btn_stop">Stop</button>
+                  </div>
+                </div>
+                <div id="batchProgressWrap" style="display:none;flex-direction:column;gap:5px;">
+                  <div class="progress-bar"><div class="progress-fill" id="batchProgressFill"></div></div>
+                  <span class="small-text muted" id="batchProgressText"></span>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_hltb_card_title">⏱️ HowLongToBeat (HLTB) Hybrid (3-Value Cache)</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_hltb_metric_lbl">HLTB Target Length</span>
+                    <span class="set-row-desc" data-i18n="set_hltb_metric_desc">Which HowLongToBeat estimate to store (switches offline instantly once cached).</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <select id="dsHltbMetric" data-autosave-ds>
+                      <option value="main_extra" data-i18n="hltb_main_extra">Main + Extras (Default)</option>
+                      <option value="main" data-i18n="hltb_main">Main Story</option>
+                      <option value="completionist" data-i18n="hltb_completionist">Completionist (100%)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_hltb_batch_lbl">Retroactive Batch Fill (HLTB → RAWG Fallback)</span>
+                    <span class="set-row-desc" id="setMissingHltbSummary"></span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <button class="good small" id="btnStartHltbBatch" type="button" data-i18n="btn_fill_hltb_batch">⏱️ Fill Missing HLTB Estimates</button>
+                    <button class="danger small" id="btnStopHltbBatch" style="display:none;" type="button" data-i18n="btn_stop">Stop</button>
+                  </div>
+                </div>
+                <div id="hltbProgressWrap" style="display:none;flex-direction:column;gap:5px;">
+                  <div class="progress-bar"><div class="progress-fill" id="hltbProgressFill" style="background:var(--accent-2);"></div></div>
+                  <span class="small-text muted" id="hltbProgressText"></span>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_shots_card_title">📸 Windows 11 Screenshots (Win + Shift + S)</h3>
+                  <button class="small ghost" data-action="open-media-dir" type="button">📁 <span data-i18n="btn_open_folder">Open Folder</span></button>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_shots_watch_lbl">Capture Screenshots During Active Sessions</span><span class="set-row-desc" data-i18n="set_shots_watch_desc">Watches your Windows Screenshots folder passively while playing.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsShotWatch" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_shots_mode_lbl">File Behavior</span><span class="set-row-desc" data-i18n="set_shots_mode_desc">Copy keeps your original snip in Windows Pictures; Move keeps it only inside GameTracker.</span></div>
+                  <div class="set-row-ctrl">
+                    <select id="dsShotMode" data-autosave-ds>
+                      <option value="copy" data-i18n="set_shots_copy">Copy (keep original)</option>
+                      <option value="move" data-i18n="set_shots_move">Move (GameTracker only)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_shots_dir_lbl">Custom Screenshot Folder</span>
+                    <span class="set-row-desc" id="dsDetectedShotHint"></span>
+                  </div>
+                  <div class="set-row-ctrl" style="min-width:280px;">
+                    <input type="text" id="dsShotDir" style="flex:1;" placeholder="Auto" data-autosave-ds />
+                    <button class="small" id="btnPickShotDir" type="button">📁</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_cover_card_title">🖼️ Local Cover Cache</h3>
+                  <span class="pill" id="coverCacheStatsPill">0 files · 0.0 MB</span>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_cover_auto_lbl">Auto-Cache Covers Locally</span><span class="set-row-desc" data-i18n="set_cover_auto_desc">Stores cover images locally for instant offline loading (original URL stays intact for Web-JSON).</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsCoverCache" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="inline-row">
+                  <button class="primary small" data-action="cache-all-covers" type="button" data-i18n="btn_cache_covers_now">🖼️ Cache All Existing Covers Now</button>
+                  <button class="danger small" id="btnClearCoverCache" type="button" data-i18n="set_cover_cache_clear">🗑️ Clear Cache</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- CATEGORY 4: SYNC, EXPORT & BACKUPS -->
+            <div class="set-pane" id="setPane-sync">
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_bridge_title">📱 1:1 Web-JSON Bridge &amp; Wi-Fi QR Transfer</h3></div>
+                <p class="set-card-sub" data-i18n="set_bridge_desc">
+                  100% compatible with your browser/iPhone Web-App (PC-only fields are stripped cleanly). Importing creates a pre_import backup first.
+                </p>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_excl_key_lbl">Exclude RAWG API Key from Exports</span><span class="set-row-desc" data-i18n="set_excl_key_desc">Recommended when sharing JSON or transferring across devices.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="exportExcludeKey" checked /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="inline-row">
+                  <button class="good small" data-action="export-web-json" type="button" data-i18n="btn_export_web_json">⬇️ Export Web-JSON</button>
+                  <button class="primary small" data-action="import-web-json" type="button" data-i18n="btn_import_web_json">⬆️ Import / Merge Web-JSON</button>
+                  <button class="primary small" data-action="open-lan-sync" type="button" data-i18n="btn_lan_qr_transfer">📱 Wi-Fi QR Transfer</button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head"><h3 data-i18n="set_exports_title">📤 Sharing &amp; Other Exports</h3></div>
+                <p class="set-card-sub" data-i18n="set_exports_desc">Export a standalone interactive HTML Showcase to share, a UTF-8 CSV for Excel/Apple Numbers, or a complete Media-ZIP archive.</p>
+                <div class="inline-row">
+                  <button class="primary small" data-action="export-html" type="button" data-i18n="btn_export_html">🌐 Export HTML Showcase</button>
+                  <button class="small" data-action="export-csv" type="button" data-i18n="btn_export_csv">📄 Export CSV (Excel/Numbers)</button>
+                  <button class="small" data-action="export-media-zip" type="button" data-i18n="btn_export_zip">📦 Media-ZIP Full Backup</button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_storage_title">📂 Storage Location</h3>
+                  <button class="small ghost" data-action="open-data-dir" type="button">📁 <span data-i18n="dd_open_data">Open Data Folder</span></button>
+                </div>
+                <div class="storage-cards" id="dsStorageModeCards">
+                  <label class="storage-opt" data-smode="standard"><span><input type="radio" name="dsStorageMode" value="standard" /> <strong data-i18n="set_storage_std">Windows Standard</strong></span><span class="small-text muted">%LOCALAPPDATA%\GameTracker</span></label>
+                  <label class="storage-opt" data-smode="portable"><span><input type="radio" name="dsStorageMode" value="portable" /> <strong data-i18n="set_storage_port">Portable</strong></span><span class="small-text muted">GameTrackerData\ next to .exe</span></label>
+                  <label class="storage-opt" data-smode="custom"><span><input type="radio" name="dsStorageMode" value="custom" /> <strong data-i18n="set_storage_custom">Custom Folder</strong></span><span class="small-text muted" data-i18n="set_storage_custom_sub">Any writable path</span></label>
+                </div>
+                <div id="dsCustomStorageRow" style="display:none;">
+                  <div class="inline-row">
+                    <input type="text" id="dsCustomStorageDir" style="flex:1;" placeholder="e.g. D:\Apps\GameTrackerData" />
+                    <button class="small" id="btnPickCustomStorage" type="button">📁</button>
+                  </div>
+                </div>
+                <div class="path-preview" id="dsStoragePathPreview">...</div>
+                <div class="inline-row" style="justify-content:space-between;">
+                  <label class="checkline"><input type="checkbox" id="dsCopyOnSwitch" checked /> <span data-i18n="set_storage_copy_lbl">Safely copy existing data (DB, covers, screenshots, backups)</span></label>
+                  <button class="primary small" id="btnApplyStorageLocation" type="button" data-i18n="btn_apply_storage">📂 Apply Storage Location</button>
+                </div>
+                <div class="small-text" id="dsStorageWarning" style="color:#fbbf24;display:none;"></div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_backups_title">💾 Auto-Backups &amp; 1-Click Restore</h3>
+                  <span class="pill" id="dsBackupLiveStats">Loading...</span>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bk_exit_lbl">Auto-Backup on Exit</span><span class="set-row-desc" data-i18n="set_bk_exit_desc">Creates a timestamped JSON snapshot whenever you quit GameTracker PC.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsAutoBackup" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bk_sess_lbl">Silent Auto-Backup After Every Session</span><span class="set-row-desc" data-i18n="set_bk_sess_desc">Automatically backs up right after a tracked game or console timer ends.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsAutoBackupSession" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bk_weekly_lbl">🛡️ Protect Weekly Milestone Backups</span><span class="set-row-desc" data-i18n="set_bk_weekly_desc">Keeps the newest backup from each of the last 4 weeks protected from automatic cleanup.</span></div>
+                  <label class="gt-switch"><input type="checkbox" id="dsProtectWeeklyBackups" data-autosave-ds /><span class="gt-switch-track"></span></label>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_bk_dir_lbl">Backup Folder (NAS / Custom supported)</span>
+                    <span class="set-row-desc" id="dsDefaultBackupHint"></span>
+                  </div>
+                  <div class="set-row-ctrl" style="min-width:290px;">
+                    <input type="text" id="dsBackupDir" style="flex:1;" placeholder="Default" data-autosave-ds />
+                    <button class="small" id="btnPickBackupDir" type="button">📁</button>
+                    <button class="small ghost" data-action="open-backup-dir" type="button" title="Open Backup Folder">🗂️</button>
+                  </div>
+                </div>
+                <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;">
+                  <div>
+                    <label for="dsBackupLimitMode" data-i18n="set_bk_mode_lbl">Retention Mode</label>
+                    <select id="dsBackupLimitMode" data-autosave-ds>
+                      <option value="both" data-i18n="set_bk_mode_both">Combined (Count &amp; MB)</option>
+                      <option value="count" data-i18n="set_bk_mode_count">File Count Only</option>
+                      <option value="size" data-i18n="set_bk_mode_size">Total Size (MB) Only</option>
+                    </select>
+                  </div>
+                  <div><label for="dsBackupRet" data-i18n="set_bk_max_cnt">Max Backups</label><input type="number" id="dsBackupRet" min="1" max="200" data-autosave-ds /></div>
+                  <div><label for="dsBackupMaxMB" data-i18n="set_bk_max_mb">Max Total Size (MB)</label><input type="number" id="dsBackupMaxMB" min="1" max="5000" data-autosave-ds /></div>
+                </div>
+                <div class="inline-row" style="justify-content:flex-end;">
+                  <button class="small ghost" id="btnCleanupBackupsNow" type="button" data-i18n="btn_cleanup_backups">🧹 Clean Up Now</button>
+                  <button class="good small" data-action="manual-backup" type="button" data-i18n="btn_backup_now">💾 Backup Now</button>
+                </div>
+                <div class="backup-list" id="dsBackupList"></div>
+              </div>
+            </div>
+
+            <!-- CATEGORY 5: MAINTENANCE & DANGER ZONE -->
+            <div class="set-pane" id="setPane-maintenance">
+              <div class="set-card" id="storageBreakdownCard">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_storage_usage_title">💿 Disk Storage Overview</h3>
+                  <div class="inline-row">
+                    <span class="pill" id="storageBreakdownTotal">—</span>
+                    <button class="small" id="btnRefreshStorageBreakdown" type="button" data-i18n="btn_refresh">↻ Refresh</button>
+                  </div>
+                </div>
+                <div class="storage-bar" id="storageBreakdownBar"></div>
+                <div class="storage-legend" id="storageBreakdownLegend"></div>
+              </div>
+              <div class="set-card">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_health_title">🩺 Data Health Check</h3>
+                  <div class="inline-row">
+                    <button class="primary small" id="btnRunHealthCheck" type="button" data-i18n="btn_run_health">🔍 Run Check</button>
+                    <button class="good small" id="btnCleanHealthIssues" type="button" data-i18n="btn_clean_health">🧹 Clean Up Orphaned Files &amp; Dead Links</button>
+                  </div>
+                </div>
+                <div id="healthResultsBox" class="small-text muted" data-i18n="set_health_hint">Click “Run Check” to scan your library, cover cache, and screenshots.</div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_backfill_dates_title">📅 Backfill Purchase Dates from Release Date</span>
+                    <span class="set-row-desc" data-i18n="set_backfill_dates_desc">Fills all empty purchase dates on paid copies (price &gt; 0) using each game's release date (or YYYY-01-01 if only the year is known). Existing dates are never overwritten and a safety backup is created first.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <button class="primary small" id="btnBackfillPurchaseDates" type="button" data-i18n="btn_backfill_dates">📅 Fill Paid Copies</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_reset_settings_title">Reset Settings to Defaults</span>
+                    <span class="set-row-desc" data-i18n="set_reset_settings_desc">Restores theme, language, density, currency, and tracker defaults. Your games, sessions, GOTY, and screenshots stay untouched.</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <button class="warn small" id="btnResetSettingsOnly" type="button" data-i18n="btn_reset_settings">↩️ Reset Settings</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-card danger-card">
+                <div class="set-card-head"><h3 style="color:#fca5a5;" data-i18n="set_danger_title">⚠️ Danger Zone</h3></div>
+                <div class="set-row">
+                  <div class="set-row-info">
+                    <span class="set-row-title" data-i18n="set_reset_db_lbl">Reset Entire Database</span>
+                    <span class="set-row-desc" data-i18n="set_reset_db_desc">Clears all games, GOTY rankings, and sessions (automatically creates a pre_reset backup first).</span>
+                  </div>
+                  <div class="set-row-ctrl">
+                    <button class="danger small" id="btnResetDatabase" type="button" data-i18n="btn_reset_db">🗑️ Reset Database</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CATEGORY 6: HELP, README, CHANGELOG & LOGS -->
+            <div class="set-pane" id="setPane-help">
+              <div class="set-card">
+                <div class="about-hero">
+                  <img src="logo.png" alt="Rado GameTracker Logo" />
+                  <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
+                    <div style="font-size:1.15rem;font-weight:800;">GameTracker PC — Rado Edition</div>
+                    <div class="small-text muted" id="helpVersionLine">v7.5.0</div>
+                    <div class="inline-row" style="margin-top:4px;">
+                      <button class="small ghost" data-action="open-data-dir" type="button">📁 Data</button>
+                      <button class="small ghost" data-action="open-backup-dir" type="button">🗂️ Backups</button>
+                      <button class="danger small" data-action="quit-app" style="margin-left:auto;" type="button" data-i18n="set_quit_app">✕ Quit GameTracker PC</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="help-tabs" id="helpTabs">
+                  <button class="small active" data-help-tab="readme" type="button" data-i18n="help_tab_readme">📖 README / Guide</button>
+                  <button class="small" data-help-tab="changelog" type="button" data-i18n="help_tab_changelog">📝 Changelog</button>
+                  <button class="small" data-help-tab="info" type="button" data-i18n="help_tab_info">ℹ️ System &amp; Logs</button>
+                </div>
+
+                <div class="help-pane active" id="helpPane-readme">
+                  <div id="helpReadmeBox"></div>
+                </div>
+
+                <div class="help-pane" id="helpPane-changelog">
+                  <div id="helpChangelogBox"></div>
+                </div>
+
+                <div class="help-pane" id="helpPane-info">
+                  <div class="panel" style="background:var(--panel-2);display:flex;flex-direction:column;gap:6px;" id="helpInfoBox"></div>
+                  <div class="panel" style="background:var(--panel-2);display:flex;flex-direction:column;gap:6px;">
+                    <strong class="small-text">⌨️ Keyboard Shortcuts</strong>
+                    <div class="small-text muted" style="display:grid;grid-template-columns:140px 1fr;gap:5px;">
+                      <span><span class="kbd-chip">Ctrl + K</span></span><span>Global Quick Search &amp; Commands</span>
+                      <span><span class="kbd-chip">Ctrl + ,</span></span><span>Open Settings</span>
+                      <span><span class="kbd-chip">Ctrl + Shift + E</span></span><span>Link .exe Process</span>
+                      <span><span class="kbd-chip">Esc</span></span><span>Close Dropdown / Dialog</span>
+                    </div>
+                  </div>
+                  <div class="panel" style="background:var(--panel-2);display:flex;flex-direction:column;gap:6px;">
+                    <div class="inline-row" style="justify-content:space-between;">
+                      <strong class="small-text">🪵 Diagnostic Log</strong>
+                      <button class="small ghost" id="btnRefreshHelpLogs" type="button">🔄</button>
+                    </div>
+                    <div class="log-box" id="helpLogBox"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      </main>
+    </div>
+
+    <div id="detailSplitter" title="Drag to resize detail panel"></div>
+
+    <aside id="detailPanel">
+      <div class="dp-drop-overlay" id="dpDropOverlay">
+        <div style="font-size:2rem;">📸</div>
+        <div style="font-weight:800;font-size:.95rem;" data-i18n="dp_drop_title">Drop screenshots here</div>
+        <div class="small-text muted" data-i18n="dp_drop_sub">PNG, JPG or WebP images will be attached to this game</div>
+      </div>
+      <div class="dp-scroll" id="detailPanelContent">
+        <div class="muted small-text" style="padding:28px 10px;text-align:center;" data-i18n="dp_empty">
+          Select a game on the left or click + Add Game in the top right.
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 3. COMPACT BOTTOM STATUS BAR -->
+  <footer id="statusBar">
+    <span class="sb-pill" data-action="open-settings-tab:sync" id="sbBackups">💾 Backups: ...</span>
+    <span class="sb-pill" data-action="open-settings-tab:sync" id="sbStorage">📂 Storage: ...</span>
+    <span class="sb-pill" data-action="export-web-json" id="sbWebJson" title="Export 1:1 Web-JSON for iPhone & Browser">🔗 Web-JSON: ...</span>
+    <span class="sb-spacer"></span>
+    <span class="sb-pill live" id="sbSessionTimer" style="display:none;"></span>
+  </footer>
+</div>
+
+<!-- Add / Edit Game Modal -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-head">
+      <h2 id="editModalTitle" data-i18n="edit_add_title">Add Game</h2>
+      <button class="small ghost" data-close="editModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editGameId" />
+      <div class="form-grid">
+        <div class="full">
+          <label for="editTitle" data-i18n="lbl_title_search">Title &amp; Online Search</label>
+          <div class="inline-row">
+            <input type="text" id="editTitle" style="flex:1;" data-i18n-ph="ph_game_title" placeholder="Game title..." />
+            <select id="searchSourceSelect" class="small">
+              <option value="rawg">RAWG</option>
+              <option value="cheapshark">Steam / CheapShark</option>
+              <option value="wikidata">Wikidata</option>
+            </select>
+            <button class="primary small" id="btnApiSearch" type="button">🔍 <span data-i18n="btn_search">Search</span></button>
+          </div>
+          <div id="apiSearchStatus" class="small-text muted" style="margin-top:4px;"></div>
+          <div id="apiSearchResults" class="search-results" style="display:none;margin-top:5px;"></div>
+        </div>
+
+        <div>
+          <label for="editStatus" data-i18n="lbl_status">Status</label>
+          <select id="editStatus">
+            <option value="Active" data-i18n="status_Active">Active</option>
+            <option value="Completed" data-i18n="status_Completed">Completed</option>
+            <option value="Dropped" data-i18n="status_Dropped">Dropped</option>
+            <option value="Backlog" data-i18n="status_Backlog">Backlog</option>
+          </select>
+        </div>
+        <div>
+          <label for="editReleaseDate" data-i18n="lbl_release_date">Release Date</label>
+          <input type="date" id="editReleaseDate" />
+        </div>
+
+        <div>
+          <label for="editHours" data-i18n="lbl_playtime_h">Playtime (Hours)</label>
+          <input type="text" inputmode="decimal" id="editHours" placeholder="0" />
+        </div>
+        <div>
+          <label for="editEstimatedHours" data-i18n="lbl_est_length">Estimated Length (h, Main+Extras)</label>
+          <div class="inline-row">
+            <input type="text" inputmode="decimal" id="editEstimatedHours" style="flex:1;" placeholder="auto / optional" />
+            <button class="small good" id="btnFetchHltbSingle" type="button" data-i18n="btn_auto_hltb">⏱️ Fetch HLTB</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="editRating" data-i18n="lbl_rating_1_10">Rating (1–10, blank = Unrated)</label>
+          <input type="number" id="editRating" min="1" max="10" step="1" placeholder="1 – 10" />
+        </div>
+        <div>
+          <label for="editLastPlayed" data-i18n="lbl_last_played">Last Played</label>
+          <input type="date" id="editLastPlayed" />
+        </div>
+
+        <div>
+          <label for="editCompletedAt" data-i18n="lbl_completed_at">Completed Date</label>
+          <div class="inline-row" style="gap:6px;flex-wrap:nowrap;">
+            <input type="date" id="editCompletedAt" style="flex:1;" />
+            <button type="button" class="small ghost" id="btnClearEditCompletedAt" title="Clear completed date" style="padding:4px 8px;">✕</button>
+          </div>
+        </div>
+        <div>
+          <label for="editCover" data-i18n="lbl_cover_url">Cover URL (or Local / Ctrl+V)</label>
+          <div class="inline-row" style="gap:6px;flex-wrap:nowrap;">
+            <input type="text" id="editCover" placeholder="https://... or Ctrl+V image" style="flex:1;" />
+            <button type="button" class="small" id="btnPickLocalCover" title="Pick local image file" data-i18n="btn_pick_local_cover">📁 Local</button>
+          </div>
+        </div>
+
+        <div class="full inline-row" style="gap:18px;padding:4px 0;">
+          <label class="checkline"><input type="checkbox" id="editIs100" /> <span data-i18n="lbl_is100">🏆 100% / Platinum Completed</span></label>
+          <label class="checkline"><input type="checkbox" id="editIsEndless" /> <span data-i18n="lbl_isEndless">♾️ Endless / Live-Service Game (excluded from completion rate)</span></label>
+        </div>
+
+        <div class="full">
+          <label data-i18n="lbl_genres_hint">Genres (click a genre to set ★ Primary)</label>
+          <div class="genre-chips" id="editGenreChips" style="margin-bottom:6px;"></div>
+          <div class="inline-row">
+            <input type="text" id="editNewGenreInput" list="genreDatalist" style="flex:1;" data-i18n-ph="ph_add_genre" placeholder="Add genre..." />
+            <datalist id="genreDatalist"></datalist>
+            <button class="small" id="btnAddGenreChip" type="button">+ <span data-i18n="btn_add">Add</span></button>
+          </div>
+        </div>
+
+        <div class="full">
+          <div class="inline-row" style="justify-content:space-between;margin-bottom:4px;">
+            <label style="margin:0;" data-i18n="lbl_copies">Copies / Purchases (Launcher &amp; Price)</label>
+            <button class="small" id="btnAddCopyRow" type="button" data-i18n="btn_add_copy">+ Add Copy</button>
+          </div>
+          <div id="editCopiesList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+
+        <div class="full">
+          <label for="editNotes" data-i18n="lbl_notes_hint">Notes (Tip: use - [ ] for checklists &amp; #Tags for filters)</label>
+          <textarea id="editNotes" rows="3" data-i18n-ph="ph_notes" placeholder="DLCs, thoughts, #Coop, - [ ] Defeat boss..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost small" data-close="editModal" type="button" data-i18n="btn_cancel">Cancel</button>
+      <button class="primary small" id="btnSaveGame" type="button" data-i18n="btn_save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Casino Manual Candidate Picker Modal -->
+<div class="modal-backdrop" id="casinoManualModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head">
+      <h2 data-i18n="casino_manual_title">📌 Manual Casino Candidates</h2>
+      <button class="small ghost" data-close="casinoManualModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="small-text muted" data-i18n="casino_manual_hint">Select the specific games you are torn between (2–24 games):</div>
+      <input type="search" id="casinoManualSearch" data-i18n-ph="ph_combo_search" placeholder="Type to filter..." />
+      <div id="casinoManualList" style="display:flex;flex-direction:column;gap:5px;max-height:350px;overflow-y:auto;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="small ghost" id="btnCasinoManualClear" style="margin-right:auto;" type="button" data-i18n="btn_reset">Reset</button>
+      <button class="primary small" data-close="casinoManualModal" type="button" data-i18n="btn_done">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- .exe Assignment Modal -->
+<div class="modal-backdrop" id="exeModal">
+  <div class="modal" style="max-width:600px;">
+    <div class="modal-head">
+      <h2>🎯 <span data-i18n="dd_link_exe">Link Game Process (.exe)...</span></h2>
+      <button class="small ghost" data-close="exeModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-row"><label for="exeGameSelect">Select Game</label><select id="exeGameSelect" data-searchable="1"></select></div>
+      <div class="field-row"><label>Linked Processes (.exe)</label><div id="exeChips" class="genre-chips"></div></div>
+      <div class="field-row">
+        <label for="runningProcSelect">Pick from running Windows processes (active windows on top)</label>
+        <div class="inline-row">
+          <select id="runningProcSelect" data-searchable="1" style="flex:1;"></select>
+          <button class="small" id="btnRefreshProcs" type="button">🔄</button>
+          <button class="primary small" id="btnAddRunningProc" type="button">+ <span data-i18n="btn_add">Add</span></button>
+        </div>
+      </div>
+      <div class="field-row">
+        <label for="manualExeInput">Or enter .exe name manually</label>
+        <div class="inline-row">
+          <input type="text" id="manualExeInput" style="flex:1;" placeholder="e.g. PathOfExileSteam.exe" />
+          <button class="small" id="btnAddManualExe" type="button">+ <span data-i18n="btn_add">Add</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="small ghost" data-action="open-scanner" style="margin-right:auto;" type="button">🔍 Multi-Launcher Scanner</button>
+      <button class="ghost small" data-close="exeModal" type="button" data-i18n="btn_close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Multi-Launcher Scanner Modal -->
+<div class="modal-backdrop" id="scannerModal">
+  <div class="modal" style="max-width:780px;">
+    <div class="modal-head">
+      <h2>🔍 Multi-Launcher PC Game Scanner</h2>
+      <button class="small ghost" data-close="scannerModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="inline-row">
+        <input type="text" id="scannerCustomFolder" style="flex:1;" placeholder="Optional: Custom games folder (e.g. D:\Games)" />
+        <button class="small" id="btnPickScannerFolder" type="button">📁</button>
+        <button class="primary small" id="btnRunScanner" type="button">🔍 Scan Now</button>
+      </div>
+      <div class="inline-row" style="justify-content:space-between;gap:8px;">
+        <div class="small-text muted" id="scannerStatusTxt" data-i18n="scan_desc_v7">Scans Steam, Epic, Battle.net, EA, Ubisoft, GOG, Xbox, Riot &amp; Rockstar locally (no login).</div>
+        <div class="inline-row" style="gap:6px;">
+          <button class="small" id="btnScanSelectMatches" type="button" data-i18n="btn_scan_sel_matches">🔗 Select Matches</button>
+          <button class="small" id="btnScanSelectMissing" type="button" data-i18n="btn_scan_sel_missing">➕ Select Missing</button>
+        </div>
+      </div>
+      <div id="scannerResultsList" style="display:flex;flex-direction:column;gap:6px;max-height:380px;overflow-y:auto;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost small" data-close="scannerModal" type="button" data-i18n="btn_close">Close</button>
+      <button class="primary small" id="btnApplyScannerLinks" type="button" data-i18n="btn_apply">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wi-Fi QR Transfer Modal -->
+<div class="modal-backdrop" id="lanSyncModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-head">
+      <h2>📱 Wi-Fi QR Transfer (PC ↔ iPhone)</h2>
+      <button class="small ghost" id="btnCloseLanSync" type="button">✕</button>
+    </div>
+    <div class="modal-body" style="align-items:center;text-align:center;">
+      <p class="small-text muted" style="margin:0;">Scan the QR code with your iPhone camera (on the same Wi-Fi) to download your Web-JSON or upload changes back to PC.</p>
+      <div id="lanQrBox" style="background:#ffffff;padding:14px;border-radius:14px;min-width:210px;min-height:210px;display:flex;align-items:center;justify-content:center;color:#0f1218;">
+        Starting local server...
+      </div>
+      <div class="path-preview" id="lanUrlBox" style="width:100%;text-align:center;">...</div>
+      <span class="small-text muted" id="lanTimerHint">Server shuts down automatically after 10 minutes or when closing this window.</span>
+    </div>
+    <div class="modal-foot">
+      <button class="danger small" id="btnStopLanSync" type="button">Stop Server &amp; Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox Modal -->
+<div class="modal-backdrop" id="lightboxModal" style="z-index:940;">
+  <div class="modal" style="max-width:880px;">
+    <div class="modal-head">
+      <h2 id="lbTitle">Screenshot</h2>
+      <button class="small ghost" data-close="lightboxModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <img id="lbImg" class="lightbox-img" src="" alt="" />
+      <div class="small-text muted" id="lbMeta"></div>
+      <div class="field-row">
+        <label for="lbNote">Note / Tag</label>
+        <div class="inline-row">
+          <input type="text" id="lbNote" style="flex:1;" placeholder="e.g. Boss kill, craft result, loot..." />
+          <button class="primary small" id="btnLbSaveNote" type="button" data-i18n="btn_save">Save</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="danger small" id="btnLbDelete" style="margin-right:auto;" type="button">🗑️ <span data-i18n="btn_delete">Delete</span></button>
+      <button class="warn small" id="btnLbPinBanner" type="button">🖼️ Set as Detail Banner</button>
+      <button class="good small" id="btnLbCopy" type="button">📋 Copy</button>
+      <button class="small ghost" id="btnLbOpenFolder" type="button">📁 Folder</button>
+      <button class="ghost small" data-close="lightboxModal" type="button" data-i18n="btn_close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Session Add / Edit Modal -->
+<div class="modal-backdrop" id="sessionEditModal" style="z-index:945;">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-head">
+      <h2 id="seTitle">🕒 Edit Session</h2>
+      <button class="small ghost" data-close="sessionEditModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="seId" />
+      <div class="field-row"><label for="seGame">Game</label><select id="seGame" data-searchable="1"></select></div>
+      <div class="form-grid">
+        <div><label for="seDate">Date</label><input type="date" id="seDate" /></div>
+        <div><label for="seTime">Start Time</label><input type="time" id="seTime" /></div>
+      </div>
+      <div class="field-row"><label for="seDuration">Duration (Minutes)</label><input type="number" id="seDuration" min="1" max="1440" value="60" /></div>
+      <div class="field-row">
+        <label for="seNote">Session Note (“Where did I leave off?”)</label>
+        <input type="text" id="seNote" placeholder="e.g. Finished Act 3, cap resistances next..." />
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost small" data-close="sessionEditModal" type="button" data-i18n="btn_cancel">Cancel</button>
+      <button class="primary small" id="btnSaveSessionEdit" type="button" data-i18n="btn_save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ranking Full-List Modal -->
+<div class="modal-backdrop" id="rankingModal">
+  <div class="modal" style="max-width:660px;">
+    <div class="modal-head">
+      <h2 id="rankingModalTitle">Ranking</h2>
+      <button class="small ghost" data-close="rankingModal" type="button">✕</button>
+    </div>
+    <div class="modal-body"><div class="rank-list" id="rankingModalList"></div></div>
+    <div class="modal-foot"><button class="ghost small" data-close="rankingModal" type="button" data-i18n="btn_close">Close</button></div>
+  </div>
+</div>
+
+<!-- GOTY Game Picker Modal -->
+<div class="modal-backdrop" id="gotyPickModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-head">
+      <h2 id="gotyPickTitle">Select Game</h2>
+      <button class="small ghost" data-close="gotyPickModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="search" id="gotyPickSearch" placeholder="Search your library..." />
+      <div class="rank-list" id="gotyPickList" style="max-height:360px;overflow-y:auto;"></div>
+    </div>
+    <div class="modal-foot"><button class="ghost small" data-close="gotyPickModal" type="button" data-i18n="btn_cancel">Cancel</button></div>
+  </div>
+</div>
+
+<!-- Ctrl+K Global Command & Quick Search Palette -->
+<div class="modal-backdrop" id="cmdPaletteBackdrop">
+  <div class="modal" id="cmdPaletteModal">
+    <div class="modal-head" style="padding:10px 12px;">
+      <input type="search" id="cmdPaletteInput" style="flex:1;border:none;background:transparent;font-size:.96rem;" placeholder="Search games or type a command (e.g. Backup, Scanner, Casino, Rado, Cyberpunk)..." />
+      <span class="kbd-chip">Esc</span>
+    </div>
+    <div class="modal-body" style="padding:10px 12px;">
+      <div class="cmd-list" id="cmdPaletteList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Native Midnight Confirm / Prompt Dialog -->
+<div class="modal-backdrop" id="nativeDialogBackdrop">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head"><h2 id="ndTitle">Confirm</h2></div>
+    <div class="modal-body">
+      <div id="ndMessage" style="font-size:.9rem;line-height:1.45;white-space:pre-line;"></div>
+      <input type="text" id="ndInput" style="display:none;" />
+    </div>
+    <div class="modal-foot">
+      <button class="ghost small" id="ndCancelBtn" type="button" data-i18n="btn_cancel">Cancel</button>
+      <button class="primary small" id="ndOkBtn" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Right-Click Context Menu -->
+<div id="ctxMenu"></div>
+
+<!-- Confetti Canvas (Casino Win Effect) -->
+<canvas id="confettiCanvas"></canvas>
+
+<!-- Toast with Optional 5-Second Undo Button -->
+<div id="toast">
+  <span id="toastText"></span>
+  <button class="primary small" id="toastUndoBtn" style="display:none;" type="button">↩️ Undo</button>
+</div>
+
+<script src="i18n.js"></script>
+<script src="app_core.js"></script>
+<script src="app_stats.js"></script>
+<script src="app_analytics.js"></script>
+<script src="app_casino.js"></script>
+</body>
+</html>
