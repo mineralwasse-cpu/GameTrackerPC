@@ -730,4 +730,31 @@
     GT.closeModal('statDetailModal');
     openRankingByKey(key);
   });
+
+  const recheckStatsOverflow = () => {
+    if (GT.activeView !== 'stats') return;
+    const de = GT.isDe();
+    const moreHint = de ? 'Details →' : 'Expand →';
+    statsGridEl.querySelectorAll('.stat-card').forEach((cardEl) => {
+      const bodyEl = cardEl.querySelector('.stat-card-body');
+      if (!bodyEl) return;
+      const clipped = bodyEl.scrollHeight > bodyEl.clientHeight + 2;
+      bodyEl.classList.toggle('is-clipped', clipped);
+      if (clipped) {
+        const cid = cardEl.getAttribute('data-stat-card-id');
+        if (cid && statsDetailsCache[cid] && !cardEl.hasAttribute('data-open-ranking') && !cardEl.hasAttribute('data-open-stat-detail') && cardEl.id !== 'statGotyCard') {
+          cardEl.setAttribute('data-open-stat-detail', cid);
+          cardEl.classList.add('clickable');
+          const headEl = cardEl.querySelector('.stat-card-head');
+          if (headEl && !headEl.querySelector('.more-hint')) {
+            const sp = document.createElement('span');
+            sp.className = 'more-hint';
+            sp.textContent = moreHint;
+            headEl.appendChild(sp);
+          }
+        }
+      }
+    });
+  };
+  window.addEventListener('resize', GT.debounce ? GT.debounce(recheckStatsOverflow, 180) : recheckStatsOverflow);
 })();

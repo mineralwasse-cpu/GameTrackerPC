@@ -344,6 +344,36 @@ class ProcessTracker:
                 return {"game": hit[0], "exeName": hit[1]}
         return None
 
+    def _resolve_active_game_exe(self, game_id: str, cur_exe: str, running_lower: set) -> Tuple[Optional[str], Optional[str]]:
+        """
+        Checks if the currently tracked game still has a valid running EXE:
+        - Returns (active_exe_name, latest_game_title).
+        - Prefers cur_exe if still linked, not ignored, and running.
+        - Otherwise seamlessly hands off to another linked, non-ignored running EXE of the SAME game.
+        - Returns (None, latest_title) if none of the game's linked EXEs are running (or game was deleted).
+        """
+        with self.storage._lock:
+            ignored = {
+                str(p).lower()
+                for p in self.storage.state.get("desktopSettings", {}).get("ignoredProcesses", [])
+            }
+            game = next((g for g in self.storage.state.get("games", []) if g.get("id") == game_id), None)
+            if not game:
+                return (None, None)
+            latest_title = str(game.get("title") or "Unknown")
+            linked = [
+                str(e).strip()
+                for e in (game.get("exeNames") or [])
+                if str(e).strip() and str(e).strip().lower() not in ignored
+            ]
+        cur_low = cur_exe.lower()
+        if cur_low in running_lower and any(e.lower() == cur_low for e in linked):
+            return (cur_exe, latest_title)
+        for e in linked:
+            if e.lower() in running_lower:
+                return (e, latest_title)
+        return (None, latest_title)
+
     def _tick_active_only_locked(self, poll_sec: int = 5) -> None:
         if not self.active_session:
             return
@@ -408,6 +438,9 @@ class ProcessTracker:
         total_min = max(0.0, sess["elapsedSec"] / 60.0)
         with self.storage._lock:
             ds = dict(self.storage.state.get("desktopSettings", {}))
+            g_now = next((g for g in self.storage.state.get("games", []) if g.get("id") == sess["gameId"]), None)
+            if g_now and g_now.get("title"):
+                sess["gameTitle"] = str(g_now["title"])
         min_minutes = float(ds.get("minSessionMinutes", 2))
 
         if total_min < min_minutes:
@@ -466,8 +499,21 @@ class ProcessTracker:
                         if self.paused:
                             pass
                         elif self.active_session:
-                            cur_exe = self.active_session["exeName"].lower()
-                            if cur_exe in running:
+                            next_exe, latest_title = self._resolve_active_game_exe(
+                                self.active_session["gameId"],
+                                self.active_session["exeName"],
+                                running,
+                            )
+                            if latest_title:
+                                self.active_session["gameTitle"] = latest_title
+                            if next_exe:
+                                if next_exe.lower() != self.active_session["exeName"].lower():
+                                    logger.log(
+                                        "Tracker",
+                                        f"Seamless EXE handoff for {self.active_session['gameTitle']}: "
+                                        f"{self.active_session['exeName']} -> {next_exe}",
+                                    )
+                                    self.active_session["exeName"] = next_exe
                                 self._tick_active_only_locked(poll_sec)
                                 if (time.monotonic() - self.active_session["lastSavedMono"]) >= autosave_sec:
                                     self._autosave_active_session_locked()

@@ -1143,7 +1143,15 @@
   const CHANGELOG_HTML = {
     en: `
       <div class="readme-doc">
-                                                                                                        <div class="changelog-entry">
+                                                                                                                <div class="changelog-entry">
+          <h4>v7.9.0 — Seamless Multi-EXE Tracking, Path Sanitization &amp; Polish (10 Fixes)</h4>
+          <ul>
+            <li><strong>Seamless Multi-EXE Tracking:</strong> When a single game has multiple executables linked (e.g. <code>Wow.exe</code> + <code>WowClassic.exe</code>), switching between overlapping processes now hands off the active session seamlessly without splitting it.</li>
+            <li><strong>Smart EXE Path &amp; Live State Sync:</strong> Pasting full Windows/POSIX paths into <code>.exe</code> fields automatically extracts the clean <code>basename.exe</code>; removing or ignoring a tracked <code>.exe</code> stops tracking immediately; renaming a game live updates the active session title; and assigning an <code>.exe</code> already used by another game shows a helpful warning.</li>
+            <li><strong>UI &amp; Localization Polish:</strong> Added Enter-key submit &amp; full DE/EN labels in the <code>.exe</code> modal, localized remaining <code>runAction()</code> toasts, awaited async <code>switchView()</code> calls (<code>btnDpAllShots</code>, <code>jumpToGameInLibrary</code>, <code>open-help:*</code>), added an in-flight guard for <em>Cache All Covers</em>, and added debounced window-resize overflow checks for Stats cards.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.8.0 — Zero-Glitch UX, Full Thread-Safety, Complete Localization &amp; 35 Hardening Fixes</h4>
           <ul>
             <li><strong>Snappy, Glitch-Free Navigation:</strong> <code>switchView()</code> now resets scroll to top, skips redundant re-renders/fade flickers when clicking the active tab, guards unsaved Detail Panel notes before leaving Library, and avoids an unnecessary initial Library render when starting on another default view. Switching games also resets Detail Panel scroll to the top.</li>
@@ -1286,7 +1294,15 @@
     `,
     de: `
       <div class="readme-doc">
-                                                                                                        <div class="changelog-entry">
+                                                                                                                <div class="changelog-entry">
+          <h4>v7.9.0 — Nahtloses Multi-EXE-Tracking, Pfad-Bereinigung &amp; Feinschliff (10 Fixes)</h4>
+          <ul>
+            <li><strong>Nahtloses Multi-EXE-Tracking:</strong> Sind mehrere <code>.exe</code>-Dateien für ein Spiel verknüpft (z. B. <code>Wow.exe</code> + <code>WowClassic.exe</code>), übergibt der Tracker bei Prozess-Überlappung die laufende Session nahtlos an die andere Version, ohne sie zu teilen.</li>
+            <li><strong>Pfad-Bereinigung &amp; Live-Sync:</strong> Eingefügte Komplettpfade werden automatisch auf den sauberen Dateinamen (<code>.exe</code>) gekürzt; entfernte oder ignorierte Prozesse beenden das Tracking sofort; Umbenennungen während einer Session aktualisieren den Titel live; und bei doppelter <code>.exe</code>-Zuweisung zwischen zwei Spielen erscheint ein Hinweis.</li>
+            <li><strong>UI- &amp; Lokalisierungs-Feinschliff:</strong> Enter-Taste und DE/EN-Übersetzungen im <code>.exe</code>-Modal ergänzt, restliche <code>runAction()</code>-Toasts übersetzt, fehlende <code>await</code>-Aufrufe bei <code>switchView()</code> nachgezogen, Doppelklick-Sperre für <em>Alle Cover laden</em> eingebaut und Stats-Überlaufprüfung bei Fenster-Resize ergänzt.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.8.0 — Glitch-freies Klick-Gefühl, volle Thread-Sicherheit, 100 % DE/EN &amp; 35 Fixes</h4>
           <ul>
             <li><strong>Ruhige Navigation ohne Sprünge &amp; Flackern:</strong> <code>switchView()</code> setzt die Scroll-Position oben zurück, verhindert unnötiges Neu-Rendern/Flackern beim Klick auf den aktiven Tab, schützt ungespeicherte Detail-Notizen beim Tab-Wechsel und spart bei anderer Startansicht den unnötigen Library-Start-Render. Auch das Detail-Panel scrollt beim Spielwechsel wieder sauber nach oben.</li>

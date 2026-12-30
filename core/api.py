@@ -24,7 +24,7 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "7.8.0 (Rado Glass Edition)"
+APP_VERSION = "7.9.0 (Rado Glass Edition)"
 
 
 class DesktopAPI:

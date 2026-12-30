@@ -1,5 +1,12 @@
 # Changelog
 
+## v7.9.0 — Nahtloses Multi-EXE-Tracking, Pfad-Bereinigung & Feinschliff (10 Fixes)
+- **Nahtloses Multi-EXE-Tracking (`core/tracker.py`):** Laufen mehrere verknüpfte `.exe`-Dateien desselben Spiels überlappend (z. B. `Wow.exe` + `WowClassic.exe`), wechselt die laufende Session nahtlos auf die noch aktive `.exe`, ohne die Session zu teilen.
+- **Entfernte/ignorierte `.exe` & Live-Titel-Sync (`core/tracker.py`):** Wird eine getrackte `.exe` aus dem Spiel entfernt oder ignoriert, stoppt das Tracking sofort (bzw. wechselt auf eine andere aktive `.exe` desselben Spiels); Umbenennungen während einer laufenden Session aktualisieren `gameTitle` live.
+- **Automatische Pfad-Bereinigung (`core/storage.py`):** `_clean_exe_name()` kürzt eingefügte Komplettpfade (Windows & POSIX, inkl. Anführungszeichen) in `set_game_exes()` und `normalize_game_dict()` automatisch auf den sauberen Dateinamen.
+- **`.exe`-Modal-Komfort (`web/app_analytics.js`):** Enter-Taste in `#manualExeInput`, Hinweis-Toast bei doppelter `.exe`-Belegung zwischen zwei Spielen und vollständige DE/EN-Übersetzung der Prozessliste.
+- **UI- & Async-Feinschliff (`web/app_core.js`, `web/app_analytics.js`, `web/app_stats.js`):** Fehlende `await`-Aufrufe für `switchView()` (`btnDpAllShots`, `jumpToGameInLibrary`, `open-help:*`) ergänzt, restliche `runAction()`-Toasts lokalisiert, Doppelklick-Sperre für *Alle Cover laden* eingebaut und debounceten `resize`-Listener für Stats-Karten-Überlauf ergänzt.
+
 ## v7.8.0 — Glitch-freies Klick-Gefühl, volle Thread-Sicherheit, 100 % DE/EN & 35 Fixes
 - **Ruhige Navigation ohne Sprünge & Flackern:** `switchView()` setzt `#mainContent.scrollTop` auf `0`, überspringt redundantes Neu-Rendern/Fade-Flackern beim Klick auf den aktiven Tab, fragt bei ungespeicherten Detail-Notizen vor dem Verlassen der Library nach und rendert bei anderer `defaultStartView` die Library beim Start nicht mehr unnötig vorab. Auch `#detailPanelContent` scrollt beim Spielwechsel wieder nach oben.
 - **Glas-Modus, Stats & Klick-Feinschliff:** `content-visibility: auto` im Glas-Modus deaktiviert (kein WebView2-Blur-Flackern), skalierbare `22.5rem`-Stats-Kartenhöhe samt sauberer Pie-Legende und `Details →` nur noch auf Karten mit echtem Überlauf oder Zusatzdaten; toter `#libStatusRow`-Selektor in `jumpToGameInLibrary()` sowie `

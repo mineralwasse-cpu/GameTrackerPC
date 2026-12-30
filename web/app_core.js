@@ -1568,12 +1568,10 @@
       }
     };
     const allShotsBtn = document.getElementById('btnDpAllShots');
-    if (allShotsBtn) allShotsBtn.onclick = () => {
-      switchView('gallery');
-      setTimeout(() => {
-        const sel = document.getElementById('galGameFilter');
-        if (sel) { sel.value = g.id; syncCombo(sel); GT.loadGalleryGrid && GT.loadGalleryGrid(); }
-      }, 60);
+    if (allShotsBtn) allShotsBtn.onclick = async () => {
+      await switchView('gallery');
+      const sel = document.getElementById('galGameFilter');
+      if (sel) { sel.value = g.id; syncCombo(sel); GT.loadGalleryGrid && GT.loadGalleryGrid(); }
     };
 
     const startTimerBtn = document.getElementById('btnDpStartTimer');
@@ -2244,7 +2242,7 @@
         const c = document.getElementById(id); if (c) c.checked = false;
       });
     }
-    if (GT.activeView !== 'library') switchView('library');
+    if (GT.activeView !== 'library') await switchView('library');
     else renderLibrary();
     if (resetFilters) showToast(GT.isDe() ? 'Filter zurückgesetzt, um das Spiel anzuzeigen' : 'Cleared filters to show selected game');
     requestAnimationFrame(() => {

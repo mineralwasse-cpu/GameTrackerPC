@@ -513,7 +513,7 @@
       }
     } catch (_) {}
     ctx.fillStyle = '#64748b'; ctx.font = '600 15px "Segoe UI", sans-serif';
-    ctx.fillText('Created with GameTracker PC v7.8 · Rado Glass Edition', 64, 672);
+    ctx.fillText('Created with GameTracker PC v7.9 · Rado Glass Edition', 64, 672);
 
     let dataUrl = '';
     try {
@@ -808,7 +808,22 @@
     const wrap = document.getElementById('exeChips');
     wrap.innerHTML = exeModalList.length
       ? exeModalList.map((e, i) => `<span class="exe-chip">${esc(e)} <span class="rm" data-rm-exe="${i}">×</span></span>`).join('')
-      : `<span class="small-text muted">No .exe linked yet.</span>`;
+      : `<span class="small-text muted">${GT.isDe() ? 'Noch keine .exe verknüpft.' : 'No .exe linked yet.'}</span>`;
+  }
+  function cleanExeInput(raw) {
+    let v = String(raw || '').trim().replace(/^["']+|["']+$/g, '').trim();
+    if (!v) return '';
+    if (v.includes('\\') || v.includes('/')) {
+      const parts = v.split(/[\\/]+/);
+      v = (parts[parts.length - 1] || '').trim();
+    }
+    if (!v) return '';
+    if (!v.toLowerCase().endsWith('.exe')) v += '.exe';
+    return v;
+  }
+  function findOtherGameUsingExe(exeName, currentGid) {
+    const low = exeName.toLowerCase();
+    return (GT.state.games || []).find((g) => g.id !== currentGid && (g.exeNames || []).some((e) => String(e).toLowerCase() === low)) || null;
   }
   async function saveExeModalList() {
     const gid = document.getElementById('exeGameSelect').value;
@@ -819,18 +834,34 @@
     renderExeChipsModal();
     await GT.reloadState();
   }
+  async function addExeToModalGame(rawVal) {
+    const v = cleanExeInput(rawVal);
+    if (!v) return;
+    if (exeModalList.some((x) => x.toLowerCase() === v.toLowerCase())) return;
+    const gid = document.getElementById('exeGameSelect').value;
+    const conflict = findOtherGameUsingExe(v, gid);
+    if (conflict) {
+      const de = GT.isDe();
+      GT.showToast(de
+        ? `Hinweis: „${v}“ ist bereits mit „${conflict.title}“ verknüpft.`
+        : `Note: "${v}" is already linked to "${conflict.title}".`);
+    }
+    exeModalList.push(v);
+    await saveExeModalList();
+  }
   async function refreshProcsModal() {
     const sel = document.getElementById('runningProcSelect');
-    sel.innerHTML = `<option value="">Loading processes...</option>`;
+    const de = GT.isDe();
+    sel.innerHTML = `<option value="">${de ? 'Lade laufende Prozesse...' : 'Loading processes...'}</option>`;
     const data = await window.pywebview.api.get_running_processes_detailed();
     let html = '';
     if (data?.windowed?.length) {
-      html += `<optgroup label="🪟 Active Windows">${data.windowed.map((w) => `<option value="${esc(w.exe)}">${esc(w.title.slice(0, 42))} — ${esc(w.exe)}</option>`).join('')}</optgroup>`;
+      html += `<optgroup label="${de ? '🪟 Aktive Fenster' : '🪟 Active Windows'}">${data.windowed.map((w) => `<option value="${esc(w.exe)}">${esc(w.title.slice(0, 42))} — ${esc(w.exe)}</option>`).join('')}</optgroup>`;
     }
     if (data?.background?.length) {
-      html += `<optgroup label="⚙️ Background Processes">${data.background.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</optgroup>`;
+      html += `<optgroup label="${de ? '⚙️ Hintergrundprozesse' : '⚙️ Background Processes'}">${data.background.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</optgroup>`;
     }
-    sel.innerHTML = html || `<option value="">No running processes found</option>`;
+    sel.innerHTML = html || `<option value="">${de ? 'Keine laufenden Prozesse gefunden' : 'No running processes found'}</option>`;
     GT.syncCombo && GT.syncCombo(sel);
   }
   async function openExeModal(preselectGameId = null) {
@@ -863,16 +894,18 @@
   document.getElementById('btnRefreshProcs').onclick = refreshProcsModal;
   document.getElementById('btnAddRunningProc').onclick = () => {
     const v = document.getElementById('runningProcSelect').value;
-    if (v && !exeModalList.some((x) => x.toLowerCase() === v.toLowerCase())) { exeModalList.push(v); saveExeModalList(); }
+    if (v) addExeToModalGame(v);
   };
-  document.getElementById('btnAddManualExe').onclick = () => {
+  const submitManualExe = () => {
     const inp = document.getElementById('manualExeInput');
-    let v = inp.value.trim();
-    if (!v) return;
-    if (!v.toLowerCase().endsWith('.exe')) v += '.exe';
-    if (!exeModalList.some((x) => x.toLowerCase() === v.toLowerCase())) { exeModalList.push(v); saveExeModalList(); }
+    if (!inp || !inp.value.trim()) return;
+    addExeToModalGame(inp.value);
     inp.value = '';
   };
+  document.getElementById('btnAddManualExe').onclick = submitManualExe;
+  document.getElementById('manualExeInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submitManualExe(); }
+  });
 
   let scannerRunning = false;
   async function runScannerModal() {
@@ -1843,7 +1876,7 @@
     switch (action) {
       case 'manual-backup': {
         const res = await api.trigger_manual_backup();
-        GT.showToast(res?.ok ? `Backup created: ${res.file}` : 'Backup failed');
+        GT.showToast(res?.ok ? (GT.isDe() ? `Backup erstellt: ${res.file}` : `Backup created: ${res.file}`) : (GT.isDe() ? 'Backup fehlgeschlagen' : 'Backup failed'));
         refreshStatusBar();
         if (GT.activeView === 'settings' && res?.stats) renderBackupListUI(res.stats);
         break;
@@ -1868,21 +1901,21 @@
       }
       case 'export-csv': {
         const res = await api.export_csv_dialog();
-        if (res?.ok) GT.showToast(`CSV exported (${res.count} games)!`);
-        else if (res && !res.cancelled) GT.showToast(res.error || 'CSV export failed');
+        if (res?.ok) GT.showToast(GT.isDe() ? `CSV exportiert (${res.count} Spiele)!` : `CSV exported (${res.count} games)!`);
+        else if (res && !res.cancelled) GT.showToast(res.error || (GT.isDe() ? 'CSV-Export fehlgeschlagen' : 'CSV export failed'));
         break;
       }
       case 'export-html': {
         const res = await api.export_html_showcase_dialog();
-        if (res?.ok) GT.showToast(`HTML Showcase exported (${res.count} games)!`);
-        else if (res && !res.cancelled) GT.showToast(res.error || 'HTML export failed');
+        if (res?.ok) GT.showToast(GT.isDe() ? `HTML-Übersicht exportiert (${res.count} Spiele)!` : `HTML Showcase exported (${res.count} games)!`);
+        else if (res && !res.cancelled) GT.showToast(res.error || (GT.isDe() ? 'HTML-Export fehlgeschlagen' : 'HTML export failed'));
         break;
       }
       case 'export-media-zip': {
         const excl = document.getElementById('exportExcludeKey')?.checked !== false;
         const res = await api.export_media_zip_dialog(excl);
-        if (res?.ok) GT.showToast(`Media-ZIP exported (${res.mediaCount} files)!`);
-        else if (res && !res.cancelled) GT.showToast(res.error || 'Media-ZIP export failed');
+        if (res?.ok) GT.showToast(GT.isDe() ? `Medien-ZIP exportiert (${res.mediaCount} Dateien)!` : `Media-ZIP exported (${res.mediaCount} files)!`);
+        else if (res && !res.cancelled) GT.showToast(res.error || (GT.isDe() ? 'Medien-ZIP-Export fehlgeschlagen' : 'Media-ZIP export failed'));
         break;
       }
       case 'open-lan-sync': openLanSyncModal(); break;
@@ -1891,15 +1924,21 @@
       case 'toggle-tracking': {
         const res = await api.toggle_tracking();
         refreshStatusBar();
-        GT.showToast(res?.paused ? 'Auto-Tracker paused' : 'Auto-Tracker resumed');
+        GT.showToast(res?.paused ? (GT.isDe() ? 'Auto-Tracker pausiert' : 'Auto-Tracker paused') : (GT.isDe() ? 'Auto-Tracker fortgesetzt' : 'Auto-Tracker resumed'));
         break;
       }
       case 'cache-all-covers': {
-        GT.showToast(GT.isDe() ? 'Lade Cover lokal herunter...' : 'Caching covers locally...');
-        const res = await api.cache_all_covers();
-        await GT.reloadState();
-        const ci = await api.get_cover_cache_info(); renderCoverCacheInfo(ci);
-        GT.showToast(res?.abortedOffline ? (GT.isDe() ? `Cover-Cache abgebrochen (Offline) – ${res.new} neu, ${res.existing} bereits lokal` : `Cover cache stopped (offline) – ${res.new} new, ${res.existing} already local`) : (GT.isDe() ? `Cover-Cache: ${res.new} geladen, ${res.existing} bereits lokal` : `Cover cache: ${res.new} downloaded, ${res.existing} already local`));
+        if (GT._cachingCovers) return;
+        GT._cachingCovers = true;
+        try {
+          GT.showToast(GT.isDe() ? 'Lade Cover lokal herunter...' : 'Caching covers locally...');
+          const res = await api.cache_all_covers();
+          await GT.reloadState();
+          const ci = await api.get_cover_cache_info(); renderCoverCacheInfo(ci);
+          GT.showToast(res?.abortedOffline ? (GT.isDe() ? `Cover-Cache abgebrochen (Offline) – ${res.new} neu, ${res.existing} bereits lokal` : `Cover cache stopped (offline) – ${res.new} new, ${res.existing} already local`) : (GT.isDe() ? `Cover-Cache: ${res.new} geladen, ${res.existing} bereits lokal` : `Cover cache: ${res.new} downloaded, ${res.existing} already local`));
+        } finally {
+          GT._cachingCovers = false;
+        }
         break;
       }
       case 'open-data-dir': api.open_data_folder(); break;
@@ -1907,9 +1946,9 @@
       case 'open-media-dir': api.open_game_media_folder('all'); break;
       case 'open-cmd-palette': GT.openCmdPalette(); break;
       case 'open-help':
-      case 'open-help:readme': GT.switchView('settings', 'help'); switchHelpTab('readme'); break;
-      case 'open-help:changelog': GT.switchView('settings', 'help'); switchHelpTab('changelog'); break;
-      case 'open-help:info': GT.switchView('settings', 'help'); switchHelpTab('info'); break;
+      case 'open-help:readme': await GT.switchView('settings', 'help'); switchHelpTab('readme'); break;
+      case 'open-help:changelog': await GT.switchView('settings', 'help'); switchHelpTab('changelog'); break;
+      case 'open-help:info': await GT.switchView('settings', 'help'); switchHelpTab('info'); break;
       case 'quit-app': api.quit_app(); break;
     }
   }

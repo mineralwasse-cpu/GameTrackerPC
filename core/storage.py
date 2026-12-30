@@ -294,6 +294,21 @@ def _round_hours(h: float) -> float:
     return round(max(0.0, float(h)), 2)
 
 
+def _clean_exe_name(raw: Any) -> str:
+    """Normalizes a process name or pasted full path (Windows/POSIX) to a clean basename.exe."""
+    s = str(raw or "").strip().strip('"').strip("'").strip()
+    if not s:
+        return ""
+    # Handle both Windows backslashes and POSIX forward slashes regardless of host OS
+    if "\\" in s or "/" in s:
+        s = re.split(r"[\\/]+", s)[-1].strip()
+    if not s:
+        return ""
+    if not s.lower().endswith(".exe"):
+        s = s + ".exe"
+    return s
+
+
 def clean_launcher_name(raw: Any) -> str:
     s = str(raw or "").strip()
     if not s:
@@ -562,9 +577,16 @@ class Storage:
         is_100 = bool(raw.get("is100Percent", False))
         is_endless = bool(raw.get("isEndless", False))
 
-        exe_names = raw.get("exeNames")
-        if not isinstance(exe_names, list):
-            exe_names = preserve_from.get("exeNames", []) if preserve_from else []
+        exe_names_raw = raw.get("exeNames")
+        if not isinstance(exe_names_raw, list):
+            exe_names_raw = preserve_from.get("exeNames", []) if preserve_from else []
+        exe_names: List[str] = []
+        seen_exe = set()
+        for ex_item in exe_names_raw:
+            ce = _clean_exe_name(ex_item)
+            if ce and ce.lower() not in seen_exe:
+                seen_exe.add(ce.lower())
+                exe_names.append(ce)
 
         media_list = raw.get("media")
         if not isinstance(media_list, list):
@@ -1200,11 +1222,9 @@ class Storage:
             cleaned = []
             seen = set()
             for name in exe_names:
-                n = str(name or "").strip()
+                n = _clean_exe_name(name)
                 if not n:
                     continue
-                if not n.lower().endswith(".exe"):
-                    n = n + ".exe"
                 low = n.lower()
                 if low not in seen:
                     seen.add(low)
@@ -1297,7 +1317,7 @@ class Storage:
             return {"ok": False, "error": "Blocked non-public cover URL"}
         try:
             opener = urllib.request.build_opener(_SafePublicRedirectHandler())
-            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.8"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.9"})
             with opener.open(req, timeout=8) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 data = resp.read(5 * 1024 * 1024)
