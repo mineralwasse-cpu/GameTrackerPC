@@ -911,10 +911,10 @@
                   <img src="logo.png" alt="Rado GameTracker Logo" />
                   <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
                     <div style="font-size:1.15rem;font-weight:800;">GameTracker PC — Rado Edition</div>
-                    <div class="small-text muted" id="helpVersionLine">v7.6.0</div>
+                    <div class="small-text muted" id="helpVersionLine">v7.8.0</div>
                     <div class="inline-row" style="margin-top:4px;">
-                      <button class="small ghost" data-action="open-data-dir" type="button">📁 Data</button>
-                      <button class="small ghost" data-action="open-backup-dir" type="button">🗂️ Backups</button>
+                      <button class="small ghost" data-action="open-data-dir" type="button" data-i18n="btn_open_data_short">📁 Data</button>
+                      <button class="small ghost" data-action="open-backup-dir" type="button" data-i18n="btn_open_backups_short">🗂️ Backups</button>
                       <button class="danger small" data-action="quit-app" style="margin-left:auto;" type="button" data-i18n="set_quit_app">✕ Quit GameTracker PC</button>
                     </div>
                   </div>
@@ -937,17 +937,17 @@
                 <div class="help-pane" id="helpPane-info">
                   <div class="panel" style="background:var(--panel-2);display:flex;flex-direction:column;gap:6px;" id="helpInfoBox"></div>
                   <div class="panel" style="background:var(--panel-2);display:flex;flex-direction:column;gap:6px;">
-                    <strong class="small-text">⌨️ Keyboard Shortcuts</strong>
+                    <strong class="small-text" data-i18n="help_shortcuts_title">⌨️ Keyboard Shortcuts</strong>
                     <div class="small-text muted" style="display:grid;grid-template-columns:140px 1fr;gap:5px;">
-                      <span><span class="kbd-chip">Ctrl + K</span></span><span>Global Quick Search &amp; Commands</span>
-                      <span><span class="kbd-chip">Ctrl + ,</span></span><span>Open Settings</span>
-                      <span><span class="kbd-chip">Ctrl + Shift + E</span></span><span>Link .exe Process</span>
-                      <span><span class="kbd-chip">Esc</span></span><span>Close Dropdown / Dialog</span>
+                      <span><span class="kbd-chip">Ctrl + K</span></span><span data-i18n="kbd_quick_search">Global Quick Search &amp; Commands</span>
+                      <span><span class="kbd-chip">Ctrl + ,</span></span><span data-i18n="kbd_open_settings">Open Settings</span>
+                      <span><span class="kbd-chip">Ctrl + Shift + E</span></span><span data-i18n="kbd_link_exe">Link .exe Process</span>
+                      <span><span class="kbd-chip">Esc</span></span><span data-i18n="kbd_close_dialog">Close Dropdown / Dialog</span>
                     </div>
                   </div>
                   <div class="panel" style="background:var(--panel-2);display:flex;flex-direction:column;gap:6px;">
                     <div class="inline-row" style="justify-content:space-between;">
-                      <strong class="small-text">🪵 Diagnostic Log</strong>
+                      <strong class="small-text" data-i18n="help_diag_log">🪵 Diagnostic Log</strong>
                       <button class="small ghost" id="btnRefreshHelpLogs" type="button">🔄</button>
                     </div>
                     <div class="log-box" id="helpLogBox"></div>
@@ -1127,10 +1127,10 @@
       <button class="small ghost" data-close="exeModal" type="button">✕</button>
     </div>
     <div class="modal-body">
-      <div class="field-row"><label for="exeGameSelect">Select Game</label><select id="exeGameSelect" data-searchable="1"></select></div>
-      <div class="field-row"><label>Linked Processes (.exe)</label><div id="exeChips" class="genre-chips"></div></div>
+      <div class="field-row"><label for="exeGameSelect" data-i18n="lbl_select_game">Select Game</label><select id="exeGameSelect" data-searchable="1"></select></div>
+      <div class="field-row"><label data-i18n="lbl_linked_procs">Linked Processes (.exe)</label><div id="exeChips" class="genre-chips"></div></div>
       <div class="field-row">
-        <label for="runningProcSelect">Pick from running Windows processes (active windows on top)</label>
+        <label for="runningProcSelect" data-i18n="lbl_pick_running_proc">Pick from running Windows processes (active windows on top)</label>
         <div class="inline-row">
           <select id="runningProcSelect" data-searchable="1" style="flex:1;"></select>
           <button class="small" id="btnRefreshProcs" type="button">🔄</button>
@@ -1138,7 +1138,7 @@
         </div>
       </div>
       <div class="field-row">
-        <label for="manualExeInput">Or enter .exe name manually</label>
+        <label for="manualExeInput" data-i18n="lbl_manual_exe">Or enter .exe name manually</label>
         <div class="inline-row">
           <input type="text" id="manualExeInput" style="flex:1;" placeholder="e.g. PathOfExileSteam.exe" />
           <button class="small" id="btnAddManualExe" type="button">+ <span data-i18n="btn_add">Add</span></button>
@@ -1146,7 +1146,7 @@
       </div>
     </div>
     <div class="modal-foot">
-      <button class="small ghost" data-action="open-scanner" style="margin-right:auto;" type="button">🔍 Multi-Launcher Scanner</button>
+      <button class="small ghost" data-action="open-scanner" style="margin-right:auto;" type="button" data-i18n="btn_multi_scanner">🔍 Multi-Launcher Scanner</button>
       <button class="ghost small" data-close="exeModal" type="button" data-i18n="btn_close">Close</button>
     </div>
   </div>
@@ -1156,14 +1156,14 @@
 <div class="modal-backdrop" id="scannerModal">
   <div class="modal" style="max-width:780px;">
     <div class="modal-head">
-      <h2>🔍 Multi-Launcher PC Game Scanner</h2>
+      <h2 data-i18n="scanner_modal_title">🔍 Multi-Launcher PC Game Scanner</h2>
       <button class="small ghost" data-close="scannerModal" type="button">✕</button>
     </div>
     <div class="modal-body">
       <div class="inline-row">
-        <input type="text" id="scannerCustomFolder" style="flex:1;" placeholder="Optional: Custom games folder (e.g. D:\Games)" />
+        <input type="text" id="scannerCustomFolder" style="flex:1;" placeholder="Optional: Custom games folder (e.g. D:\Games)" data-i18n-ph="ph_scanner_folder" />
         <button class="small" id="btnPickScannerFolder" type="button">📁</button>
-        <button class="primary small" id="btnRunScanner" type="button">🔍 Scan Now</button>
+        <button class="primary small" id="btnRunScanner" type="button" data-i18n="btn_scan_now">🔍 Scan Now</button>
       </div>
       <div class="inline-row" style="justify-content:space-between;gap:8px;">
         <div class="small-text muted" id="scannerStatusTxt" data-i18n="scan_desc_v7">Scans Steam, Epic, Battle.net, EA, Ubisoft, GOG, Xbox, Riot &amp; Rockstar locally (no login).</div>
@@ -1185,19 +1185,19 @@
 <div class="modal-backdrop" id="lanSyncModal">
   <div class="modal" style="max-width:500px;">
     <div class="modal-head">
-      <h2>📱 Wi-Fi QR Transfer (PC ↔ iPhone)</h2>
+      <h2 data-i18n="lan_modal_title">📱 Wi-Fi QR Transfer (PC ↔ iPhone)</h2>
       <button class="small ghost" id="btnCloseLanSync" type="button">✕</button>
     </div>
     <div class="modal-body" style="align-items:center;text-align:center;">
-      <p class="small-text muted" style="margin:0;">Scan the QR code with your iPhone camera (on the same Wi-Fi) to download your Web-JSON or upload changes back to PC.</p>
+      <p class="small-text muted" style="margin:0;" data-i18n="lan_modal_desc">Scan the QR code with your iPhone camera (on the same Wi-Fi) to download your Web-JSON or upload changes back to PC.</p>
       <div id="lanQrBox" style="background:#ffffff;padding:14px;border-radius:14px;min-width:210px;min-height:210px;display:flex;align-items:center;justify-content:center;color:#0f1218;">
         Starting local server...
       </div>
       <div class="path-preview" id="lanUrlBox" style="width:100%;text-align:center;">...</div>
-      <span class="small-text muted" id="lanTimerHint">Server shuts down automatically after 10 minutes or when closing this window.</span>
+      <span class="small-text muted" id="lanTimerHint" data-i18n="lan_timer_hint">Server shuts down automatically after 10 minutes or when closing this window.</span>
     </div>
     <div class="modal-foot">
-      <button class="danger small" id="btnStopLanSync" type="button">Stop Server &amp; Close</button>
+      <button class="danger small" id="btnStopLanSync" type="button" data-i18n="btn_stop_lan_sync">Stop Server &amp; Close</button>
     </div>
   </div>
 </div>
@@ -1213,7 +1213,7 @@
       <img id="lbImg" class="lightbox-img" src="" alt="" />
       <div class="small-text muted" id="lbMeta"></div>
       <div class="field-row">
-        <label for="lbNote">Note / Tag</label>
+        <label for="lbNote" data-i18n="lbl_note_tag">Note / Tag</label>
         <div class="inline-row">
           <input type="text" id="lbNote" style="flex:1;" placeholder="e.g. Boss kill, craft result, loot..." />
           <button class="primary small" id="btnLbSaveNote" type="button" data-i18n="btn_save">Save</button>
@@ -1222,9 +1222,9 @@
     </div>
     <div class="modal-foot">
       <button class="danger small" id="btnLbDelete" style="margin-right:auto;" type="button">🗑️ <span data-i18n="btn_delete">Delete</span></button>
-      <button class="warn small" id="btnLbPinBanner" type="button">🖼️ Set as Detail Banner</button>
-      <button class="good small" id="btnLbCopy" type="button">📋 Copy</button>
-      <button class="small ghost" id="btnLbOpenFolder" type="button">📁 Folder</button>
+      <button class="warn small" id="btnLbPinBanner" type="button" data-i18n="btn_set_banner">🖼️ Set as Detail Banner</button>
+      <button class="good small" id="btnLbCopy" type="button" data-i18n="btn_copy">📋 Copy</button>
+      <button class="small ghost" id="btnLbOpenFolder" type="button" data-i18n="btn_folder">📁 Folder</button>
       <button class="ghost small" data-close="lightboxModal" type="button" data-i18n="btn_close">Close</button>
     </div>
   </div>
@@ -1239,14 +1239,14 @@
     </div>
     <div class="modal-body">
       <input type="hidden" id="seId" />
-      <div class="field-row"><label for="seGame">Game</label><select id="seGame" data-searchable="1"></select></div>
+      <div class="field-row"><label for="seGame" data-i18n="lbl_game">Game</label><select id="seGame" data-searchable="1"></select></div>
       <div class="form-grid">
-        <div><label for="seDate">Date</label><input type="date" id="seDate" /></div>
-        <div><label for="seTime">Start Time</label><input type="time" id="seTime" /></div>
+        <div><label for="seDate" data-i18n="lbl_date">Date</label><input type="date" id="seDate" /></div>
+        <div><label for="seTime" data-i18n="lbl_start_time">Start Time</label><input type="time" id="seTime" /></div>
       </div>
-      <div class="field-row"><label for="seDuration">Duration (Minutes)</label><input type="number" id="seDuration" min="1" max="1440" value="60" /></div>
+      <div class="field-row"><label for="seDuration" data-i18n="lbl_duration_min">Duration (Minutes)</label><input type="number" id="seDuration" min="1" max="1440" value="60" /></div>
       <div class="field-row">
-        <label for="seNote">Session Note (“Where did I leave off?”)</label>
+        <label for="seNote" data-i18n="lbl_session_note">Session Note (“Where did I leave off?”)</label>
         <input type="text" id="seNote" placeholder="e.g. Finished Act 3, cap resistances next..." />
       </div>
     </div>

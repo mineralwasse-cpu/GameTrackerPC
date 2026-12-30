@@ -119,7 +119,6 @@
       btn_today: 'Today',
       btn_add: 'Add',
       btn_set: 'Set',
-      btn_refresh: 'Refresh',
       btn_open_folder: 'Open Folder',
       batch_selected: '{n} selected',
       batch_set_status: 'Set status...',
@@ -430,6 +429,35 @@
       set_general_behav_title: '⚙️ General, Formats & Casino',
       set_data_tools_title: '🛠️ Data Tools',
       stats_reset_layout: '↺ Reset Layout',
+      btn_open_data_short: '📁 Data',
+      btn_open_backups_short: '🗂️ Backups',
+      help_shortcuts_title: '⌨️ Keyboard Shortcuts',
+      kbd_quick_search: 'Global Quick Search & Commands',
+      kbd_open_settings: 'Open Settings',
+      kbd_link_exe: 'Link .exe Process',
+      kbd_close_dialog: 'Close Dropdown / Dialog',
+      help_diag_log: '🪵 Diagnostic Log',
+      lbl_select_game: 'Select Game',
+      lbl_linked_procs: 'Linked Processes (.exe)',
+      lbl_pick_running_proc: 'Pick from running Windows processes (active windows on top)',
+      lbl_manual_exe: 'Or enter .exe name manually',
+      btn_multi_scanner: '🔍 Multi-Launcher Scanner',
+      scanner_modal_title: '🔍 Multi-Launcher PC Game Scanner',
+      ph_scanner_folder: 'Optional: Custom games folder (e.g. D:\\Games)',
+      btn_scan_now: '🔍 Scan Now',
+      lan_modal_title: '📱 Wi-Fi QR Transfer (PC ↔ iPhone)',
+      lan_modal_desc: 'Scan the QR code with your iPhone camera (on the same Wi-Fi) to download your Web-JSON or upload changes back to PC.',
+      lan_timer_hint: 'Server shuts down automatically after 10 minutes or when closing this window.',
+      btn_stop_lan_sync: 'Stop Server & Close',
+      lbl_note_tag: 'Note / Tag',
+      btn_set_banner: '🖼️ Set as Detail Banner',
+      btn_copy: '📋 Copy',
+      btn_folder: '📁 Folder',
+      lbl_game: 'Game',
+      lbl_date: 'Date',
+      lbl_start_time: 'Start Time',
+      lbl_duration_min: 'Duration (Minutes)',
+      lbl_session_note: 'Session Note (“Where did I leave off?”)',
       set_danger_title: '⚠️ Reset & Danger Zone',
       set_reset_db_lbl: 'Reset Entire Database',
       set_reset_db_desc: 'Clears all games, GOTY rankings, and sessions (automatically creates a pre_reset backup first).',
@@ -611,7 +639,6 @@
       btn_today: 'Heute',
       btn_add: 'Hinzufügen',
       btn_set: 'Setzen',
-      btn_refresh: 'Aktualisieren',
       btn_open_folder: 'Ordner öffnen',
       batch_selected: '{n} ausgewählt',
       batch_set_status: 'Status setzen...',
@@ -922,6 +949,35 @@
       set_general_behav_title: '⚙️ Allgemein, Formate & Casino',
       set_data_tools_title: '🛠️ Daten-Werkzeuge',
       stats_reset_layout: '↺ Layout zurücksetzen',
+      btn_open_data_short: '📁 Daten',
+      btn_open_backups_short: '🗂️ Backups',
+      help_shortcuts_title: '⌨️ Tastenkürzel',
+      kbd_quick_search: 'Globale Schnellsuche & Befehle',
+      kbd_open_settings: 'Einstellungen öffnen',
+      kbd_link_exe: '.exe-Prozess verknüpfen',
+      kbd_close_dialog: 'Dropdown / Dialog schließen',
+      help_diag_log: '🪵 Diagnose-Protokoll',
+      lbl_select_game: 'Spiel auswählen',
+      lbl_linked_procs: 'Verknüpfte Prozesse (.exe)',
+      lbl_pick_running_proc: 'Aus laufenden Windows-Prozessen wählen (aktive Fenster oben)',
+      lbl_manual_exe: 'Oder .exe-Namen manuell eingeben',
+      btn_multi_scanner: '🔍 Multi-Launcher-Scanner',
+      scanner_modal_title: '🔍 Multi-Launcher PC-Spiele-Scanner',
+      ph_scanner_folder: 'Optional: Eigener Spiele-Ordner (z. B. D:\\Games)',
+      btn_scan_now: '🔍 Jetzt scannen',
+      lan_modal_title: '📱 WLAN QR-Transfer (PC ↔ iPhone)',
+      lan_modal_desc: 'Scanne den QR-Code mit der iPhone-Kamera (im selben WLAN), um dein Web-JSON zu laden oder Änderungen an den PC zu senden.',
+      lan_timer_hint: 'Der Server beendet sich automatisch nach 10 Minuten oder beim Schließen dieses Fensters.',
+      btn_stop_lan_sync: 'Server stoppen & schließen',
+      lbl_note_tag: 'Notiz / Tag',
+      btn_set_banner: '🖼️ Als Detail-Banner',
+      btn_copy: '📋 Kopieren',
+      btn_folder: '📁 Ordner',
+      lbl_game: 'Spiel',
+      lbl_date: 'Datum',
+      lbl_start_time: 'Startzeit',
+      lbl_duration_min: 'Dauer (Minuten)',
+      lbl_session_note: 'Session-Notiz („Wo war ich stehen geblieben?“)',
       set_danger_title: '⚠️ Reset & Gefahrenzone',
       set_reset_db_lbl: 'Komplette Datenbank zurücksetzen',
       set_reset_db_desc: 'Löscht alle Spiele, GOTY-Listen und Sessions (legt vorher automatisch ein pre_reset-Backup an).',
@@ -1087,7 +1143,28 @@
   const CHANGELOG_HTML = {
     en: `
       <div class="readme-doc">
-                                                                                        <div class="changelog-entry">
+                                                                                                        <div class="changelog-entry">
+          <h4>v7.8.0 — Zero-Glitch UX, Full Thread-Safety, Complete Localization &amp; 35 Hardening Fixes</h4>
+          <ul>
+            <li><strong>Snappy, Glitch-Free Navigation:</strong> <code>switchView()</code> now resets scroll to top, skips redundant re-renders/fade flickers when clicking the active tab, guards unsaved Detail Panel notes before leaving Library, and avoids an unnecessary initial Library render when starting on another default view. Switching games also resets Detail Panel scroll to the top.</li>
+            <li><strong>Glass, Stats &amp; Click Polish:</strong> Disabled <code>content-visibility: auto</code> in Glass mode to prevent WebView2 blur flicker; switched Stats cards to density-responsive <code>22.5rem</code> height with non-wrapping pie legends and smart <em>Expand →</em> hints only on cards with overflow or extra data; fixed the dead <code>#libStatusRow</code> selector in <code>jumpToGameInLibrary()</code> and CRLF (<code>\r\n</code>) checklist parsing.</li>
+            <li><strong>Double-Click &amp; Race Guards:</strong> Added in-flight locks on Save Game, Detail HLTB Auto-Fetch, Save Session, PC Scanner, Scanner Apply, Backup Restore, and HLTB batch polling; fixed Battle Royale mid-spin guard, Gallery filter sequence counter, Settings rapid tab-switch race, LAN-Sync early-close server cleanup, Edit Modal <code>dpNotesDirty</code> reset, and Metadata batch offline-detection accuracy; switched Casino winner “Accept &amp; Play” to atomic <code>patch_game()</code> + <code>jumpToGameInLibrary()</code>.</li>
+            <li><strong>Complete Backend Thread-Safety &amp; Data Hardening:</strong> Added <code>storage._lock</code> around all state reads in <code>tracker.py</code>, <code>screenshots.py</code>, <code>hltb.py</code>, and <code>api.py</code>; cleaned up orphaned screenshot files if <code>add_game_media()</code> fails; capped RAWG responses at 2 MB; replaced raw <code>int()</code>/<code>float()</code> casts with <code>_safe_int()</code>/<code>_safe_float()</code>; validated real calendar dates in <code>normalize_release_info()</code> (1970–2100); reset <code>_last_saved_hash</code> on storage switch and used <code>utf-8-sig</code> for <code>storage_config.json</code>.</li>
+            <li><strong>Complete DE/EN Localization:</strong> Localized all ~30 remaining modal labels, shortcut descriptions, and buttons in <code>app.html</code>, remaining JS dialogs in <code>app_analytics.js</code>, and HTML showcase terms, plus removed the duplicate <code>btn_refresh</code> i18n key.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v7.7.0 — Precision Polish, Handle-Only Drag &amp; Drop, Thread Safety &amp; Data Integrity (7 Fixes)</h4>
+          <ul>
+            <li><strong>Handle-Only Drag &amp; Drop:</strong> Stats cards and GOTY slots now arm <code>draggable</code> exclusively when grabbing their <code>⋮⋮</code> handle — normal clicks, text selection, and quadrant clicks never trigger accidental drags.</li>
+            <li><strong>Interactive Stats Detail Modal:</strong> Clicking <em>View all</em> buttons (e.g. Low-Rated Time Sinks) inside <code>#statDetailModal</code> now cleanly transitions to the full ranking list, and jumping to a game closes both modals.</li>
+            <li><strong>Flicker-Free Glass Scrolling:</strong> Switched <code>.game-card</code> CSS containment to <code>contain: layout style</code> (removing <code>paint</code>) so Chromium/WebView2 frosted glass never flickers during fast scrolling.</li>
+            <li><strong>Protected Manual HLTB Estimates:</strong> Fixed <code>patch_game()</code> so editing estimated hours on a game with existing HLTB data properly marks <code>estimatedManual = True</code> instead of letting HLTB batch/metric switches overwrite it.</li>
+            <li><strong>1:1 Health Check &amp; Cleanup Parity:</strong> Aligned <code>run_health_check()</code> with <code>cleanup_health_issues()</code> using <code>is_file()</code> checks and scanning all orphaned cover image formats (not only <code>custom_*</code>).</li>
+            <li><strong>Thread-Safe Fast UI Snapshots &amp; Legacy NaN Scrubbing:</strong> <code>get_state_for_ui()</code> now shallow-copies nested lists/dicts under lock (eliminating concurrent iteration races while staying ~2 ms fast), and <code>load()</code> / <code>restore_backup()</code> sanitize any legacy <code>NaN</code>/<code>Infinity</code> floats before <code>allow_nan=False</code> saves.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.6.0 — Casino Fix, GOTY Details &amp; Drag-Drop, Uniform Stats + Drag-Drop, Performance &amp; Hardening (49 Fixes)</h4>
           <ul>
             <li><strong>Casino Restored:</strong> Fixed the <code>casino.banIds</code> → <code>casino.bannedIds</code> crash in <code>getCasinoPool()</code> so all 5 Casino modes (Deluxe Wheel, Slot Machine, Mystery Cards, Battle Royale, 3D Dice) work seamlessly again.</li>
@@ -1209,7 +1286,28 @@
     `,
     de: `
       <div class="readme-doc">
-                                                                                        <div class="changelog-entry">
+                                                                                                        <div class="changelog-entry">
+          <h4>v7.8.0 — Glitch-freies Klick-Gefühl, volle Thread-Sicherheit, 100 % DE/EN &amp; 35 Fixes</h4>
+          <ul>
+            <li><strong>Ruhige Navigation ohne Sprünge &amp; Flackern:</strong> <code>switchView()</code> setzt die Scroll-Position oben zurück, verhindert unnötiges Neu-Rendern/Flackern beim Klick auf den aktiven Tab, schützt ungespeicherte Detail-Notizen beim Tab-Wechsel und spart bei anderer Startansicht den unnötigen Library-Start-Render. Auch das Detail-Panel scrollt beim Spielwechsel wieder sauber nach oben.</li>
+            <li><strong>Glas-Modus, Stats &amp; Klick-Feinschliff:</strong> <code>content-visibility: auto</code> im Glas-Modus abgeschaltet (kein WebView2-Blur-Flackern), skalierbare <code>22.5rem</code>-Stats-Kartenhöhe samt sauberer Pie-Legende und <em>Details →</em> nur noch auf Karten mit Überlauf/Zusatzdaten; toten <code>#libStatusRow</code>-Selektor in <code>jumpToGameInLibrary()</code> sowie <code>\r\n</code>-Checklisten repariert.</li>
+            <li><strong>Doppelklick- &amp; Race-Condition-Schutz:</strong> Sperren für Spiel speichern, Detail-HLTB-Auto, Session speichern, PC-Scanner, Scanner-Übernahme, Backup-Restore und HLTB-Batch-Polling ergänzt; Battle-Royale-Mid-Spin-Guard, Galerie-Sequenzschutz, Settings-Tab-Racefix, LAN-Sync-Frühschließ-Schutz, Edit-Modal-<code>dpNotesDirty</code>-Reset sowie präzise Offline-Erkennung im Metadaten-Batch; Casino-Gewinner nutzt nun <code>patch_game()</code> + <code>jumpToGameInLibrary()</code>.</li>
+            <li><strong>Volle Backend-Thread-Sicherheit &amp; Daten-Härtung:</strong> Fehlende <code>storage._lock</code>-Zugriffe in <code>tracker.py</code>, <code>screenshots.py</code>, <code>hltb.py</code> und <code>api.py</code> abgesichert; verwaiste Screenshot-Dateien bei fehlgeschlagenem <code>add_game_media()</code> bereinigt; RAWG-Read auf 2 MB begrenzt; alle rohen <code>int()</code>/<code>float()</code>-Casts auf <code>_safe_int()</code>/<code>_safe_float()</code> umgestellt; echte Kalenderprüfung (1970–2100) in <code>normalize_release_info()</code>; <code>_last_saved_hash</code>-Reset bei Speicherortwechsel &amp; <code>utf-8-sig</code> für <code>storage_config.json</code>.</li>
+            <li><strong>Vollständige DE/EN-Lokalisierung:</strong> Alle ~30 verbliebenen englischen Modal-, Button- und Shortcut-Texte in <code>app.html</code>, restliche JS-Dialoge in <code>app_analytics.js</code> sowie HTML-Showcase-Begriffe sauber übersetzt und doppelten <code>btn_refresh</code>-Key entfernt.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v7.7.0 — Feinschliff, Griff-Drag-&amp;-Drop, Thread-Sicherheit &amp; Daten-Integrität (7 Fixes)</h4>
+          <ul>
+            <li><strong>Sauberes Griff-Drag-&amp;-Drop:</strong> Stats-Karten und GOTY-Plätze aktivieren <code>draggable</code> ab sofort ausschließlich beim Anfassen des <code>⋮⋮</code>-Griffs – normale Klicks, Textmarkierungen und Matrix-Klicks starten keine versehentlichen Drags mehr.</li>
+            <li><strong>Interaktives Stats-Detail-Modal:</strong> Buttons wie <em>Alle →</em> (z. B. Zeitfresser mit niedrigem Rating) funktionieren jetzt auch direkt im Vollansicht-Modal <code>#statDetailModal</code>, und ein Spiel-Sprung schließt beide Modals sauber.</li>
+            <li><strong>Flackerfreies Glas-Scrollen:</strong> <code>.game-card</code> nutzt nun <code>contain: layout style</code> (ohne <code>paint</code>), sodass der Frosted-Glass-Effekt in WebView2 beim schnellen Scrollen nicht mehr flackert.</li>
+            <li><strong>Schutz manueller HLTB-Schätzungen:</strong> <code>patch_game()</code> reicht alte <code>hltbData</code>-Objekte nicht mehr fälschlich als neuen Abruf weiter, sodass manuell geänderte Schätzstunden sauber als <code>estimatedManual = True</code> geschützt bleiben.</li>
+            <li><strong>Einheitlicher Health Check &amp; Cleanup:</strong> <code>run_health_check()</code> prüft jetzt exakt wie <code>cleanup_health_issues()</code> mit <code>is_file()</code> und erkennt alle verwaisten Cover-Dateien (nicht nur <code>custom_*</code>).</li>
+            <li><strong>Thread-sichere UI-Snapshots &amp; Alt-DB-Bereinigung:</strong> <code>get_state_for_ui()</code> kopiert alle verschachtelten Listen/Dicts flach unter Lock (keine parallele Iterations-Race-Condition bei ~2 ms Laufzeit), und <code>load()</code> / <code>restore_backup()</code> bereinigen etwaige Alt-<code>NaN</code>/<code>Infinity</code>-Werte vor dem Speichern mit <code>allow_nan=False</code>.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.6.0 — Casino-Fix, GOTY-Details &amp; Drag-&amp;-Drop, Gleichmäßige Stats + Drag-&amp;-Drop, Speed &amp; Härtung (49 Fixes)</h4>
           <ul>
             <li><strong>Casino wiederhergestellt:</strong> Tippfehler <code>casino.banIds</code> → <code>casino.bannedIds</code> in <code>getCasinoPool()</code> behoben – alle 5 Casino-Modi (Glücksrad, Slot-Machine, Mystery-Karten, Battle Royale, 3D-Würfel) laufen wieder einwandfrei.</li>

@@ -676,6 +676,7 @@
   }
 
   function spinBattleRoyaleStep(autoContinue = false) {
+    if (casino.spinning) return;
     if (casino.brSurvivors.length < 2) { GT.showToast(t('casino_br_need2')); return; }
     casino.brAutoRunning = autoContinue;
     casino.wheelItems = buildWeightedSlices(casino.brSurvivors);
@@ -1013,17 +1014,21 @@
     if (e.target.closest('#btnCasinoAcceptPlay') && casino.winnerId) {
       const g = GT.state.games.find((x) => x.id === casino.winnerId);
       if (g) {
-        await window.pywebview.api.upsert_game({ ...g, status: 'Active', lastPlayed: GT.todayISO(), updatedAt: Date.now() });
-        GT.selectedGameId = g.id;
+        if (window.pywebview?.api?.patch_game) {
+          await window.pywebview.api.patch_game(g.id, { status: 'Active', completedAt: '', lastPlayed: GT.todayISO(), updatedAt: Date.now() });
+        } else {
+          await window.pywebview.api.upsert_game({ ...g, status: 'Active', completedAt: '', lastPlayed: GT.todayISO(), updatedAt: Date.now() });
+        }
         await GT.reloadState();
-        GT.switchView('library');
+        if (GT.jumpToGameInLibrary) await GT.jumpToGameInLibrary(g.id);
+        else { GT.selectedGameId = g.id; GT.switchView('library'); }
         GT.showToast(t('toast_accept_play', { t: g.title }));
       }
       return;
     }
     if (e.target.closest('#btnCasinoShowLib') && casino.winnerId) {
-      GT.selectedGameId = casino.winnerId;
-      GT.switchView('library');
+      if (GT.jumpToGameInLibrary) await GT.jumpToGameInLibrary(casino.winnerId);
+      else { GT.selectedGameId = casino.winnerId; GT.switchView('library'); }
       return;
     }
     if (e.target.closest('#btnCasinoNotToday') && casino.winnerId) {

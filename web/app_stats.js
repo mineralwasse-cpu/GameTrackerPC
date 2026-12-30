@@ -525,25 +525,25 @@
 
     const cardDefs = {
       goty: { id: 'goty', title: '🏆 Personal GOTY Hall of Fame', body: latestGotyHTML, isGoty: true, hint: de ? 'Zeitstrahl →' : 'Open →' },
-      backlogForecast: { id: 'backlogForecast', title: `⏳ ${de ? 'Backlog-Prognose (Pile of Shame)' : 'Backlog Forecast (Pile of Shame)'}`, body: backlogBody, fullBody: backlogBody, hint: moreHint },
-      spendingByYear: { id: 'spendingByYear', title: `💰 ${de ? 'Ausgaben pro Jahr (Kaufdatum)' : 'Spending by Year (Purchase Date)'}`, body: spendYearPreviewHTML, fullBody: spendYearFullHTML, hint: spYearsAll.length > 6 ? `${viewAll} (${spYearsAll.length})` : moreHint },
-      hltbReality: { id: 'hltbReality', title: `⏱️ ${de ? 'HLTB vs. Realität' : 'HLTB vs. Reality'}`, body: hltbBody, fullBody: hltbBody, rankingKey: hltbDiffItems.length ? 'hltbDiff' : null, hint: hltbDiffItems.length ? viewAll : moreHint },
-      launcherComparison: { id: 'launcherComparison', title: `🖥️ ${de ? 'Launcher-Tiefenvergleich' : 'Launcher Deep Comparison'}`, body: launcherTablePreviewHTML, fullBody: launcherTableFullHTML, hint: lRows.length > 6 ? `${viewAll} (${lRows.length})` : moreHint },
-      releaseEra: { id: 'releaseEra', title: `📀 ${de ? 'Release-Ära & Dekaden' : 'Release Era & Decades'}`, body: eraHTML, fullBody: eraHTML, hint: moreHint },
-      trophyDrop: { id: 'trophyDrop', title: `🏆 ${de ? '100%-Trophäen & Abbruch-Analyse' : '100% Trophy & Drop Analysis'}`, body: trophyBody, fullBody: trophyBody, hint: moreHint },
+      backlogForecast: { id: 'backlogForecast', title: `⏳ ${de ? 'Backlog-Prognose (Pile of Shame)' : 'Backlog Forecast (Pile of Shame)'}`, body: backlogBody, fullBody: backlogBody, expandOnlyIfClipped: true },
+      spendingByYear: { id: 'spendingByYear', title: `💰 ${de ? 'Ausgaben pro Jahr (Kaufdatum)' : 'Spending by Year (Purchase Date)'}`, body: spendYearPreviewHTML, fullBody: spendYearFullHTML, hint: spYearsAll.length > 6 ? `${viewAll} (${spYearsAll.length})` : '', expandOnlyIfClipped: spYearsAll.length <= 6 },
+      hltbReality: { id: 'hltbReality', title: `⏱️ ${de ? 'HLTB vs. Realität' : 'HLTB vs. Reality'}`, body: hltbBody, fullBody: hltbBody, rankingKey: hltbDiffItems.length ? 'hltbDiff' : null, hint: hltbDiffItems.length ? viewAll : '', expandOnlyIfClipped: !hltbDiffItems.length },
+      launcherComparison: { id: 'launcherComparison', title: `🖥️ ${de ? 'Launcher-Tiefenvergleich' : 'Launcher Deep Comparison'}`, body: launcherTablePreviewHTML, fullBody: launcherTableFullHTML, hint: lRows.length > 6 ? `${viewAll} (${lRows.length})` : '', expandOnlyIfClipped: lRows.length <= 6 },
+      releaseEra: { id: 'releaseEra', title: `📀 ${de ? 'Release-Ära & Dekaden' : 'Release Era & Decades'}`, body: eraHTML, fullBody: eraHTML, expandOnlyIfClipped: true },
+      trophyDrop: { id: 'trophyDrop', title: `🏆 ${de ? '100%-Trophäen & Abbruch-Analyse' : '100% Trophy & Drop Analysis'}`, body: trophyBody, fullBody: trophyBody, expandOnlyIfClipped: true },
       priceRatingMatrix: { id: 'priceRatingMatrix', title: `💎 ${de ? 'Preis vs. Bewertung (Matrix)' : 'Price vs. Rating (Matrix)'}`, body: matrixBody, fullBody: matrixBody, noCardModal: true, hint: '' },
       bestValue: { id: 'bestValue', title: `💎 Best Value (${cur}/h)`, body: renderRankPreview(bestValue), rankingKey: 'bestValue', hint: viewAll },
       moneyPit: { id: 'moneyPit', title: `💸 Money Pit (${cur}/h)`, body: renderRankPreview(moneyPit), rankingKey: 'moneyPit', hint: viewAll },
       mostPlayed: { id: 'mostPlayed', title: `⏱️ ${de ? 'Meistgespielt' : 'Most Played'}`, body: renderRankPreview(mostPlayed), rankingKey: 'mostPlayed', hint: viewAll },
       mostExpensive: { id: 'mostExpensive', title: `🏷️ ${de ? 'Teuerste Spiele' : 'Most Expensive'}`, body: renderRankPreview(mostExpensive), rankingKey: 'mostExpensive', hint: viewAll },
-      averagesMedians: { id: 'averagesMedians', title: `📐 ${de ? 'Durchschnitt & Median' : 'Averages & Medians'}`, body: avgMedBody, fullBody: avgMedBody, hint: moreHint },
-      ratingDist: { id: 'ratingDist', title: `⭐ ${de ? 'Bewertungsverteilung (1–10)' : 'Rating Distribution (1–10)'}`, body: ratingBarsHTML, fullBody: ratingBarsHTML, hint: moreHint },
-      completionRate: { id: 'completionRate', title: `📈 ${de ? 'Abschluss- & Backlog-Quote' : 'Completion & Backlog Rate'}`, body: completionHTML, fullBody: completionHTML, hint: moreHint },
-      paidVsFree: { id: 'paidVsFree', title: `💳 ${de ? 'Bezahlt vs. Kostenlos' : 'Paid vs. Free'}`, body: paidFreeBody, fullBody: paidFreeBody, hint: moreHint },
-      activityByYear: { id: 'activityByYear', title: `📅 ${de ? 'Aktivität pro Jahr (Last Played)' : 'Activity by Year (Last Played)'}`, body: actPreviewHTML, fullBody: actFullHTML, hint: actYearsAll.length > 6 ? `${viewAll} (${actYearsAll.length})` : moreHint },
-      playtimeByGenre: { id: 'playtimeByGenre', title: `🧩 ${de ? 'Spielzeit nach Haupt-Genre' : 'Playtime by Primary Genre'}`, body: genrePieHTML, fullBody: `${genrePieHTML}<hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />${buildFullBarList(genreHoursMap, (v) => v.toFixed(1) + ' h')}`, hint: moreHint },
-      spendingByLauncher: { id: 'spendingByLauncher', title: `🖥️ ${de ? 'Ausgaben nach Launcher' : 'Spending by Launcher'}`, body: launcherPieHTML, fullBody: `${launcherPieHTML}<hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />${buildFullBarList(platformSpendMap, (v) => v.toFixed(2) + ' ' + cur)}`, hint: moreHint },
-      insightsOutliers: { id: 'insightsOutliers', title: `🔎 ${de ? 'Insights & Ausreißer' : 'Insights & Outliers'}`, body: insightsBody, fullBody: insightsBody, hint: moreHint },
+      averagesMedians: { id: 'averagesMedians', title: `📐 ${de ? 'Durchschnitt & Median' : 'Averages & Medians'}`, body: avgMedBody, fullBody: avgMedBody, expandOnlyIfClipped: true },
+      ratingDist: { id: 'ratingDist', title: `⭐ ${de ? 'Bewertungsverteilung (1–10)' : 'Rating Distribution (1–10)'}`, body: ratingBarsHTML, fullBody: ratingBarsHTML, expandOnlyIfClipped: true },
+      completionRate: { id: 'completionRate', title: `📈 ${de ? 'Abschluss- & Backlog-Quote' : 'Completion & Backlog Rate'}`, body: completionHTML, fullBody: completionHTML, expandOnlyIfClipped: true },
+      paidVsFree: { id: 'paidVsFree', title: `💳 ${de ? 'Bezahlt vs. Kostenlos' : 'Paid vs. Free'}`, body: paidFreeBody, fullBody: paidFreeBody, expandOnlyIfClipped: true },
+      activityByYear: { id: 'activityByYear', title: `📅 ${de ? 'Aktivität pro Jahr (Last Played)' : 'Activity by Year (Last Played)'}`, body: actPreviewHTML, fullBody: actFullHTML, hint: actYearsAll.length > 6 ? `${viewAll} (${actYearsAll.length})` : '', expandOnlyIfClipped: actYearsAll.length <= 6 },
+      playtimeByGenre: { id: 'playtimeByGenre', title: `🧩 ${de ? 'Spielzeit nach Haupt-Genre' : 'Playtime by Primary Genre'}`, body: genrePieHTML, fullBody: `${genrePieHTML}<hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />${buildFullBarList(genreHoursMap, (v) => v.toFixed(1) + ' h')}`, hint: Object.keys(genreHoursMap).length ? moreHint : '' },
+      spendingByLauncher: { id: 'spendingByLauncher', title: `🖥️ ${de ? 'Ausgaben nach Launcher' : 'Spending by Launcher'}`, body: launcherPieHTML, fullBody: `${launcherPieHTML}<hr style="border:0;border-top:1px solid var(--border);margin:6px 0;" />${buildFullBarList(platformSpendMap, (v) => v.toFixed(2) + ' ' + cur)}`, hint: Object.keys(platformSpendMap).length ? moreHint : '' },
+      insightsOutliers: { id: 'insightsOutliers', title: `🔎 ${de ? 'Insights & Ausreißer' : 'Insights & Outliers'}`, body: insightsBody, fullBody: insightsBody, expandOnlyIfClipped: true },
     };
 
     statsDetailsCache = {};
@@ -553,12 +553,13 @@
     const gridEl = document.getElementById('statsGrid');
     gridEl.innerHTML = ordered.map((c) => {
       if (c.fullBody) statsDetailsCache[c.id] = { title: c.title, html: c.fullBody };
+      const alwaysExpand = Boolean(!c.noCardModal && !c.expandOnlyIfClipped);
       const clickAttr = c.isGoty
         ? 'id="statGotyCard"'
-        : (c.rankingKey ? `data-open-ranking="${esc(c.rankingKey)}"` : (c.noCardModal ? '' : `data-open-stat-detail="${esc(c.id)}"`));
-      const isClickable = Boolean(c.isGoty || c.rankingKey || !c.noCardModal);
+        : (c.rankingKey ? `data-open-ranking="${esc(c.rankingKey)}"` : (alwaysExpand ? `data-open-stat-detail="${esc(c.id)}"` : ''));
+      const isClickable = Boolean(c.isGoty || c.rankingKey || alwaysExpand);
       return `
-        <div class="stat-card ${isClickable ? 'clickable' : ''}" data-stat-card-id="${esc(c.id)}" draggable="true" ${clickAttr}>
+        <div class="stat-card ${isClickable ? 'clickable' : ''}" data-stat-card-id="${esc(c.id)}" ${clickAttr}>
           <div class="stat-card-head">
             <div class="stat-card-head-left">
               <span class="stat-drag-handle" title="${dragTitle}">⋮⋮</span>
@@ -570,11 +571,25 @@
         </div>`;
     }).join('');
 
-    // Mark cards whose content exceeds uniform height with subtle fade
+    // Mark cards whose content actually overflows with subtle fade & enable click-to-expand only when needed
     requestAnimationFrame(() => {
-      gridEl.querySelectorAll('.stat-card-body').forEach((bodyEl) => {
+      gridEl.querySelectorAll('.stat-card').forEach((cardEl) => {
+        const bodyEl = cardEl.querySelector('.stat-card-body');
+        if (!bodyEl) return;
         if (bodyEl.scrollHeight > bodyEl.clientHeight + 2) {
           bodyEl.classList.add('is-clipped');
+          const cid = cardEl.getAttribute('data-stat-card-id');
+          if (cid && statsDetailsCache[cid] && !cardEl.hasAttribute('data-open-ranking') && !cardEl.hasAttribute('data-open-stat-detail') && cardEl.id !== 'statGotyCard') {
+            cardEl.setAttribute('data-open-stat-detail', cid);
+            cardEl.classList.add('clickable');
+            const headEl = cardEl.querySelector('.stat-card-head');
+            if (headEl && !headEl.querySelector('.more-hint')) {
+              const sp = document.createElement('span');
+              sp.className = 'more-hint';
+              sp.textContent = moreHint;
+              headEl.appendChild(sp);
+            }
+          }
         }
       });
     });
@@ -612,12 +627,37 @@
     GT.showToast(GT.isDe() ? 'Stats-Layout auf Standard zurückgesetzt' : 'Stats card layout reset to default');
   });
 
+  function openRankingByKey(key) {
+    const data = statsRankingsCache[key];
+    if (!data) return false;
+    document.getElementById('rankingModalTitle').textContent = `${data.title} (${data.items.length})`;
+    document.getElementById('rankingModalList').innerHTML = data.items.map((it, i) => `
+      <div class="rank-row clickable-row" data-jump-game="${GT.esc(it.id)}">
+        <span class="rank-num">#${i + 1}</span>
+        <span class="rank-title">${GT.esc(it.title)}</span>
+        <span class="rank-sub">${GT.esc(it.sub || '')}</span>
+        <span class="rank-metric">${GT.esc(it.metric)}</span>
+      </div>`).join('') || `<div class="muted small-text">—</div>`;
+    GT.openModal('rankingModal');
+    return true;
+  }
+
   const statsGridEl = document.getElementById('statsGrid');
   let dragStatCardId = null;
 
+  const disarmStatDrag = () => {
+    statsGridEl.querySelectorAll('.stat-card[draggable="true"]').forEach((c) => c.removeAttribute('draggable'));
+  };
+  statsGridEl.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest('.stat-drag-handle');
+    const card = handle?.closest('.stat-card[data-stat-card-id]');
+    if (card) card.setAttribute('draggable', 'true');
+  });
+  document.addEventListener('pointerup', disarmStatDrag);
+
   statsGridEl.addEventListener('dragstart', (e) => {
-    const card = e.target.closest('.stat-card[data-stat-card-id]');
-    if (!card) return;
+    const card = e.target.closest('.stat-card[draggable="true"][data-stat-card-id]');
+    if (!card) { e.preventDefault(); return; }
     dragStatCardId = card.getAttribute('data-stat-card-id');
     card.classList.add('dragging');
     if (e.dataTransfer) {
@@ -640,6 +680,7 @@
   });
   statsGridEl.addEventListener('dragend', () => {
     dragStatCardId = null;
+    disarmStatDrag();
     statsGridEl.querySelectorAll('.stat-card.dragging, .stat-card.drag-over-card').forEach((c) => c.classList.remove('dragging', 'drag-over-card'));
   });
   statsGridEl.addEventListener('drop', async (e) => {
@@ -647,6 +688,7 @@
     const targetCard = e.target.closest('.stat-card[data-stat-card-id]');
     const srcId = dragStatCardId;
     dragStatCardId = null;
+    disarmStatDrag();
     statsGridEl.querySelectorAll('.stat-card.dragging, .stat-card.drag-over-card').forEach((c) => c.classList.remove('dragging', 'drag-over-card'));
     if (!targetCard) return;
     e.preventDefault();
@@ -666,18 +708,7 @@
     if (e.target.closest('.stat-drag-handle')) return;
     const rEl = e.target.closest('[data-open-ranking]');
     if (rEl) {
-      const key = rEl.getAttribute('data-open-ranking');
-      const data = statsRankingsCache[key];
-      if (!data) return;
-      document.getElementById('rankingModalTitle').textContent = `${data.title} (${data.items.length})`;
-      document.getElementById('rankingModalList').innerHTML = data.items.map((it, i) => `
-        <div class="rank-row clickable-row" data-jump-game="${GT.esc(it.id)}">
-          <span class="rank-num">#${i + 1}</span>
-          <span class="rank-title">${GT.esc(it.title)}</span>
-          <span class="rank-sub">${GT.esc(it.sub || '')}</span>
-          <span class="rank-metric">${GT.esc(it.metric)}</span>
-        </div>`).join('') || `<div class="muted small-text">—</div>`;
-      GT.openModal('rankingModal');
+      openRankingByKey(rEl.getAttribute('data-open-ranking'));
       return;
     }
     if (e.target.closest('#statGotyCard')) { GT.switchView('goty'); return; }
@@ -690,5 +721,13 @@
       document.getElementById('statDetailModalBody').innerHTML = info.html;
       GT.openModal('statDetailModal');
     }
+  });
+
+  document.getElementById('statDetailModalBody')?.addEventListener('click', (e) => {
+    const rEl = e.target.closest('[data-open-ranking]');
+    if (!rEl) return;
+    const key = rEl.getAttribute('data-open-ranking');
+    GT.closeModal('statDetailModal');
+    openRankingByKey(key);
   });
 })();

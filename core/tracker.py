@@ -151,19 +151,22 @@ class ProcessTracker:
         with self._lock:
             if self.manual_timer:
                 return {"ok": False, "error": "A manual timer is already running."}
-            game = next((g for g in self.storage.state.get("games", []) if g.get("id") == game_id), None)
-            if not game:
-                return {"ok": False, "error": "Game not found."}
+            with self.storage._lock:
+                game = next((g for g in self.storage.state.get("games", []) if g.get("id") == game_id), None)
+                if not game:
+                    return {"ok": False, "error": "Game not found."}
+                game_title = game.get("title", "Unknown")
+                auto_status = bool(self.storage.state.get("desktopSettings", {}).get("autoStatusOnTrack", True))
             now_w = time.time()
             now_m = time.monotonic()
             self.manual_timer = {
                 "gameId": game_id,
-                "gameTitle": game.get("title", "Unknown"),
+                "gameTitle": game_title,
                 "startedAt": now_w,
                 "lastTickMono": now_m,
                 "elapsedSec": 0.0,
             }
-            if self.storage.state.get("desktopSettings", {}).get("autoStatusOnTrack", True):
+            if auto_status:
                 if self.storage.set_game_status_active_if_backlog(game_id) and self.on_state_changed:
                     self.on_state_changed("status_changed")
             logger.log("Tracker", f"Manual console timer started: {game.get('title')}")
@@ -194,7 +197,8 @@ class ProcessTracker:
                 session_id=f"s_timer_{int(mt['startedAt'])}",
             )
             if res.get("ok"):
-                ds = self.storage.state.get("desktopSettings", {})
+                with self.storage._lock:
+                    ds = dict(self.storage.state.get("desktopSettings", {}))
                 if create_backup and ds.get("autoBackupEnabled", True) and ds.get("autoBackupOnSessionEnd", True):
                     self.storage.create_auto_backup(reason="session")
                 if notify and self.on_state_changed:
@@ -272,10 +276,11 @@ class ProcessTracker:
             }
 
     def list_running_processes_detailed(self) -> Dict[str, Any]:
-        ignored = {
-            p.lower()
-            for p in self.storage.state.get("desktopSettings", {}).get("ignoredProcesses", [])
-        }
+        with self.storage._lock:
+            ignored = {
+                str(p).lower()
+                for p in self.storage.state.get("desktopSettings", {}).get("ignoredProcesses", [])
+            }
         pid_titles = get_visible_window_titles_by_pid()
 
         windowed_by_exe: Dict[str, Dict[str, str]] = {}
@@ -370,9 +375,9 @@ class ProcessTracker:
         if not self.active_session:
             return
         total_min = self.active_session["elapsedSec"] / 60.0
-        min_minutes = float(
-            self.storage.state.get("desktopSettings", {}).get("minSessionMinutes", 2)
-        )
+        with self.storage._lock:
+            ds_snap = dict(self.storage.state.get("desktopSettings", {}))
+        min_minutes = float(ds_snap.get("minSessionMinutes", 2))
         if total_min < min_minutes:
             return
 
@@ -380,7 +385,7 @@ class ProcessTracker:
         if unsaved_min < 0.5:
             return
 
-        auto_status = bool(self.storage.state.get("desktopSettings", {}).get("autoStatusOnTrack", True))
+        auto_status = bool(ds_snap.get("autoStatusOnTrack", True))
         self.storage.apply_tracker_minutes(
             self.active_session["gameId"],
             unsaved_min,
@@ -401,7 +406,8 @@ class ProcessTracker:
 
         now_w = time.time()
         total_min = max(0.0, sess["elapsedSec"] / 60.0)
-        ds = self.storage.state.get("desktopSettings", {})
+        with self.storage._lock:
+            ds = dict(self.storage.state.get("desktopSettings", {}))
         min_minutes = float(ds.get("minSessionMinutes", 2))
 
         if total_min < min_minutes:

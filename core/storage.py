@@ -275,6 +275,17 @@ def _safe_float(val: Any, default: float) -> float:
         return default
 
 
+def _sanitize_nonfinite(obj: Any) -> Any:
+    """Recursively scrubs legacy NaN/Infinity floats so allow_nan=False JSON writes never fail."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else 0.0
+    if isinstance(obj, dict):
+        return {k: _sanitize_nonfinite(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_nonfinite(v) for v in obj]
+    return obj
+
+
 def _has_numeric(val: Any) -> bool:
     return val is not None and str(val).strip() != ""
 
@@ -314,18 +325,22 @@ def normalize_release_info(raw_date: Any, raw_year: Any) -> Tuple[str, Optional[
     m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", ds)
     if m:
         y, mo, da = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if 1970 <= y <= 2035 and 1 <= mo <= 12 and 1 <= da <= 31:
-            release_date = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
-            release_year = y
+        if 1970 <= y <= 2100:
+            try:
+                datetime(y, mo, da)
+                release_date = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+                release_year = y
+            except ValueError:
+                release_year = y
     if release_year is None:
         try:
             ry = int(str(raw_year).strip())
-            if 1970 <= ry <= 2035:
+            if 1970 <= ry <= 2100:
                 release_year = ry
         except Exception:
             if re.match(r"^\d{4}$", ds):
                 y_only = int(ds)
-                if 1970 <= y_only <= 2035:
+                if 1970 <= y_only <= 2100:
                     release_year = y_only
     return (release_date, release_year)
 
@@ -383,7 +398,7 @@ def resolve_storage_location() -> Dict[str, Any]:
 
     if cfg_path.exists():
         try:
-            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
             if isinstance(cfg, dict):
                 raw_mode = str(cfg.get("mode") or "standard").strip().lower()
                 if raw_mode in ("standard", "portable", "custom"):
@@ -631,7 +646,7 @@ class Storage:
                 self.save()
                 return self.state
             try:
-                raw = json.loads(self.db_path.read_text(encoding="utf-8"))
+                raw = _sanitize_nonfinite(json.loads(self.db_path.read_text(encoding="utf-8-sig")))
                 if isinstance(raw, dict):
                     merged = self._default_state()
                     merged.update(raw)
@@ -712,6 +727,21 @@ class Storage:
     def get_state_for_ui(self) -> Dict[str, Any]:
         with self._lock:
             snap = dict(self.state)
+            snap["sessions"] = [dict(s) for s in self.state.get("sessions", []) if isinstance(s, dict)]
+            snap["customLaunchers"] = list(self.state.get("customLaunchers", []))
+            raw_goty = self.state.get("goty", {})
+            snap["goty"] = {k: list(v) for k, v in raw_goty.items() if isinstance(v, list)} if isinstance(raw_goty, dict) else {}
+            raw_ds = self.state.get("desktopSettings", {})
+            if isinstance(raw_ds, dict):
+                ds_copy = dict(raw_ds)
+                if isinstance(ds_copy.get("ignoredProcesses"), list):
+                    ds_copy["ignoredProcesses"] = list(ds_copy["ignoredProcesses"])
+                if isinstance(ds_copy.get("statsCardOrder"), list):
+                    ds_copy["statsCardOrder"] = list(ds_copy["statsCardOrder"])
+                if isinstance(ds_copy.get("windowState"), dict):
+                    ds_copy["windowState"] = dict(ds_copy["windowState"])
+                snap["desktopSettings"] = ds_copy
+
             self.covers_dir.mkdir(parents=True, exist_ok=True)
             existing_covers = set()
             try:
@@ -724,6 +754,16 @@ class Storage:
             games_out = []
             for g in self.state.get("games", []):
                 gcopy = dict(g)
+                if isinstance(gcopy.get("copies"), list):
+                    gcopy["copies"] = [dict(c) for c in gcopy["copies"] if isinstance(c, dict)]
+                if isinstance(gcopy.get("genres"), list):
+                    gcopy["genres"] = list(gcopy["genres"])
+                if isinstance(gcopy.get("exeNames"), list):
+                    gcopy["exeNames"] = list(gcopy["exeNames"])
+                if isinstance(gcopy.get("media"), list):
+                    gcopy["media"] = [dict(m) for m in gcopy["media"] if isinstance(m, dict)]
+                if isinstance(gcopy.get("hltbData"), dict):
+                    gcopy["hltbData"] = dict(gcopy["hltbData"])
                 lc = Path(str(gcopy.get("localCover") or "")).name
                 if not lc and str(gcopy.get("cover") or "").startswith("local://"):
                     lc = Path(str(gcopy["cover"])[len("local://"):]).name
@@ -850,6 +890,7 @@ class Storage:
             self.covers_dir.mkdir(parents=True, exist_ok=True)
             self._cover_color_cache.clear()
             self._invalidate_backup_cache_locked()
+            self._last_saved_hash = ""
             self.load()
 
             logger.log("Storage", f"Switched storage to [{clean_mode}]: {target_dir} (copied {copied_files} files)")
@@ -972,6 +1013,10 @@ class Storage:
                 new_cov = str(patch.get("cover") or "").strip()
                 if new_cov != str(existing.get("cover") or "").strip():
                     merged["localCover"] = ""
+            if "hltbData" not in patch:
+                # Let normalize_game_dict(preserve_from=existing) preserve existing hltbData
+                # without tricking upsert_game() into resetting estimatedManual=False.
+                merged.pop("hltbData", None)
             merged["id"] = gid
             merged["updatedAt"] = int(patch.get("updatedAt") or int(time.time() * 1000))
             return self.upsert_game(merged)
@@ -1252,7 +1297,7 @@ class Storage:
             return {"ok": False, "error": "Blocked non-public cover URL"}
         try:
             opener = urllib.request.build_opener(_SafePublicRedirectHandler())
-            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.6"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.8"})
             with opener.open(req, timeout=8) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 data = resp.read(5 * 1024 * 1024)
@@ -1530,7 +1575,7 @@ class Storage:
         session_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         with self._lock:
-            dur = max(1, min(1440, int(duration_min or 1)))
+            dur = max(1, min(1440, _safe_int(duration_min, 1)))
             game = next((g for g in self.state.get("games", []) if g.get("id") == game_id), None)
             if not game:
                 return {"ok": False, "error": "Game not found."}
@@ -1568,7 +1613,7 @@ class Storage:
         note: Optional[str] = None,
     ) -> Dict[str, Any]:
         with self._lock:
-            dur = max(1, min(1440, int(duration_min or 1)))
+            dur = max(1, min(1440, _safe_int(duration_min, 1)))
             sessions = self.state.get("sessions", [])
             sess = next((s for s in sessions if s.get("id") == session_id), None)
             if not sess:
@@ -1953,16 +1998,19 @@ class Storage:
                 if items:
                     goty_blocks.append(f"<div class='goty-card'><h3>🏆 {html_lib.escape(str(yr))}</h3><ol>{''.join(items)}</ol></div>")
 
+            is_de = self.state.get("lang", "en") == "de"
+            lbl_free = "Kostenlos" if is_de else "Free"
+            lbl_endless = "♾️ Endlos" if is_de else "♾️ Endless"
             rows_html = []
             for g in games:
                 price = _game_total_price(g)
                 hours = float(g.get("hours") or 0)
-                eph_str = "Free" if price <= 0 else ("∞" if hours <= 0 else f"{price / hours:.2f} {cur}/h")
+                eph_str = lbl_free if price <= 0 else ("∞" if hours <= 0 else f"{price / hours:.2f} {cur}/h")
                 flags = []
                 if g.get("is100Percent"):
                     flags.append("<span class='tag gold'>🏆 100%</span>")
                 if g.get("isEndless"):
-                    flags.append("<span class='tag purple'>♾️ Endless</span>")
+                    flags.append(f"<span class='tag purple'>{lbl_endless}</span>")
                 genres_str = ", ".join((g.get("genres") or [])[:3])
                 launchers_str = ", ".join(sorted({c.get("platform", "Unknown") for c in (g.get("copies") or [])}))
                 rows_html.append(
@@ -1971,7 +2019,7 @@ class Storage:
                     f"<td><span class='st st-{html_lib.escape(g.get('status','Backlog'))}'>{html_lib.escape(g.get('status','Backlog'))}</span></td>"
                     f"<td class='num'>{hours:.1f} h</td>"
                     f"<td class='num'>{str(g['rating']) + '/10' if g.get('rating') is not None else '—'}</td>"
-                    f"<td class='num'>{f'{price:.2f} {cur}' if price > 0 else 'Free'}</td>"
+                    f"<td class='num'>{f'{price:.2f} {cur}' if price > 0 else lbl_free}</td>"
                     f"<td class='num'>{eph_str}</td>"
                     f"<td>{html_lib.escape(genres_str)}</td>"
                     f"<td>{html_lib.escape(launchers_str)}</td>"
@@ -1979,7 +2027,6 @@ class Storage:
                     f"</tr>"
                 )
 
-            is_de = self.state.get("lang", "en") == "de"
             gen_date = datetime.now().strftime("%d.%m.%Y %H:%M" if is_de else "%Y-%m-%d %H:%M")
             t_title = "GameTracker Bibliothek – Übersicht" if is_de else "GameTracker Library – Overview"
             t_sub = f"Exportiert am {gen_date} · {len(games)} Spiele" if is_de else f"Exported on {gen_date} · {len(games)} games"
@@ -1992,9 +2039,9 @@ class Storage:
             t_lib = "📚 Bibliothek" if is_de else "📚 Library"
             t_ph = "Spiele, Genres oder Launcher filtern..." if is_de else "Filter games, genres, or launchers..."
             t_th = (
-                f'<th>Titel</th><th>Status</th><th class="num">Spielzeit</th><th class="num">Rating</th><th class="num">Preis</th><th class="num">{html_lib.escape(cur)}/h</th><th>Genres</th><th>Launcher</th><th>Zuletzt</th>'
+                f'<th>Titel</th><th>Status</th><th class="num">Spielzeit</th><th class="num">Rating</th><th class="num">Preis</th><th class="num">{cur}/h</th><th>Genres</th><th>Launcher</th><th>Zuletzt</th>'
                 if is_de else
-                f'<th>Title</th><th>Status</th><th class="num">Playtime</th><th class="num">Rating</th><th class="num">Price</th><th class="num">{html_lib.escape(cur)}/h</th><th>Genres</th><th>Launcher</th><th>Last Played</th>'
+                f'<th>Title</th><th>Status</th><th class="num">Playtime</th><th class="num">Rating</th><th class="num">Price</th><th class="num">{cur}/h</th><th>Genres</th><th>Launcher</th><th>Last Played</th>'
             )
             html_doc = f"""<!doctype html>
 <html lang="{'de' if is_de else 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2115,8 +2162,9 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 gid = g["id"]
                 gdir = self.get_game_media_dir(gid, create=False)
                 for m in (g.get("media") or []):
-                    fpath = gdir / m.get("file", "")
-                    if fpath.exists():
+                    m_fname = Path(str(m.get("file") or "")).name
+                    fpath = (gdir / m_fname) if m_fname else None
+                    if fpath is not None and fpath.is_file():
                         referenced_files.add(fpath.resolve())
                     else:
                         missing_media_refs += 1
@@ -2143,14 +2191,14 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     lc = Path(cov[len("local://"):]).name
                 if lc:
                     cpath = self.covers_dir / Path(lc).name
-                    if cpath.exists():
+                    if cpath.is_file():
                         referenced_custom_covers.add(cpath.resolve())
                     else:
                         broken_cover_cache += 1
 
             if self.covers_dir.exists():
                 for item in self.covers_dir.iterdir():
-                    if item.is_file() and item.name.startswith("custom_"):
+                    if item.is_file() and item.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
                         if item.resolve() not in referenced_custom_covers:
                             orphaned_files.append(f"covers/{item.name}")
 
@@ -2264,11 +2312,13 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 next_ws = dict(prev)
                 next_ws["maximized"] = True
             else:
+                sx = _safe_int(x, -99999) if x is not None else -99999
+                sy = _safe_int(y, -99999) if y is not None else -99999
                 next_ws = {
-                    "x": int(x) if x is not None and int(x) > -10000 else prev.get("x"),
-                    "y": int(y) if y is not None and int(y) > -10000 else prev.get("y"),
-                    "width": max(1020, int(width or 1440)),
-                    "height": max(680, int(height or 900)),
+                    "x": sx if sx > -10000 else prev.get("x"),
+                    "y": sy if sy > -10000 else prev.get("y"),
+                    "width": max(1020, _safe_int(width, 1440)),
+                    "height": max(680, _safe_int(height, 900)),
                     "maximized": False,
                 }
             if next_ws == prev:
@@ -2463,8 +2513,8 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
             bdir = self.get_backup_dir()
             ds = self.state.get("desktopSettings", {})
             mode = str(ds.get("autoBackupLimitMode") or "both").lower()
-            max_count = max(1, int(ds.get("autoBackupRetention", 15)))
-            max_bytes = max(1, int(float(ds.get("autoBackupMaxMB", 50)) * 1024 * 1024))
+            max_count = max(1, _safe_int(ds.get("autoBackupRetention", 15), 15))
+            max_bytes = max(1, int(_safe_float(ds.get("autoBackupMaxMB", 50), 50.0) * 1024 * 1024))
             protect_weekly = bool(ds.get("protectWeeklyBackups", True))
 
             existing = self._list_backup_paths(bdir)
@@ -2599,7 +2649,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 return {"ok": False, "error": "Backup file not found."}
 
             try:
-                raw = json.loads(target.read_text(encoding="utf-8"))
+                raw = _sanitize_nonfinite(json.loads(target.read_text(encoding="utf-8-sig")))
                 if not isinstance(raw, dict) or not isinstance(raw.get("games"), list):
                     return {"ok": False, "error": "Backup file has an invalid format."}
             except Exception as exc:

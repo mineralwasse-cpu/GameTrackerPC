@@ -731,15 +731,29 @@
   }
   GT.applyVisualSettings = applyVisualSettings;
 
-  function switchView(viewName, subTab = null) {
+  async function switchView(viewName, subTab = null, opts = {}) {
     closeActiveCombo();
+    const forceSwitch = Boolean(opts?.force);
+    const sameView = GT.activeView === viewName;
+    if (sameView && !subTab && !forceSwitch) {
+      const mc = document.getElementById('mainContent');
+      if (mc && mc.scrollTop > 0) mc.scrollTop = 0;
+      return;
+    }
+    if (GT.activeView === 'library' && viewName !== 'library' && dpNotesDirty) {
+      await confirmDiscardOrSaveDirtyNotes(null);
+    }
     if (GT.activeView === 'casino' && viewName !== 'casino' && GT.cancelCasinoAnims) {
       GT.cancelCasinoAnims();
     }
     GT.activeView = viewName;
-    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-    const target = document.getElementById(`view-${viewName}`);
-    if (target) target.classList.add('active');
+    if (!sameView || forceSwitch) {
+      document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.add('active');
+      const mc = document.getElementById('mainContent');
+      if (mc) mc.scrollTop = 0;
+    }
     document.querySelectorAll('#sidebar .nav-btn').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-view') === viewName);
     });
@@ -818,7 +832,7 @@
         }
       }
       applyVisualSettings();
-      renderAll();
+      if (!opts?.skipRender) renderAll();
     }
   }
   GT.reloadState = reloadState;
@@ -1202,6 +1216,7 @@
 
   /* ---------- Right Integrated Detail Panel (with Golden Disc Release Date!) ---------- */
   let dpRenderSeq = 0;
+  let lastDpGameId = null;
   async function renderDetailPanel() {
     const renderSeq = ++dpRenderSeq;
     const box = document.getElementById('detailPanelContent');
@@ -1280,7 +1295,7 @@
           </div>`).join('')
       : `<span class="small-text muted">${esc(t('dp_no_sessions'))}</span>`;
 
-    const noteLines = String(g.notes || '').split('\n');
+    const noteLines = String(g.notes || '').replace(/\r\n?/g, '\n').split('\n');
     const checklistItems = [];
     noteLines.forEach((line, idx) => {
       const m = line.match(/^\s*-\s*\[([ xX])\]\s*(.+)$/);
@@ -1298,7 +1313,6 @@
     const tagsHTML = tags.length
       ? `<div class="inline-row" style="gap:4px;">${tags.map((tg) => `<span class="tag-chip" data-tag-filter="${esc(tg)}">${esc(tg)}</span>`).join('')}</div>`
       : '';
-    const gotyHTML = gotyList.map((x) => `<span class="goty-tag">🏆 ${esc(x.year)} #${x.rank}</span>`).join(' ');
     const yearOnlyBadge = !g.releaseDate && g.releaseYear ? `<span class="pill" style="margin-bottom:3px;">📀 ${esc(g.releaseYear)}</span>` : '';
 
     box.innerHTML = `
@@ -1438,6 +1452,7 @@
       </div>
     `;
 
+    if (lastDpGameId !== g.id) { box.scrollTop = 0; lastDpGameId = g.id; }
     const quickSave = async (patch) => {
       const cleanPatch = { ...patch };
       if (cleanPatch.status && cleanPatch.status !== 'Completed') {
@@ -1490,14 +1505,21 @@
     if (dpCaClr) dpCaClr.onclick = () => quickSave({ completedAt: '' });
     document.getElementById('btnDpToday').onclick = () => quickSave({ lastPlayed: todayISO() });
     document.getElementById('btnDpOpenHltb').onclick = () => window.pywebview.api.open_external_url(hltbUrl);
-    document.getElementById('btnDpFetchHltb').onclick = async () => {
-      showToast(GT.isDe() ? 'Frage HLTB / RAWG ab...' : 'Fetching HLTB / RAWG...');
-      const res = await window.pywebview.api.fetch_hltb_single(g.title);
-      if (res?.ok && res.hours) {
-        await quickSave({ estimatedHours: res.hours, hltbData: res.hltbData || null, estimatedManual: false });
-        showToast(t('toast_hltb_found', { h: res.hours, src: res.source }));
-      } else {
-        showToast(t('toast_hltb_none'));
+    document.getElementById('btnDpFetchHltb').onclick = async (ev) => {
+      const btn = ev.currentTarget;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        showToast(GT.isDe() ? 'Frage HLTB / RAWG ab...' : 'Fetching HLTB / RAWG...');
+        const res = await window.pywebview.api.fetch_hltb_single(g.title);
+        if (res?.ok && res.hours) {
+          await quickSave({ estimatedHours: res.hours, hltbData: res.hltbData || null, estimatedManual: false });
+          showToast(t('toast_hltb_found', { h: res.hours, src: res.source }));
+        } else {
+          showToast(t('toast_hltb_none'));
+        }
+      } finally {
+        btn.disabled = false;
       }
     };
     document.getElementById('btnDpSaveNotes').onclick = async () => {
@@ -1581,7 +1603,7 @@
         const idx = Number(chk.getAttribute('data-dp-chk-line'));
         const liveNotesEl = document.getElementById('dpNotesArea');
         const baseNotes = liveNotesEl ? liveNotesEl.value : String(g.notes || '');
-        const lines = baseNotes.split('\n');
+        const lines = baseNotes.replace(/\r\n?/g, '\n').split('\n');
         if (lines[idx] !== undefined) {
           lines[idx] = chk.checked
             ? lines[idx].replace(/^(\s*-\s*\[)\s(\])/, '$1x$2')
@@ -1823,7 +1845,9 @@
   }
   GT.openEditModal = openEditModal;
 
+  let savingGameModal = false;
   async function saveGameFromModal() {
+    if (savingGameModal) return;
     const title = document.getElementById('editTitle').value.trim();
     if (!title) { showToast(GT.isDe() ? 'Bitte einen Titel eingeben.' : 'Please enter a title.'); return; }
     const rStr = document.getElementById('editRating').value.trim();
@@ -2134,7 +2158,7 @@
       const slots = GT.state.goty[yr].slice(0, 5).map((gid, idx) => {
         const g = gid ? gamesById.get(gid) || null : null;
         return `
-          <div class="goty-slot ${idx === 0 ? 'rank-1' : ''}" data-goty-slot-y="${esc(yr)}" data-goty-slot-i="${idx}" ${g ? 'draggable="true"' : ''}>
+          <div class="goty-slot ${idx === 0 ? 'rank-1' : ''}" data-goty-slot-y="${esc(yr)}" data-goty-slot-i="${idx}" ${g ? 'data-goty-has-game="1"' : ''}>
             ${g ? `<span class="goty-drag-handle" title="${esc(GT.isDe() ? 'Ziehen zum Verschieben' : 'Drag to reorder')}">⋮⋮</span>` : ''}
             <span class="goty-rank-badge">${idx === 0 ? '👑 #1' : '#' + (idx + 1)}</span>
             ${g ? `
@@ -2211,7 +2235,7 @@
       resetFilters = true;
       GT.statusFilter = 'all';
       GT.activeTagFilter = '';
-      document.querySelectorAll('#libStatusRow [data-status-filter]').forEach((b) => b.classList.toggle('active-chip', b.getAttribute('data-status-filter') === 'all'));
+      document.querySelectorAll('#libStatusPills [data-status-filter]').forEach((b) => b.classList.toggle('active-chip', b.getAttribute('data-status-filter') === 'all'));
       const srch = document.getElementById('libSearch'); if (srch) srch.value = '';
       ['libFilterLauncher', 'libFilterGenre', 'libFilterPrice'].forEach((id) => {
         const s = document.getElementById(id); if (s) { s.value = 'all'; syncCombo(s); }
@@ -2344,6 +2368,7 @@
     const jumpEl = tEl.closest('[data-jump-game]');
     if (jumpEl) {
       closeModal('rankingModal');
+      closeModal('statDetailModal');
       jumpToGameInLibrary(jumpEl.getAttribute('data-jump-game'));
       return;
     }
@@ -2680,13 +2705,22 @@
       }
     }
   });
-  // GOTY Drag & Drop reordering (within a year or across years)
+  // GOTY Handle-Only Drag & Drop reordering (within a year or across years)
   let gotyDragSrc = null;
   const gotyTlEl = document.getElementById('gotyTimelineList');
   if (gotyTlEl) {
+    const disarmGotyDrag = () => {
+      gotyTlEl.querySelectorAll('.goty-slot[draggable="true"]').forEach((s) => s.removeAttribute('draggable'));
+    };
+    gotyTlEl.addEventListener('pointerdown', (e) => {
+      const handle = e.target.closest('.goty-drag-handle');
+      const slot = handle?.closest('.goty-slot[data-goty-has-game="1"]');
+      if (slot) slot.setAttribute('draggable', 'true');
+    });
+    document.addEventListener('pointerup', disarmGotyDrag);
     gotyTlEl.addEventListener('dragstart', (e) => {
       const slot = e.target.closest('.goty-slot[draggable="true"]');
-      if (!slot) return;
+      if (!slot) { e.preventDefault(); return; }
       gotyDragSrc = {
         year: slot.getAttribute('data-goty-slot-y'),
         idx: Number(slot.getAttribute('data-goty-slot-i')),
@@ -2712,6 +2746,7 @@
     });
     gotyTlEl.addEventListener('dragend', () => {
       gotyDragSrc = null;
+      disarmGotyDrag();
       gotyTlEl.querySelectorAll('.goty-slot.dragging, .goty-slot.drag-over-slot').forEach((s) => s.classList.remove('dragging', 'drag-over-slot'));
     });
     gotyTlEl.addEventListener('drop', async (e) => {
@@ -2777,11 +2812,10 @@
   /* ---------- Boot ---------- */
   window.addEventListener('DOMContentLoaded', async () => {
     initSearchableSelects();
-    await reloadState();
+    await reloadState({ skipRender: true });
     const startView = GT.state.desktopSettings?.defaultStartView || 'library';
-    if (startView && startView !== 'library' && ['backlog', 'casino', 'stats', 'analytics'].includes(startView)) {
-      switchView(startView);
-    }
+    const validStart = ['library', 'backlog', 'casino', 'stats', 'analytics'].includes(startView) ? startView : 'library';
+    await switchView(validStart, null, { force: true });
     if (GT.startPolling) GT.startPolling();
   });
 

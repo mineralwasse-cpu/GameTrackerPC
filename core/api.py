@@ -24,7 +24,7 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "7.6.0 (Rado Glass Edition)"
+APP_VERSION = "7.8.0 (Rado Glass Edition)"
 
 
 class DesktopAPI:
@@ -208,7 +208,9 @@ class DesktopAPI:
 
     # -------- Multi-Launcher Scanner (On-Demand) --------
     def scan_pc_games(self, custom_folder: str = "") -> Dict[str, Any]:
-        return scan_pc_games(self.storage.state.get("games", []), custom_folder=custom_folder)
+        with self.storage._lock:
+            games_snap = [dict(g) for g in self.storage.state.get("games", [])]
+        return scan_pc_games(games_snap, custom_folder=custom_folder)
 
     def apply_scanner_links(self, links: List[Dict[str, Any]]) -> Dict[str, Any]:
         linked = 0
@@ -221,9 +223,10 @@ class DesktopAPI:
                 continue
             if action == "link" and item.get("gameId"):
                 gid = item["gameId"]
-                game = next((g for g in self.storage.state.get("games", []) if g.get("id") == gid), None)
-                if game:
-                    cur = list(game.get("exeNames") or [])
+                with self.storage._lock:
+                    game = next((g for g in self.storage.state.get("games", []) if g.get("id") == gid), None)
+                    cur = list(game.get("exeNames") or []) if game else None
+                if cur is not None:
                     if exe.lower() not in {x.lower() for x in cur}:
                         cur.append(exe)
                         self.storage.set_game_exes(gid, cur, defer_save=True)
@@ -245,11 +248,13 @@ class DesktopAPI:
         if newly_added:
             def _auto_hltb_added():
                 import time as _t
-                rawg_key = str(self.storage.state.get("rawgKey") or "")
+                with self.storage._lock:
+                    rawg_key = str(self.storage.state.get("rawgKey") or "")
                 any_upd = False
                 consec_net_err = 0
                 for entry in newly_added[:25]:
-                    metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
+                    with self.storage._lock:
+                        metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
                     hres = fetch_estimated_hours(entry["title"], rawg_key=rawg_key, metric=metric)
                     if hres.get("ok") and hres.get("hours"):
                         consec_net_err = 0
@@ -558,14 +563,17 @@ class DesktopAPI:
 
     def get_app_info(self) -> Dict[str, Any]:
         shot_status = self.screenshots.get_status()
+        with self.storage._lock:
+            g_cnt = len(self.storage.state.get("games", []))
+            s_cnt = len(self.storage.state.get("sessions", []))
         return {
             "version": APP_VERSION,
             "storage": self.storage.get_storage_info(),
             "backupDir": str(self.storage.get_backup_dir()),
             "screenshotDir": shot_status.get("watchedDir", ""),
             "screenshotActive": shot_status.get("active", False),
-            "gamesCount": len(self.storage.state.get("games", [])),
-            "sessionsCount": len(self.storage.state.get("sessions", [])),
+            "gamesCount": g_cnt,
+            "sessionsCount": s_cnt,
             "logs": logger.get_recent(70),
         }
 

@@ -82,9 +82,9 @@ def _query_rawg_playtime(title: str, rawg_key: str, timeout: float = 6.0) -> Opt
             "https://api.rawg.io/api/games?"
             + urllib.parse.urlencode({"key": key, "search": q, "page_size": 5})
         )
-        req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.6"})
+        req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.8"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            data = json.loads(resp.read(2 * 1024 * 1024).decode("utf-8", errors="ignore"))
         hits = data.get("results") or []
         if not hits:
             return None
@@ -169,13 +169,14 @@ class HltbBatchRunner:
         with self._lock:
             if self._status["running"]:
                 return {"ok": False, "error": "Batch already running", "status": dict(self._status)}
-            targets = [
-                {"id": g["id"], "title": g.get("title", "")}
-                for g in self.storage.state.get("games", [])
-                if g.get("title")
-                and not g.get("estimatedManual")
-                and (not g.get("estimatedHours") or not g.get("hltbData"))
-            ]
+            with self.storage._lock:
+                targets = [
+                    {"id": g["id"], "title": g.get("title", "")}
+                    for g in self.storage.state.get("games", [])
+                    if g.get("title")
+                    and not g.get("estimatedManual")
+                    and (not g.get("estimatedHours") or not g.get("hltbData"))
+                ]
             if not targets:
                 self._status = {
                     "running": False,
@@ -217,8 +218,9 @@ class HltbBatchRunner:
         return {"ok": True, "status": self.get_status()}
 
     def _run_worker(self, targets: list) -> None:
-        rawg_key = str(self.storage.state.get("rawgKey") or "").strip()
-        metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
+        with self.storage._lock:
+            rawg_key = str(self.storage.state.get("rawgKey") or "").strip()
+            metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
         pending_unsaved = 0
         consec_net_err = 0
         offline_aborted = False

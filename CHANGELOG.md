@@ -1,5 +1,22 @@
 # Changelog
 
+## v7.8.0 — Glitch-freies Klick-Gefühl, volle Thread-Sicherheit, 100 % DE/EN & 35 Fixes
+- **Ruhige Navigation ohne Sprünge & Flackern:** `switchView()` setzt `#mainContent.scrollTop` auf `0`, überspringt redundantes Neu-Rendern/Fade-Flackern beim Klick auf den aktiven Tab, fragt bei ungespeicherten Detail-Notizen vor dem Verlassen der Library nach und rendert bei anderer `defaultStartView` die Library beim Start nicht mehr unnötig vorab. Auch `#detailPanelContent` scrollt beim Spielwechsel wieder nach oben.
+- **Glas-Modus, Stats & Klick-Feinschliff:** `content-visibility: auto` im Glas-Modus deaktiviert (kein WebView2-Blur-Flackern), skalierbare `22.5rem`-Stats-Kartenhöhe samt sauberer Pie-Legende und `Details →` nur noch auf Karten mit echtem Überlauf oder Zusatzdaten; toter `#libStatusRow`-Selektor in `jumpToGameInLibrary()` sowie `
+`-Checklisten korrigiert.
+- **Doppelklick- & Race-Condition-Schutz:** Sperren für `#btnSaveGame`, `#btnDpFetchHltb`, `#btnSaveSessionEdit`, `#btnRunScanner`, `#btnApplyScannerLinks`, Backup-Restore und HLTB-Batch-Polling (`try/catch` + In-Flight-Guard); Battle-Royale-Mid-Spin-Guard, Galerie-Sequenzschutz, Settings-Tab-Racefix ohne Klick-Blockade, LAN-Sync-Frühschließ-Schutz, Edit-Modal-`dpNotesDirty`-Reset sowie präzise Offline-Erkennung + Stopp-Check im Metadaten-Batch; Casino-Gewinner nutzt `patch_game()` + `jumpToGameInLibrary()`.
+- **Volle Backend-Thread-Sicherheit & Daten-Härtung:** Fehlende `storage._lock`-Zugriffe in `tracker.py`, `screenshots.py`, `hltb.py` und `api.py` geschlossen; verwaiste Screenshot-Dateien bei fehlgeschlagenem `add_game_media()` bereinigt; 2-MB-Cap für RAWG-Antworten; `_safe_int()`/`_safe_float()` in `add_manual_session()`, `update_session()`, `update_window_state()` & `enforce_backup_limits()`; echte Kalenderprüfung (`datetime`) + Jahr-Limit `1970–2100` in `normalize_release_info()`; `_last_saved_hash`-Reset bei Speicherortwechsel & `utf-8-sig` für `storage_config.json`.
+- **100 % DE/EN-Lokalisierung:** Alle ~30 verbliebenen englischen Modal-, Button- und Shortcut-Texte in `web/app.html`, restliche JS-Dialoge in `web/app_analytics.js` sowie HTML-Showcase-Begriffe sauber übersetzt und doppelten `btn_refresh`-Schlüssel in `web/i18n.js` bereinigt.
+
+## v7.7.0 — Feinschliff, Griff-Drag-&-Drop, Thread-Sicherheit & Daten-Integrität (7 Fixes)
+- **Griff-Drag-&-Drop:** `draggable` auf Stats-Karten und GOTY-Plätzen wird nur noch beim Anfassen des `⋮⋮`-Griffs aktiviert – normale Klicks und Textmarkierungen bleiben völlig ungestört.
+- **Interaktives Stats-Detail-Modal:** `[data-open-ranking]`-Buttons funktionieren jetzt auch innerhalb von `#statDetailModal` (z. B. *Zeitfresser mit niedrigem Rating → Alle*), und `[data-jump-game]` schließt beide Modals sauber.
+- **Flackerfreies Glas-Scrollen:** `.game-card` auf `contain: layout style` (ohne `paint`) umgestellt, damit `backdrop-filter: blur(...)` in WebView2 nicht flackert.
+- **Manuelle HLTB-Schätzungen geschützt:** `patch_game()` übergibt bestehende `hltbData` nicht mehr als vermeintlichen Neu-Abruf an `upsert_game()`, sodass `estimatedManual = True` zuverlässig gesetzt wird.
+- **Health Check & Cleanup 1:1 synchron:** `run_health_check()` nutzt jetzt genau wie `cleanup_health_issues()` `is_file()` und erfasst alle verwaisten Cover-Dateien (nicht nur `custom_*`).
+- **Thread-sichere schnelle UI-Snapshots:** `get_state_for_ui()` erstellt unter Lock flache Kopien aller verschachtelten Listen/Dicts (`sessions`, `goty`, `desktopSettings`, `copies`, `media` usw.) – sicher bei parallelem Tracking/Screenshots bei ~2 ms Laufzeit.
+- **Alt-DB-Sanitizing:** `load()` und `restore_backup()` lesen mit `utf-8-sig` und bereinigen etwaige Alt-`NaN`/`Infinity`-Werte rekursiv (`_sanitize_nonfinite`), bevor `save()` mit `allow_nan=False` schreibt.
+
 ## v7.6.0 — Casino-Fix, GOTY-Details & Drag-&-Drop, Einheitliche Stats + Drag-&-Drop, Speed & Härtung (49 Fixes)
 - **Casino wiederhergestellt:** Kritischen Tippfehler `casino.banIds` → `casino.bannedIds` in `getCasinoPool()` behoben – alle 5 Casino-Modi laufen wieder einwandfrei.
 - **GOTY in den Game Details & Drag & Drop:** GOTY-Plätze (`#1`–`#5` pro Jahr) direkt im Detail-Panel vergeben und entfernen inkl. 3-Wege-Konfliktdialog (**Tauschen**, **Einschieben & verschieben**, **Überschreiben**); GOTY-Plätze im Hall-of-Fame-Reiter frei per Drag & Drop umsortieren (innerhalb eines Jahres oder jahresübergreifend).

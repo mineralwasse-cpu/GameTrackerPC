@@ -169,7 +169,8 @@ class ScreenshotWatcher:
         dest_name = f"{ts}_{uuid.uuid4().hex[:6]}{ext}"
         dest_path = dest_dir / dest_name
 
-        mode = self.storage.state.get("desktopSettings", {}).get("screenshotCopyMode", "copy")
+        with self.storage._lock:
+            mode = self.storage.state.get("desktopSettings", {}).get("screenshotCopyMode", "copy")
         transferred = False
         last_exc: Optional[Exception] = None
         for attempt in range(5):
@@ -195,7 +196,14 @@ class ScreenshotWatcher:
             "note": "",
             "sessionId": session.get("sessionId"),
         }
-        self.storage.add_game_media(game_id, entry)
+        if not self.storage.add_game_media(game_id, entry):
+            try:
+                if dest_path.is_file():
+                    dest_path.unlink()
+            except OSError:
+                pass
+            logger.log("Screenshots", f"Skipped screenshot for deleted/missing game {game_id}", "WARN")
+            return
         logger.log("Screenshots", f"Captured ({mode}): {game_title} -> {dest_name}")
 
         if self.on_screenshot_saved:

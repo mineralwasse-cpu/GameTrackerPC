@@ -1314,7 +1314,7 @@ body.resizing-detail #detailPanel { transition: none !important; }
    v7.6 Glass GPU Containment, Uniform Stats Cards + DnD, GOTY DnD & Detail GOTY
    ============================================================================ */
 .game-card {
-  contain: layout style paint;
+  contain: layout style;
 }
 [data-bg-glass="0"] .game-card,
 [data-bg-glass="0"] .stat-card,
@@ -1333,7 +1333,7 @@ body.resizing-detail #detailPanel { transition: none !important; }
   align-items: stretch;
 }
 .stat-card {
-  height: 312px;
+  height: 22.5rem;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1422,12 +1422,8 @@ body.resizing-detail #detailPanel { transition: none !important; }
 }
 
 /* GOTY Drag & Drop Slots */
-.goty-slot[draggable="true"] {
-  cursor: grab;
+.goty-slot {
   transition: border-color .14s ease, background .14s ease, opacity .14s ease, transform .12s ease;
-}
-.goty-slot[draggable="true"]:active {
-  cursor: grabbing;
 }
 .goty-drag-handle {
   color: var(--muted);
@@ -1436,7 +1432,15 @@ body.resizing-detail #detailPanel { transition: none !important; }
   opacity: .55;
   user-select: none;
   flex-shrink: 0;
-  padding: 0 2px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  cursor: grab;
+}
+.goty-drag-handle:hover {
+  background: var(--panel);
+}
+.goty-drag-handle:active {
+  cursor: grabbing;
 }
 .goty-slot:hover .goty-drag-handle {
   opacity: 1;
@@ -1505,4 +1509,25 @@ body.resizing-detail #detailPanel { transition: none !important; }
 .dp-goty-form select {
   padding: 4px 7px;
   font-size: .8rem;
+}
+
+
+/* ============================================================================
+   v7.8 Glass Flicker Prevention & Responsive Pie Legend
+   ============================================================================ */
+[data-bg-glass="1"] .game-card {
+  content-visibility: visible;
+}
+.stat-card-body .pie-wrap {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.stat-card-body .pie-legend {
+  min-width: 0;
+  overflow: hidden;
+}
+.stat-card-body .legend-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
