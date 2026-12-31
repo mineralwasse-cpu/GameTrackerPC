@@ -3,7 +3,36 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GameTracker PC — Official Download &amp; Verification</title>
+  <title>GameTracker PC — Open-Source Playtime &amp; Backlog Tracker (Windows)</title>
+  <meta name="description" content="Open-source, local-first Windows game tracker and backlog manager with automatic psutil process playtime tracking, screenshots, analytics, SHA-256 verification, and zero telemetry." />
+  <meta name="keywords" content="GameTracker PC, game backlog tracker, playtime tracker Windows, local JSON game tracker, psutil game tracker, open source game tracker, GitHub" />
+  <meta name="robots" content="index,follow" />
+  <meta name="google-site-verification" content="u84uApmcOwag7kEWxt9Z-q_1Tsox6Hk9Rc-zTOffA0k" />
+  <link rel="canonical" href="https://mineralwasse-cpu.github.io/GameTrackerPC/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="GameTracker PC — Open-Source Playtime &amp; Backlog Tracker" />
+  <meta property="og:description" content="Local-first Windows desktop app with automatic playtime tracking, SHA-256 verification, and auditable source code." />
+  <meta property="og:url" content="https://mineralwasse-cpu.github.io/GameTrackerPC/" />
+  <meta property="og:image" content="https://mineralwasse-cpu.github.io/GameTrackerPC/assets/shot-library.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "GameTracker PC",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "GameApplication",
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://mineralwasse-cpu.github.io/GameTrackerPC/",
+    "downloadUrl": "https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/GameTracker.exe",
+    "codeRepository": "https://github.com/mineralwasse-cpu/GameTrackerPC",
+    "author": {
+      "@type": "Person",
+      "name": "mineralwasse-cpu"
+    }
+  }
+  </script>
   <style>
     :root {
       --bg: #071016;
@@ -200,6 +229,34 @@
       font-size: 0.82rem; color: var(--muted);
     }
     .foot a { color: var(--accent); text-decoration: none; margin-left: 12px; }
+    .shot:focus-visible, .dl-card:focus-visible, .copy-btn:focus-visible, .lang-btn:focus-visible, a:focus-visible {{
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }}
+    .seo-line {{
+      margin-top: 10px;
+      font-size: 0.77rem;
+      color: var(--muted);
+      opacity: 0.9;
+    }}
+    .toast-status {{
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: rgba(13, 28, 36, 0.96);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 60;
+    }}
+    .toast-status.show {{ opacity: 1; transform: translateY(0); }}
     .lightbox {
       position: fixed; inset: 0; background: rgba(3, 8, 12, 0.9);
       display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
@@ -329,6 +386,7 @@
           </div>
         </details>
 
+        <p class="seo-line" id="t-seo">Keywords: Windows game backlog tracker · local JSON playtime tracker · psutil process detection · SHA-256 verified open-source release.</p>
         <div class="foot">
           <span id="t-foot">Independent hobby project by mineralwasse-cpu · Built via GitHub Actions.</span>
           <div>
@@ -372,6 +430,7 @@
     </div>
   </div>
 
+  <div class="toast-status" id="toastStatus" role="status" aria-live="polite"></div>
   <div class="lightbox" id="lightbox" aria-hidden="true">
     <img id="lbImg" alt="" />
     <div id="lbHint" style="position:fixed;bottom:16px;color:#8cb2b0;font-size:0.82rem;">ESC or click to close</div>
@@ -419,7 +478,9 @@
         smBackupB: "Your data lives in local JSON files — copy them whenever you move folders or reinstall.",
         foot: "Independent hobby project by mineralwasse-cpu · Built via GitHub Actions.",
         repo: "Source Code", sec: "Security", rel: "Release Notes →", copy: "Copy", copied: "Copied", lbHint: "ESC or click to close",
-        metaFallback: "GitHub API unreachable (rate limit/offline) — direct links to /releases/latest/download/ still work."
+        metaFallback: "GitHub API unreachable (rate limit/offline) — direct links to /releases/latest/download/ still work.",
+        seoLine: "Keywords: Windows game backlog tracker · local JSON playtime tracker · psutil process detection · SHA-256 verified open-source release.",
+        toastCopied: "Copied to clipboard."
       },
       de: {
         btn: "EN", sub: "Aktuelles Release · Open-Source-Windows-App",
@@ -456,7 +517,9 @@
         smBackupB: "Deine Daten liegen in lokalen JSON-Dateien – bei Ordnerwechsel oder Neuinstallation einfach mitkopieren.",
         foot: "Privates Hobby-Projekt von mineralwasse-cpu · Gebaut über GitHub Actions.",
         repo: "Quellcode", sec: "Sicherheit (SECURITY.md)", rel: "Release-Notes →", copy: "Kopieren", copied: "Kopiert", lbHint: "ESC oder Klick zum Schließen",
-        metaFallback: "GitHub-API gerade nicht erreichbar (Rate-Limit/Offline) – Direktlinks unter /releases/latest/download/ gehen trotzdem."
+        metaFallback: "GitHub-API gerade nicht erreichbar (Rate-Limit/Offline) – Direktlinks unter /releases/latest/download/ gehen trotzdem.",
+        seoLine: "Suchbegriffe: Windows Backlog-Tracker · lokaler JSON Playtime-Tracker · psutil Prozess-Erkennung · SHA-256-verifiziertes Open-Source-Release.",
+        toastCopied: "In die Zwischenablage kopiert."
       }
     };
 
@@ -478,10 +541,20 @@
     lb.addEventListener("click", () => lb.classList.remove("open"));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
 
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toastStatus");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
+    }
     async function copyValue(btn, text) {
       try { await navigator.clipboard.writeText(text); } catch (_) {}
       const prev = btn.textContent;
       btn.textContent = i18n[lang].copied;
+      showToast(i18n[lang].toastCopied);
       setTimeout(() => { btn.textContent = prev || i18n[lang].copy; }, 1400);
     }
 
@@ -588,6 +661,7 @@
       document.getElementById("sm-screen-b").textContent = t.smScreenB;
       document.getElementById("sm-backup-h").textContent = t.smBackupH;
       document.getElementById("sm-backup-b").textContent = t.smBackupB;
+      document.getElementById("t-seo").textContent = t.seoLine;
       document.getElementById("t-foot").textContent = t.foot;
       document.getElementById("t-repo").textContent = t.repo;
       document.getElementById("t-sec").textContent = t.sec;
