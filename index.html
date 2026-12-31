@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GameTracker PC — Download</title>
+  <style>
+    :root {
+      --bg: #071016;
+      --panel: #0d1c24;
+      --border: #22404f;
+      --text: #ebf7f4;
+      --muted: #8cb2b0;
+      --accent: #2ee6a6;
+      --accent-2: #5ce1e6;
+      --gold: #d4b46a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 65% 50% at 15% 8%, rgba(46, 230, 166, 0.16), transparent 60%),
+        radial-gradient(ellipse 55% 50% at 88% 92%, rgba(92, 225, 230, 0.13), transparent 60%),
+        var(--bg);
+      padding: 36px 20px 56px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .card {
+      background: rgba(13, 28, 36, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img {
+      width: 56px; height: 56px; border-radius: 12px; object-fit: cover;
+      border: 1px solid rgba(46, 230, 166, 0.35);
+    }
+    h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 0.94rem; margin-top: 2px; }
+    .lang-btn {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 14px; cursor: pointer; font-weight: 600;
+    }
+    .lang-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .desc { margin: 18px 0 0; color: var(--text); line-height: 1.6; font-size: 1rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 0; }
+    .btn {
+      text-decoration: none; padding: 13px 20px; border-radius: 12px;
+      font-weight: 700; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary { background: var(--accent); color: #070b12; }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent-2); }
+    .section-title {
+      margin: 28px 0 12px; font-size: 1.05rem; color: var(--accent-2); letter-spacing: 0.01em;
+    }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .shot {
+      appearance: none; border: 1px solid var(--border); border-radius: 12px;
+      padding: 0; overflow: hidden; text-align: left; cursor: pointer;
+      background: rgba(7, 16, 22, 0.65); color: var(--text);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .shot:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .shot-cap { display: block; padding: 10px 12px; }
+    .shot-cap strong { display: block; font-size: 0.92rem; }
+    .shot-cap small { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 22px;
+    }
+    .box {
+      border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      background: rgba(7, 16, 22, 0.55);
+    }
+    .box h2 { margin: 0 0 8px; font-size: 0.98rem; color: var(--accent-2); }
+    .box ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
+    code { color: var(--gold); }
+    .foot {
+      margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(34, 64, 79, 0.65);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      font-size: 0.86rem; color: var(--muted);
+    }
+    .foot a { color: var(--accent); text-decoration: none; }
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(3, 8, 12, 0.9);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: min(1220px, 96vw); max-height: 88vh; border-radius: 12px;
+      border: 1px solid var(--border); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <main class="card">
+      <div class="top">
+        <div class="brand">
+          <img src="assets/icon.png" alt="GameTracker PC Logo" />
+          <div>
+            <h1>GameTracker PC</h1>
+            <div class="sub" id="t-sub">v8.3.1 · Local Windows Desktop App</div>
+          </div>
+        </div>
+        <button class="lang-btn" id="langToggle" type="button">DE</button>
+      </div>
+
+      <p class="desc" id="t-desc">
+        Local-first Windows desktop app for PC and console games with automatic tracking, screenshots, stats, analytics, Backlog Casino, and a safe Demo Mode.
+      </p>
+
+      <div class="actions">
+        <a class="btn btn-primary" id="dlExe" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/GameTracker.exe" download>⬇ Download GameTracker.exe</a>
+        <a class="btn btn-ghost" id="dlZip" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/gametracker-pc-v8.3.1.zip" download>📦 Download gametracker-pc-v8.3.1.zip</a>
+      </div>
+
+      <h2 class="section-title" id="t-shots-h">Screenshots</h2>
+      <div class="shots" id="shotsGrid">
+        <button class="shot" type="button" data-idx="0">
+          <img src="assets/shot-library.jpg" alt="Library & Detail Panel" loading="lazy" />
+          <span class="shot-cap">
+            <strong data-en="Library & Detail Panel" data-de="Bibliothek & Detail-Panel">Library & Detail Panel</strong>
+            <small data-en="18 demo games, live filters, and cover details" data-de="18 Demo-Spiele, Filter und Cover-Details">18 demo games, live filters, and cover details</small>
+          </span>
+        </button>
+        <button class="shot" type="button" data-idx="1">
+          <img src="assets/shot-stats.jpg" alt="Stats Dashboard" loading="lazy" />
+          <span class="shot-cap">
+            <strong data-en="Stats Dashboard" data-de="Stats-Dashboard">Stats Dashboard</strong>
+            <small data-en="Spending, ratings, HLTB pace, and backlog forecast" data-de="Ausgaben, Bewertungen, HLTB-Tempo & Backlog">Spending, ratings, HLTB pace, and backlog forecast</small>
+          </span>
+        </button>
+        <button class="shot" type="button" data-idx="2">
+          <img src="assets/shot-analytics.jpg" alt="Session Analytics" loading="lazy" />
+          <span class="shot-cap">
+            <strong data-en="Session Analytics" data-de="Session-Analytics">Session Analytics</strong>
+            <small data-en="Yearly heatmap, weekday rhythm, and monthly trends" data-de="Jahres-Heatmap, Wochentage & Monatstrends">Yearly heatmap, weekday rhythm, and monthly trends</small>
+          </span>
+        </button>
+        <button class="shot" type="button" data-idx="3">
+          <img src="assets/shot-gallery.jpg" alt="Screenshot Gallery" loading="lazy" />
+          <span class="shot-cap">
+            <strong data-en="Screenshot Gallery" data-de="Screenshot-Galerie">Screenshot Gallery</strong>
+            <small data-en="Offline demo captures with banner markers" data-de="Offline-Demo-Aufnahmen mit Banner-Markierung">Offline demo captures with banner markers</small>
+          </span>
+        </button>
+        <button class="shot" type="button" data-idx="4">
+          <img src="assets/shot-settings.jpg" alt="Settings & Glass UI" loading="lazy" />
+          <span class="shot-cap">
+            <strong data-en="Settings & Glass UI" data-de="Einstellungen & Glas-UI">Settings & Glass UI</strong>
+            <small data-en="Floating/Flush acrylic glass and Mako logo controls" data-de="Floating-/Acrylglas und Mako-Logo-Regler">Floating/Flush acrylic glass and Mako logo controls</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="info-grid">
+        <section class="box">
+          <h2 id="t-run-h">How to Run</h2>
+          <ul>
+            <li id="t-run-1"><strong>EXE:</strong> Download <code>GameTracker.exe</code> and launch it.</li>
+            <li id="t-run-2"><strong>Source:</strong> Extract the ZIP and run <code>setup_and_run.bat</code> (Python 3.10+).</li>
+            <li id="t-run-3"><strong>Demo:</strong> Click <code>🧪 Demo</code> in the bottom-right bar to test safely.</li>
+          </ul>
+        </section>
+        <section class="box">
+          <h2 id="t-safe-h">Safety Check</h2>
+          <ul>
+            <li id="t-safe-1">100% local JSON &amp; image files, zero telemetry.</li>
+            <li id="t-safe-2">Unsigned EXE may trigger SmartScreen; verify with <code>certutil -hashfile GameTracker.exe SHA256</code>.</li>
+            <li id="t-safe-3">Or compile your own EXE locally with <code>build_exe.bat</code>.</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="foot">
+        <span id="t-foot">Direct links point to GitHub Releases assets (mineralwasse-cpu/GameTrackerPC).</span>
+        <a href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest" id="t-rel">GitHub Release →</a>
+      </div>
+    </main>
+  </div>
+
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <img id="lbImg" alt="" />
+  </div>
+
+  <script>
+    const SHOTS = [{"src": "assets/shot-library.jpg", "en": "Library & Detail Panel", "de": "Bibliothek & Detail-Panel"}, {"src": "assets/shot-stats.jpg", "en": "Stats Dashboard", "de": "Stats-Dashboard"}, {"src": "assets/shot-analytics.jpg", "en": "Session Analytics", "de": "Session-Analytics"}, {"src": "assets/shot-gallery.jpg", "en": "Screenshot Gallery", "de": "Screenshot-Galerie"}, {"src": "assets/shot-settings.jpg", "en": "Settings & Glass UI", "de": "Einstellungen & Glas-UI"}];
+    const i18n = {
+      en: {
+        btn: "DE",
+        sub: "v8.3.1 · Local Windows Desktop App",
+        desc: "Local-first Windows desktop app for PC and console games with automatic tracking, screenshots, stats, analytics, Backlog Casino, and a safe Demo Mode.",
+        exe: "⬇ Download GameTracker.exe",
+        zip: "📦 Download gametracker-pc-v8.3.1.zip",
+        shotsH: "Screenshots",
+        runH: "How to Run",
+        run1: "<strong>EXE:</strong> Download <code>GameTracker.exe</code> and launch it.",
+        run2: "<strong>Source:</strong> Extract the ZIP and run <code>setup_and_run.bat</code> (Python 3.10+).",
+        run3: "<strong>Demo:</strong> Click <code>🧪 Demo</code> in the bottom-right bar to test safely.",
+        safeH: "Safety Check",
+        safe1: "100% local JSON & image files, zero telemetry.",
+        safe2: "Unsigned EXE may trigger SmartScreen; verify with <code>certutil -hashfile GameTracker.exe SHA256</code>.",
+        safe3: "Or compile your own EXE locally with <code>build_exe.bat</code>.",
+        foot: "Direct links point to GitHub Releases assets (mineralwasse-cpu/GameTrackerPC).",
+        rel: "GitHub Release →"
+      },
+      de: {
+        btn: "EN",
+        sub: "v8.3.1 · Lokale Windows-Desktop-App",
+        desc: "Lokale Windows-Desktop-App für PC- und Konsolenspiele mit automatischem Tracking, Screenshots, Stats, Analytics, Backlog-Casino und sicherem Demo-Modus.",
+        exe: "⬇ GameTracker.exe herunterladen",
+        zip: "📦 gametracker-pc-v8.3.1.zip herunterladen",
+        shotsH: "Screenshots",
+        runH: "So startest du",
+        run1: "<strong>EXE:</strong> <code>GameTracker.exe</code> herunterladen und starten.",
+        run2: "<strong>Quellcode:</strong> ZIP entpacken und <code>setup_and_run.bat</code> starten (Python 3.10+).",
+        run3: "<strong>Demo:</strong> Unten rechts <code>🧪 Demo</code> klicken und sicher testen.",
+        safeH: "Sicherheitscheck",
+        safe1: "100 % lokale JSON- & Bilddateien, keine Telemetrie.",
+        safe2: "Nicht signierte EXE kann SmartScreen auslösen; prüfen mit <code>certutil -hashfile GameTracker.exe SHA256</code>.",
+        safe3: "Alternativ eigene EXE lokal mit <code>build_exe.bat</code> bauen.",
+        foot: "Direktlinks verweisen auf die GitHub-Release-Dateien (mineralwasse-cpu/GameTrackerPC).",
+        rel: "GitHub Release →"
+      }
+    };
+
+    let lang = "en";
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+
+    document.getElementById("shotsGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest(".shot");
+      if (!btn) return;
+      const item = SHOTS[Number(btn.dataset.idx)];
+      if (!item) return;
+      lbImg.src = item.src;
+      lbImg.alt = item[lang];
+      lb.classList.add("open");
+    });
+    lb.addEventListener("click", () => lb.classList.remove("open"));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      lang = lang === "en" ? "de" : "en";
+      const t = i18n[lang];
+      document.documentElement.lang = lang;
+      document.getElementById("langToggle").textContent = t.btn;
+      document.getElementById("t-sub").textContent = t.sub;
+      document.getElementById("t-desc").textContent = t.desc;
+      document.getElementById("dlExe").textContent = t.exe;
+      document.getElementById("dlZip").textContent = t.zip;
+      document.getElementById("t-shots-h").textContent = t.shotsH;
+      document.getElementById("t-run-h").textContent = t.runH;
+      document.getElementById("t-run-1").innerHTML = t.run1;
+      document.getElementById("t-run-2").innerHTML = t.run2;
+      document.getElementById("t-run-3").innerHTML = t.run3;
+      document.getElementById("t-safe-h").textContent = t.safeH;
+      document.getElementById("t-safe-1").textContent = t.safe1;
+      document.getElementById("t-safe-2").innerHTML = t.safe2;
+      document.getElementById("t-safe-3").innerHTML = t.safe3;
+      document.getElementById("t-foot").textContent = t.foot;
+      document.getElementById("t-rel").textContent = t.rel;
+      document.querySelectorAll(".shot-cap strong, .shot-cap small").forEach((el) => {
+        const val = el.getAttribute("data-" + lang);
+        if (val) el.textContent = val;
+      });
+    });
+  </script>
+</body>
+</html>
