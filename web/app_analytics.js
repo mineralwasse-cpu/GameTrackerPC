@@ -9,7 +9,6 @@
   const STORAGE_LABELS = { standard: 'Standard', portable: 'Portable', custom: 'Custom Folder' };
 
   let activeAnTab = 'overview';
-  let demoMode = false;
   let selectedHeatmapYear = new Date().getFullYear();
   let selectedWrappedYear = new Date().getFullYear();
   let yoyYearA = new Date().getFullYear();
@@ -31,40 +30,12 @@
   let settingsLoaded = false;
   let activeSettingsTab = 'appearance';
   let lastLiveGameId = null;
+  let _lastStatusBarSig = '';
 
   const fmtHours = (min) => { if (GT.state.desktopSettings?.playtimeFormat === 'hm') return GT.fmtHours((min || 0) / 60); const h = (min || 0) / 60; return h >= 10 ? `${h.toFixed(1)} h` : `${h.toFixed(2)} h`; };
   const fmtDur = (min) => { const m = Math.round(min); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} m` : `${h} h`; };
   const getMondayIdx = (d) => (d.getDay() + 6) % 7;
   const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-  function buildDemoSessions() {
-    const games = GT.state.games || [];
-    const pool = games.length ? games.slice(0, 6) : [
-      { id: 'd1', title: 'Path of Exile 2', genres: ['ARPG'], copies: [{ platform: 'Steam' }] },
-      { id: 'd2', title: 'Enshrouded', genres: ['Survival'], copies: [{ platform: 'Steam' }] },
-      { id: 'd3', title: 'NieR:Automata', genres: ['Action RPG'], copies: [{ platform: 'Steam' }] },
-    ];
-    const out = [], now = new Date();
-    for (let d = 0; d < 420; d++) {
-      if ((d * 7) % 5 === 0) continue;
-      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - d);
-      const isWe = day.getDay() === 0 || day.getDay() === 6;
-      const cnt = isWe ? (d % 3 === 0 ? 2 : 1) : 1;
-      for (let k = 0; k < cnt; k++) {
-        const g = pool[(d + k) % pool.length];
-        const hr = isWe ? (k === 0 ? 11 + (d % 4) : 20) : (18 + (d % 4));
-        const dur = isWe ? (60 + ((d * 29) % 190)) : (25 + ((d * 19) % 120));
-        const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hr, (d * 13) % 60);
-        const end = new Date(start.getTime() + dur * 60000);
-        out.push({
-          id: `demo_${d}_${k}`, gameId: g.id, gameTitle: g.title, exeName: 'Demo.exe',
-          start: `${dateKey(start)}T${start.toTimeString().slice(0, 8)}`, end: `${dateKey(end)}T${end.toTimeString().slice(0, 8)}`,
-          durationMin: dur, note: d % 9 === 0 ? 'Defeated boss, moving into Act 3' : ''
-        });
-      }
-    }
-    return out;
-  }
 
   let _enrichedCacheKey = null;
   let _enrichedCacheVal = null;
@@ -73,7 +44,7 @@
     const rawSess = GT.state.sessions || [];
     if (
       _enrichedCacheKey
-      && _enrichedCacheKey.demo === demoMode
+      && _enrichedCacheKey.demo === Boolean(GT.demoMode)
       && _enrichedCacheKey.games === games
       && _enrichedCacheKey.sess === rawSess
       && _enrichedCacheKey.mediaSize === mediaBySession.size
@@ -81,7 +52,7 @@
       return _enrichedCacheVal;
     }
     const gameMap = new Map(games.map((g) => [g.id, g]));
-    const raw = demoMode ? buildDemoSessions() : rawSess;
+    const raw = rawSess;
     const out = raw.map((s) => {
       const startDt = new Date(s.start);
       const endDt = new Date(s.end || s.start);
@@ -98,7 +69,7 @@
         mediaCount: mediaBySession.get(s.id) || 0,
       };
     }).filter(Boolean);
-    _enrichedCacheKey = { demo: demoMode, games, sess: rawSess, mediaSize: mediaBySession.size };
+    _enrichedCacheKey = { demo: Boolean(GT.demoMode), games, sess: rawSess, mediaSize: mediaBySession.size };
     _enrichedCacheVal = out;
     return out;
   }
@@ -169,10 +140,12 @@
     const wdMin = Array(7).fill(0), wdDays = Array.from({ length: 7 }, () => new Set());
     sessions.forEach((s) => { wdMin[s.weekday] += s.durationMin; wdDays[s.weekday].add(s.dayKey); });
     const maxWd = Math.max(1, ...wdMin);
+    const de = GT.isDe();
+    const otherLbl = de ? 'Sonstige' : 'Other';
     const wdHTML = DAYS_SHORT.map((lbl, i) => `
       <div class="bar-row" style="grid-template-columns:34px 1fr 120px;">
         <strong>${lbl}</strong><div class="bar-track"><div class="bar-fill" style="width:${(wdMin[i] / maxWd) * 100}%"></div></div>
-        <span class="muted" style="text-align:right;font-size:.75rem;">${fmtHours(wdMin[i])} (Avg ${fmtDur(wdDays[i].size ? wdMin[i] / wdDays[i].size : 0)})</span>
+        <span class="muted" style="text-align:right;font-size:.75rem;">${fmtHours(wdMin[i])} (${de ? 'Ø' : 'Avg'} ${fmtDur(wdDays[i].size ? wdMin[i] / wdDays[i].size : 0)})</span>
       </div>`).join('');
 
     const mx = Array.from({ length: 7 }, () => Array(24).fill(0));
@@ -188,17 +161,18 @@
       }
     }
 
+    const yearSessions = sessions.filter((s) => s.year === selectedHeatmapYear);
     const gTotals = new Map();
-    sessions.forEach((s) => gTotals.set(s.gameTitle, (gTotals.get(s.gameTitle) || 0) + s.durationMin));
+    yearSessions.forEach((s) => gTotals.set(s.gameTitle, (gTotals.get(s.gameTitle) || 0) + s.durationMin));
     const topGames = [...gTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map((x) => x[0]);
     const mBuckets = Array.from({ length: 12 }, () => ({}));
-    sessions.filter((s) => s.year === selectedHeatmapYear).forEach((s) => {
-      const k = topGames.includes(s.gameTitle) ? s.gameTitle : 'Other';
+    yearSessions.forEach((s) => {
+      const k = topGames.includes(s.gameTitle) ? s.gameTitle : otherLbl;
       mBuckets[s.month][k] = (mBuckets[s.month][k] || 0) + s.durationMin;
     });
     const mSums = mBuckets.map((b) => Object.values(b).reduce((a, v) => a + v, 0));
     const maxM = Math.max(1, ...mSums);
-    const leg = [...topGames, ...(mBuckets.some((b) => b.Other) ? ['Other'] : [])];
+    const leg = [...topGames, ...(mBuckets.some((b) => b[otherLbl]) ? [otherLbl] : [])];
     const mCols = MONTHS_SHORT.map((ml, mi) => {
       const tot = mSums[mi], hPx = tot > 0 ? Math.max(4, Math.round((tot / maxM) * 100)) : 2;
       const segs = leg.map((n, ci) => { const v = mBuckets[mi][n] || 0; return v ? `<div style="height:${(v / tot) * 100}%;background:${COLORS[ci % COLORS.length]};" title="${esc(n)}: ${fmtHours(v)}"></div>` : ''; }).join('');
@@ -225,8 +199,12 @@
   }
 
   function renderAnBehavior(sessions) {
-    if (!sessions.length) return `<div class="panel muted" style="text-align:center;padding:28px;">No sessions in current filter yet. Launch a game or enable Demo Preview above.</div>`;
-    const buckets = [
+    const de = GT.isDe();
+    if (!sessions.length) return `<div class="panel muted" style="text-align:center;padding:28px;">${de ? 'Noch keine Sessions im aktuellen Filter. Starte ein Spiel oder aktiviere oben die Demo-Vorschau.' : 'No sessions in current filter yet. Launch a game or enable Demo Preview above.'}</div>`;
+    const buckets = de ? [
+      { lbl: 'Kurz (< 30 Min.)', cnt: 0 }, { lbl: 'Normal (30 Min. – 2 h)', cnt: 0 },
+      { lbl: 'Langer Abend (2 – 4 h)', cnt: 0 }, { lbl: 'Marathon (4 h+)', cnt: 0 }
+    ] : [
       { lbl: 'Short (< 30 min)', cnt: 0 }, { lbl: 'Normal (30 min – 2 h)', cnt: 0 },
       { lbl: 'Long Evening (2 – 4 h)', cnt: 0 }, { lbl: 'Marathon (4 h+)', cnt: 0 }
     ];
@@ -366,17 +344,17 @@
 
   function renderAnTimeline(sessions) {
     const sorted = [...sessions].sort((a, b) => b.startDt - a.startDt);
-    const addBtn = demoMode
+    const addBtn = GT.demoMode
       ? `<span class="small-text muted">${GT.isDe() ? 'Bearbeiten im Demo-Modus deaktiviert' : 'Editing disabled in Demo Mode'}</span>`
       : `<button class="primary small" id="btnAnAddSession" type="button">${GT.isDe() ? '+ Session hinzufügen' : '+ Add Session'}</button>`;
     if (!sorted.length) {
-      return `<div class="an-card full"><h3><span>🕒 Session Timeline (0)</span>${addBtn}</h3><div class="muted" style="text-align:center;padding:24px;">No sessions in current filter.</div></div>`;
+      return `<div class="an-card full"><h3><span>🕒 ${GT.isDe() ? 'Session-Verlauf (0)' : 'Session Timeline (0)'}</span>${addBtn}</h3><div class="muted" style="text-align:center;padding:24px;">${GT.isDe() ? 'Keine Sessions im aktuellen Filter.' : 'No sessions in current filter.'}</div></div>`;
     }
     const shown = sorted.slice(0, timelineLimit);
     const rows = shown.map((s) => {
       const sHm = s.startDt.toTimeString().slice(0, 5), eHm = s.endDt.toTimeString().slice(0, 5);
       const shotBadge = s.mediaCount ? `<span class="pill">📸 ${s.mediaCount}</span>` : '';
-      const actions = demoMode ? '' : `<span class="inline-row" style="gap:4px;">
+      const actions = GT.demoMode ? '' : `<span class="inline-row" style="gap:4px;">
         <button class="small ghost" data-an-edit="${esc(s.id)}" title="Edit" type="button">✏️</button>
         <button class="small ghost" data-an-del="${esc(s.id)}" title="Delete" type="button">🗑️</button>
       </span>`;
@@ -428,14 +406,14 @@
       longest: longest ? `${fmtDur(longest.durationMin)} – ${longest.gameTitle}` : '—',
       topGenre: topGenre ? `${topGenre[0]} (${fmtHours(topGenre[1])})` : '—',
       bestMonth: byM[bestMIdx] > 0 ? `${MONTHS_SHORT[bestMIdx]} (${fmtHours(byM[bestMIdx])})` : '—',
-      goty1: goty1 ? goty1.title : 'Not set yet'
+      goty1: goty1 ? goty1.title : (GT.isDe() ? 'Noch nicht festgelegt' : 'Not set yet')
     };
 
     return `
       <div class="an-wrapped-hero">
         <div class="inline-row" style="justify-content:space-between;">
           <div>
-            <div class="small-text muted" style="text-transform:uppercase;letter-spacing:.08em;">Year in Review</div>
+            <div class="small-text muted" style="text-transform:uppercase;letter-spacing:.08em;">${GT.isDe() ? "Jahresrückblick" : "Year in Review"}</div>
             <h2 style="margin:2px 0 0;font-size:1.45rem;">✨ GameTracker Wrapped ${selectedWrappedYear}</h2>
           </div>
           <div class="inline-row">
@@ -456,6 +434,7 @@
   }
 
   async function exportWrappedPNG() {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     if (!lastWrappedSummary || !window.pywebview?.api?.save_wrapped_png_dialog) return;
     const s = lastWrappedSummary;
     const c = document.createElement('canvas');
@@ -513,7 +492,7 @@
       }
     } catch (_) {}
     ctx.fillStyle = '#64748b'; ctx.font = '600 15px "Segoe UI", sans-serif';
-    ctx.fillText('Created with GameTracker PC v7.9 · Rado Glass Edition', 64, 672);
+    ctx.fillText('Created with GameTracker PC v8.3.1 · Rado Glass Edition', 64, 672);
 
     let dataUrl = '';
     try {
@@ -557,9 +536,9 @@
     else if (activeAnTab === 'timeline') box.innerHTML = renderAnTimeline(filtered);
     else if (activeAnTab === 'wrapped') box.innerHTML = renderAnWrapped(all);
 
-    document.getElementById('anFooterInfo').textContent = demoMode
-      ? `🧪 Demo active (${filtered.length} sample sessions)`
-      : `${filtered.length} of ${all.length} sessions`;
+    document.getElementById('anFooterInfo').textContent = GT.demoMode
+      ? (GT.isDe() ? `🧪 Demo aktiv (${filtered.length} Beispiel-Sessions)` : `🧪 Demo active (${filtered.length} sample sessions)`)
+      : (GT.isDe() ? `${filtered.length} von ${all.length} Sessions` : `${filtered.length} of ${all.length} sessions`);
 
     const hmSel = document.getElementById('anHeatmapYearSel');
     if (hmSel) hmSel.onchange = (e) => { selectedHeatmapYear = Number(e.target.value); selectedDayFilter = null; renderAnalyticsContent(); };
@@ -647,12 +626,6 @@
     document.querySelectorAll('#anTabs button').forEach((x) => x.classList.toggle('active', x === b));
     renderAnalyticsContent();
   });
-  document.getElementById('btnAnDemoToggle').onclick = (e) => {
-    demoMode = !demoMode;
-    e.target.textContent = demoMode ? '🧪 Demo Preview: ON' : '🧪 Demo Preview: Off';
-    e.target.classList.toggle('warn', demoMode);
-    renderAnalyticsContent();
-  };
   document.getElementById('anRange').onchange = (e) => {
     const c = e.target.value === 'custom';
     document.getElementById('anDateFrom').style.display = c ? '' : 'none';
@@ -727,6 +700,25 @@
   async function loadGalleryGrid() {
     galleryLimit = 60;
     const gid = document.getElementById('galGameFilter').value || 'all';
+    if (GT.demoMode) {
+      _lastStatusBarSig = '';
+      const items = [];
+      for (const g of (GT.state.games || [])) {
+        if (gid !== 'all' && g.id !== gid) continue;
+        for (const m of (g.media || [])) {
+          items.push({
+            ...m,
+            gameId: g.id,
+            gameTitle: g.title,
+            isBanner: g.bannerMediaId === m.id,
+          });
+        }
+      }
+      items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      galleryItems = items;
+      renderGallerySlice();
+      return;
+    }
     galleryItems = (await window.pywebview.api.get_media_list(gid)) || [];
     renderGallerySlice();
   }
@@ -760,7 +752,7 @@
 
   document.getElementById('galGameFilter').onchange = loadGalleryGrid;
   document.getElementById('btnGalRefresh').onclick = loadGalleryGrid;
-  document.getElementById('btnGalOpenFolder').onclick = () => window.pywebview.api.open_game_media_folder(document.getElementById('galGameFilter').value || 'all');
+  document.getElementById('btnGalOpenFolder').onclick = () => { if (GT.guardDemoWrite && GT.guardDemoWrite()) return; window.pywebview.api.open_game_media_folder(document.getElementById('galGameFilter').value || 'all'); };
   document.getElementById('galleryGrid').addEventListener('click', (e) => {
     if (e.target.closest('#btnGalLoadMore')) { galleryLimit += 60; renderGallerySlice(); return; }
     const c = e.target.closest('[data-gal-idx]');
@@ -769,7 +761,7 @@
     if (it) openLightbox(it);
   });
   document.getElementById('btnLbSaveNote').onclick = async () => {
-    if (!activeLightboxItem) return;
+    if (!activeLightboxItem || (GT.guardDemoWrite && GT.guardDemoWrite())) return;
     const note = document.getElementById('lbNote').value;
     await window.pywebview.api.update_media_note(activeLightboxItem.gameId, activeLightboxItem.id, note);
     activeLightboxItem.note = note;
@@ -777,12 +769,12 @@
     GT.showToast(GT.isDe() ? 'Notiz gespeichert' : 'Note saved');
   };
   document.getElementById('btnLbCopy').onclick = async () => {
-    if (!activeLightboxItem) return;
+    if (!activeLightboxItem || (GT.guardDemoWrite && GT.guardDemoWrite())) return;
     const res = await window.pywebview.api.copy_media_to_clipboard(activeLightboxItem.gameId, activeLightboxItem.id);
     GT.showToast(res?.ok ? (GT.isDe() ? 'In Zwischenablage kopiert!' : 'Copied to clipboard!') : (res?.error || (GT.isDe() ? 'Kopieren fehlgeschlagen' : 'Copy failed')));
   };
   document.getElementById('btnLbPinBanner').onclick = async () => {
-    if (!activeLightboxItem) return;
+    if (!activeLightboxItem || (GT.guardDemoWrite && GT.guardDemoWrite())) return;
     const nextId = activeLightboxItem.isBanner ? '' : activeLightboxItem.id;
     await window.pywebview.api.set_game_banner_media(activeLightboxItem.gameId, nextId);
     activeLightboxItem.isBanner = Boolean(nextId);
@@ -792,7 +784,7 @@
   };
   document.getElementById('btnLbOpenFolder').onclick = () => activeLightboxItem && window.pywebview.api.open_game_media_folder(activeLightboxItem.gameId);
   document.getElementById('btnLbDelete').onclick = async () => {
-    if (!activeLightboxItem) return;
+    if (!activeLightboxItem || (GT.guardDemoWrite && GT.guardDemoWrite())) return;
     if (await GT.confirm(GT.isDe() ? 'Diese Screenshot-Kopie aus GameTracker löschen? (Dein Original in Windows bleibt erhalten.)' : 'Delete this screenshot copy from GameTracker? (Your original in Windows remains untouched.)', GT.isDe() ? 'Screenshot löschen' : 'Delete Screenshot', true)) {
       await window.pywebview.api.delete_media_item(activeLightboxItem.gameId, activeLightboxItem.id);
       GT.closeModal('lightboxModal');
@@ -1153,14 +1145,17 @@
       activeSettingsTab = SETTINGS_TAB_ALIAS[tabName] || 'appearance';
       if (sInp && sInp.value) { sInp.value = ''; applySettingsSearch(''); }
       document.querySelectorAll('#setTabs [data-set-tab]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-set-tab') === activeSettingsTab));
+    const rhBtn = document.getElementById('btnRailHelp'); if (rhBtn) rhBtn.classList.toggle('active', GT.activeView === 'settings' && activeSettingsTab === 'help');
       document.querySelectorAll('.set-pane').forEach((p) => p.classList.toggle('active', p.id === `setPane-${activeSettingsTab}`));
       if (activeSettingsTab === 'help') loadHelpModal();
+    } else if (sInp && sInp.value.trim()) {
+      applySettingsSearch(sInp.value);
     }
     if (activeSettingsTab === 'maintenance') renderStorageBreakdown();
 
     GT.applyVisualSettings();
     document.getElementById('setRawgKey').value = GT.state.rawgKey || '';
-    document.getElementById('setRawgStatus').textContent = GT.state.rawgKey ? '✓ RAWG API key saved' : 'No key set (Steam/CheapShark & Wikidata still work)';
+    document.getElementById('setRawgStatus').textContent = GT.state.rawgKey ? (GT.isDe() ? '✓ RAWG API-Key gespeichert' : '✓ RAWG API key saved') : (GT.isDe() ? 'Kein Key gesetzt (Steam/CheapShark & Wikidata funktionieren trotzdem)' : 'No key set (Steam/CheapShark & Wikidata still work)');
     const games = GT.state.games || [];
     const mC = games.filter((g) => !g.cover).length, mG = games.filter((g) => !g.genres?.length).length, mD = games.filter((g) => !g.releaseDate).length;
     document.getElementById('setMissingMetaSummary').textContent = GT.isDe()
@@ -1174,7 +1169,7 @@
         : `${mH} of ${games.length} games missing estimated length (HLTB)`;
     }
 
-    const ds = await window.pywebview.api.get_desktop_settings();
+    const ds = GT.demoMode ? (GT.state.desktopSettings || {}) : await window.pywebview.api.get_desktop_settings();
     if (mySeq !== settingsRenderSeq || !ds) return;
     document.getElementById('dsAutostart').checked = Boolean(ds.autostartEnabled);
     document.getElementById('dsStartMin').checked = Boolean(ds.startMinimized);
@@ -1203,11 +1198,28 @@
     document.getElementById('dsAutoBackup').checked = ds.autoBackupEnabled !== false;
     document.getElementById('dsAutoBackupSession').checked = ds.autoBackupOnSessionEnd !== false;
     document.getElementById('dsBackupDir').value = ds.autoBackupDir || '';
+    const glLayEl = document.getElementById('dsBgGlassLayout');
+    if (glLayEl) glLayEl.value = ds.bgGlassLayout === 'flush' ? 'flush' : 'floating';
     document.getElementById('dsBgLogoMode').value = ds.bgLogoMode === 'off' ? 'off' : 'center';
-    const bgOpVal = Math.max(0, Math.min(20, Number(ds.bgLogoOpacity ?? 7)));
+    const bgOpVal = Math.max(0, Math.min(40, Math.round(Number(ds.bgLogoOpacity ?? 12))));
     document.getElementById('dsBgLogoOpacity').value = bgOpVal;
     const bgOpLbl = document.getElementById('dsBgLogoOpacityVal');
     if (bgOpLbl) bgOpLbl.textContent = `${bgOpVal}%`;
+    const bgSzVal = Math.max(40, Math.min(140, Math.round(Number(ds.bgLogoSize ?? 85))));
+    const bgSzEl = document.getElementById('dsBgLogoSize');
+    if (bgSzEl) bgSzEl.value = bgSzVal;
+    const bgSzLbl = document.getElementById('dsBgLogoSizeVal');
+    if (bgSzLbl) bgSzLbl.textContent = `${bgSzVal}%`;
+    const bgSpVal = Math.max(0, Math.min(100, Math.round(Number(ds.bgLogoSpread ?? 55))));
+    const bgSpEl = document.getElementById('dsBgLogoSpread');
+    if (bgSpEl) bgSpEl.value = bgSpVal;
+    const bgSpLbl = document.getElementById('dsBgLogoSpreadVal');
+    if (bgSpLbl) bgSpLbl.textContent = bgSpVal === 0 ? (GT.isDe() ? 'Aus' : 'Off') : `${bgSpVal}%`;
+    const bgGwVal = Math.max(0, Math.min(100, Math.round(Number(ds.bgLogoGlow ?? 55))));
+    const bgGwEl = document.getElementById('dsBgLogoGlow');
+    if (bgGwEl) bgGwEl.value = bgGwVal;
+    const bgGwLbl = document.getElementById('dsBgLogoGlowVal');
+    if (bgGwLbl) bgGwLbl.textContent = bgGwVal === 0 ? (GT.isDe() ? 'Aus' : 'Off') : `${bgGwVal}%`;
     const glVal = ds.bgGlassIntensity !== undefined && ds.bgGlassIntensity !== null
       ? Math.max(0, Math.min(100, Math.round(Number(ds.bgGlassIntensity) || 0)))
       : (ds.bgGlassCards === false ? 0 : 40);
@@ -1237,6 +1249,7 @@
       else w.style.display = 'none';
       updateStoragePreviewUI();
     }
+    renderSidebarIconPicker();
     renderBackupListUI(ds.backupInfo);
     settingsLoaded = true;
   }
@@ -1276,8 +1289,12 @@
       autoBackupLimitMode: document.getElementById('dsBackupLimitMode').value,
       autoBackupRetention: Number(document.getElementById('dsBackupRet').value) || 15,
       autoBackupMaxMB: Number(document.getElementById('dsBackupMaxMB').value) || 50,
+      bgGlassLayout: document.getElementById('dsBgGlassLayout')?.value === 'flush' ? 'flush' : 'floating',
       bgLogoMode: document.getElementById('dsBgLogoMode').value,
       bgLogoOpacity: Number(document.getElementById('dsBgLogoOpacity').value) || 0,
+      bgLogoSize: Number(document.getElementById('dsBgLogoSize')?.value) || 85,
+      bgLogoSpread: Number(document.getElementById('dsBgLogoSpread')?.value) || 0,
+      bgLogoGlow: Number(document.getElementById('dsBgLogoGlow')?.value) || 0,
       bgGlassIntensity: Number(document.getElementById('dsBgGlassIntensity').value) || 0,
       bgGlassCards: (Number(document.getElementById('dsBgGlassIntensity').value) || 0) > 0,
       dynamicCoverColor: document.getElementById('dsDynamicCoverColor').checked,
@@ -1289,6 +1306,15 @@
       cardShowYear: document.getElementById('dsCardShowYear').checked,
       protectWeeklyBackups: document.getElementById('dsProtectWeeklyBackups').checked,
     };
+    if (GT.demoMode) {
+      GT.state.desktopSettings = { ...(GT.state.desktopSettings || {}), ...payload };
+      GT.applyVisualSettings();
+      if (GT.activeView === 'library') GT.renderLibrary();
+      else if (GT.activeView === 'backlog') GT.renderBacklog();
+      else if (GT.activeView === 'stats' && GT.renderStats) GT.renderStats();
+      flashSavedBadge();
+      return;
+    }
     const res = await window.pywebview.api.save_desktop_settings(payload);
     if (res?.ok) {
       GT.state.desktopSettings = { ...GT.state.desktopSettings, ...res.settings };
@@ -1327,13 +1353,59 @@
     if (settingsLoaded) switchSettingsTabOnly(targetTab);
     else renderSettingsView(targetTab);
   });
+  function renderSidebarIconPicker() {
+    const host = document.getElementById('setSidebarIconPicker');
+    if (!host || !GT.SIDEBAR_ICON_PACK || !GT.SIDEBAR_ICON_SLOTS) return;
+    const de = GT.isDe();
+    const curMap = GT.state.desktopSettings?.sidebarIcons || {};
+    host.innerHTML = GT.SIDEBAR_ICON_SLOTS.map(({ slot, labelKey }) => {
+      const choices = GT.SIDEBAR_ICON_PACK[slot] || [];
+      const activeId = (choices.find((c) => c.id === curMap[slot]) || choices[0])?.id || '';
+      const btns = choices.map((c) => `
+        <button class="icon-choice-btn ${c.id === activeId ? 'active' : ''}" type="button"
+          data-pick-rail-slot="${esc(slot)}" data-pick-rail-icon="${esc(c.id)}"
+          title="${esc(de ? c.de : c.en)}" aria-label="${esc(de ? c.de : c.en)}">${c.svg}</button>`).join('');
+      return `
+        <div class="icon-picker-row">
+          <span class="icon-picker-label">${esc(GT.t(labelKey))}</span>
+          <div class="icon-picker-choices">${btns}</div>
+        </div>`;
+    }).join('');
+  }
+  GT.renderSidebarIconPicker = renderSidebarIconPicker;
+
+  document.getElementById('setSidebarIconPicker')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-pick-rail-slot]');
+    if (!btn) return;
+    const slot = btn.getAttribute('data-pick-rail-slot');
+    const iconId = btn.getAttribute('data-pick-rail-icon');
+    if (!slot || !iconId) return;
+    const nextIcons = { ...(GT.state.desktopSettings?.sidebarIcons || {}), [slot]: iconId };
+    if (!GT.state.desktopSettings) GT.state.desktopSettings = {};
+    GT.state.desktopSettings.sidebarIcons = nextIcons;
+    GT.renderSidebarIcons && GT.renderSidebarIcons();
+    renderSidebarIconPicker();
+    if (!GT.demoMode) await window.pywebview?.api?.save_desktop_settings?.({ sidebarIcons: nextIcons });
+    flashSavedBadge();
+  });
+
+  document.getElementById('btnResetSidebarIcons')?.addEventListener('click', async () => {
+    if (!GT.state.desktopSettings) GT.state.desktopSettings = {};
+    GT.state.desktopSettings.sidebarIcons = {};
+    GT.renderSidebarIcons && GT.renderSidebarIcons();
+    renderSidebarIconPicker();
+    if (!GT.demoMode) await window.pywebview?.api?.save_desktop_settings?.({ sidebarIcons: {} });
+    flashSavedBadge();
+    GT.showToast(GT.isDe() ? 'Standard-Icons wiederhergestellt' : 'Default sidebar icons restored');
+  });
+
   document.getElementById('themeSwatchRow').addEventListener('click', async (e) => {
     const c = e.target.closest('[data-theme-pick]');
     if (!c) return;
     const th = c.getAttribute('data-theme-pick');
     GT.state.theme = th;
     GT.applyVisualSettings();
-    await window.pywebview.api.update_app_prefs({ theme: th });
+    if (!GT.demoMode) await window.pywebview.api.update_app_prefs({ theme: th });
     flashSavedBadge();
   });
   // setUiDensity handled via [data-autosave-ds]
@@ -1342,7 +1414,7 @@
     langSelEl.onchange = async (e) => {
       const nextLang = e.target.value === 'de' ? 'de' : 'en';
       GT.state.lang = nextLang;
-      await window.pywebview.api.update_app_prefs({ lang: nextLang });
+      if (!GT.demoMode) await window.pywebview.api.update_app_prefs({ lang: nextLang });
       GT.applyVisualSettings();
       GT.renderAll();
       refreshStatusBar();
@@ -1511,6 +1583,7 @@
     }
   };
   document.getElementById('btnResetSettingsOnly').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const msg = GT.isDe()
       ? 'Alle App-Einstellungen (Theme, Sprache, Währung, Tracker-Optionen) auf Werkseinstellungen zurücksetzen?\n\nDeine Spiele, Sessions, GOTY & Screenshots bleiben komplett erhalten.'
       : 'Reset all app settings (theme, language, currency, tracker options) to defaults?\n\nYour games, sessions, GOTY & screenshots will stay completely untouched.';
@@ -1749,10 +1822,54 @@
   document.getElementById('btnRefreshHelpLogs').onclick = loadHelpModal;
 
   async function refreshStatusBar() {
+    if (GT.demoMode) {
+      const de = GT.isDe();
+      const topPill = document.getElementById('topLivePill');
+      const topDot = document.getElementById('topLiveDot');
+      const topTxt = document.getElementById('topLiveText');
+      const topShotsPill = document.getElementById('topShotsPill');
+      const topShotsTxt = document.getElementById('topShotsText');
+      const sbBk = document.getElementById('sbBackups');
+      const sbSt = document.getElementById('sbStorage');
+      const sbWeb = document.getElementById('sbWebJson');
+      const sbSess = document.getElementById('sbSessionTimer');
+      if (topPill && topDot && topTxt) {
+        topPill.className = 'paused';
+        topDot.className = 'dot paused';
+        topTxt.textContent = de ? '🧪 Demo-Sandbox (Datenbank geschützt)' : '🧪 Demo Sandbox (Database protected)';
+      }
+      if (topShotsPill && topShotsTxt) {
+        topShotsPill.classList.remove('shots-off', 'shots-live');
+        topShotsPill.classList.add('shots-on');
+        topShotsTxt.textContent = de ? 'Demo-Galerie' : 'Demo Gallery';
+      }
+      if (sbBk) sbBk.textContent = de ? '💾 Demo: Schreibschutz aktiv' : '💾 Demo: Read-Only Lock';
+      if (sbSt) { sbSt.textContent = de ? '📂 Speicher: Geschützt' : '📂 Storage: Protected'; sbSt.title = ''; }
+      if (sbWeb) sbWeb.textContent = de ? '🔗 Web-JSON: Demo' : '🔗 Web-JSON: Demo';
+      if (sbSess) sbSess.style.display = 'none';
+      if (GT.syncDemoPillUI) GT.syncDemoPillUI();
+      return;
+    }
     if (!window.pywebview?.api?.get_tracker_status) return;
     try {
       const st = await window.pywebview.api.get_tracker_status();
       GT.trackerStatus = st;
+      const sig = JSON.stringify([
+        GT.state.lang,
+        Boolean(st.paused),
+        st.trackedGamesCount,
+        st.minSessionMinutes,
+        st.manualTimer ? [st.manualTimer.gameId, Math.floor(st.manualTimer.elapsedSec || 0)] : null,
+        st.activeSession ? [st.activeSession.gameId, Math.floor(st.activeSession.elapsedSec || 0)] : null,
+        st.screenshots?.enabled,
+        st.screenshots?.active,
+        st.backups?.count,
+        st.backups?.totalMB,
+        st.storage?.mode,
+        st.lastWebExportAt || GT.state.desktopSettings?.lastWebExportAt || '',
+      ]);
+      if (sig === _lastStatusBarSig) return;
+      _lastStatusBarSig = sig;
       const topPill = document.getElementById('topLivePill');
       const topDot = document.getElementById('topLiveDot');
       const topTxt = document.getElementById('topLiveText');
@@ -1844,10 +1961,12 @@
   GT.refreshStatusBar = refreshStatusBar;
 
   document.getElementById('topLivePill').onclick = () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     if (GT.trackerStatus?.manualTimer) GT.stopConsoleTimerWithPrompt();
     else GT.runAction('toggle-tracking');
   };
   document.getElementById('topShotsPill').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const cur = GT.state.desktopSettings?.screenshotWatchEnabled !== false;
     const next = !cur;
     GT.state.desktopSettings.screenshotWatchEnabled = next;
@@ -1871,6 +1990,15 @@
     }
     if (action.startsWith('open-settings-tab:')) {
       GT.switchView('settings', action.split(':')[1]);
+      return;
+    }
+    const demoBlockedActions = new Set([
+      'manual-backup', 'export-web-json', 'import-web-json', 'export-csv',
+      'export-html', 'export-media-zip', 'cache-all-covers', 'open-lan-sync',
+      'open-scanner', 'open-exe-modal', 'toggle-tracking',
+    ]);
+    if (GT.demoMode && demoBlockedActions.has(action)) {
+      GT.guardDemoWrite && GT.guardDemoWrite();
       return;
     }
     switch (action) {
@@ -2006,16 +2134,23 @@
   const btnRefStor = document.getElementById('btnRefreshStorageBreakdown');
   if (btnRefStor) btnRefStor.onclick = renderStorageBreakdown;
 
-  // Live preview while dragging Emblem Intensity slider
-  const bgOpEl = document.getElementById('dsBgLogoOpacity');
-  if (bgOpEl) {
-    bgOpEl.addEventListener('input', () => {
-      const v = Math.max(0, Math.min(20, Number(bgOpEl.value) || 0));
-      const lbl = document.getElementById('dsBgLogoOpacityVal');
-      if (lbl) lbl.textContent = `${v}%`;
-      document.documentElement.style.setProperty('--bg-logo-opacity', (v / 100).toFixed(2));
+  // v8.2 Live preview while dragging Logo Opacity, Size, Color Spread & Glow sliders (mid-drag state synced)
+  const _bindLogoSlider = (elId, lblId, key, minV, maxV, offOnZero = false) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      const v = Math.max(minV, Math.min(maxV, Math.round(Number(el.value) || 0)));
+      const lbl = document.getElementById(lblId);
+      if (lbl) lbl.textContent = (offOnZero && v === 0) ? (GT.isDe() ? 'Aus' : 'Off') : `${v}%`;
+      if (!GT.state.desktopSettings) GT.state.desktopSettings = {};
+      GT.state.desktopSettings[key] = v;
+      if (GT.applyBgLogoVisuals) GT.applyBgLogoVisuals(GT.state.desktopSettings);
     });
-  }
+  };
+  _bindLogoSlider('dsBgLogoOpacity', 'dsBgLogoOpacityVal', 'bgLogoOpacity', 0, 40, false);
+  _bindLogoSlider('dsBgLogoSize', 'dsBgLogoSizeVal', 'bgLogoSize', 40, 140, false);
+  _bindLogoSlider('dsBgLogoSpread', 'dsBgLogoSpreadVal', 'bgLogoSpread', 0, 100, true);
+  _bindLogoSlider('dsBgLogoGlow', 'dsBgLogoGlowVal', 'bgLogoGlow', 0, 100, true);
 
   // Multi-Launcher Scanner quick-select buttons
   const btnScanMatches = document.getElementById('btnScanSelectMatches');
@@ -2040,13 +2175,16 @@
   }
 
 
-  // v7.2 Live preview while dragging Glass Look Intensity slider
+  // v8.2 Live preview while dragging Glass Look Intensity slider (mid-drag state synced)
   const bgGlEl = document.getElementById('dsBgGlassIntensity');
   if (bgGlEl) {
     bgGlEl.addEventListener('input', () => {
       const v = Math.max(0, Math.min(100, Math.round(Number(bgGlEl.value) || 0)));
       const lbl = document.getElementById('dsBgGlassIntensityVal');
       if (lbl) lbl.textContent = v === 0 ? (GT.isDe() ? 'Aus' : 'Off') : `${v}%`;
+      if (!GT.state.desktopSettings) GT.state.desktopSettings = {};
+      GT.state.desktopSettings.bgGlassIntensity = v;
+      GT.state.desktopSettings.bgGlassCards = v > 0;
       if (GT.applyGlassIntensity) GT.applyGlassIntensity(v);
     });
   }

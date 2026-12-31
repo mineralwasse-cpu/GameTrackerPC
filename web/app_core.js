@@ -6,11 +6,12 @@
 
   const GT = {
     state: {
-      games: [], rawgKey: '', theme: 'midnight', lang: 'en',
+      games: [], rawgKey: '', theme: 'rado', lang: 'en',
       soundEnabled: true, customLaunchers: [], goty: {}, gotyUpdatedAt: 0,
       sessions: [], desktopSettings: {}
     },
     trackerStatus: null,
+    demoMode: false,
     activeView: 'library',
     selectedGameId: null,
     statusFilter: 'all',
@@ -170,7 +171,7 @@
   window.addEventListener('resize', () => closeActiveCombo());
   window.addEventListener('scroll', (e) => {
     if (activeCombo && !e.target?.closest?.('.gt-combo-panel')) closeActiveCombo();
-  }, true);
+  }, { capture: true, passive: true });
 
   function buildComboItemsFromSelect(sel) {
     const out = [];
@@ -398,7 +399,7 @@
   GT.showToast = showToast;
 
   document.getElementById('toastUndoBtn').addEventListener('click', async () => {
-    if (!activeUndoToken || !window.pywebview?.api?.restore_undo) return;
+    if (GT.demoMode || !activeUndoToken || !window.pywebview?.api?.restore_undo) return;
     const tok = activeUndoToken;
     activeUndoToken = null;
     activeUndoExpiresAt = 0;
@@ -636,31 +637,77 @@
     const root = document.documentElement;
     if (v <= 0) {
       root.setAttribute('data-bg-glass', '0');
-      root.style.removeProperty('--glass-alpha');
-      root.style.removeProperty('--glass-sel-alpha');
-      root.style.removeProperty('--glass-dp-alpha');
-      root.style.removeProperty('--glass-blur');
-      root.style.removeProperty('--glass-dp-blur');
+      [
+        '--glass-alpha', '--glass-sel-alpha', '--glass-dp-alpha', '--glass-chrome-alpha',
+        '--glass-sub-alpha', '--glass-ctrl-alpha', '--glass-modal-alpha',
+        '--glass-blur', '--glass-dp-blur', '--glass-chrome-blur', '--glass-sat',
+      ].forEach((p) => root.style.removeProperty(p));
       return;
     }
     const tNorm = v / 100;
-    const cardAlpha = Math.round(96 - tNorm * 40);     // 96% -> 56%
-    const selAlpha = Math.round(97 - tNorm * 28);      // 97% -> 69%
-    const dpAlpha = Math.round(97 - tNorm * 31);       // 97% -> 66%
-    const blurPx = (1 + tNorm * 13).toFixed(1);        // 1px -> 14px
-    const dpBlurPx = (1.5 + tNorm * 14.5).toFixed(1);  // 1.5px -> 16px
+    const cardAlpha = Math.round(88 - tNorm * 42);      // 88% -> 46% (40% => 71%)
+    const selAlpha = Math.round(91 - tNorm * 33);       // 91% -> 58%
+    const dpAlpha = Math.round(86 - tNorm * 38);        // 86% -> 48% (40% => 71%)
+    const chromeAlpha = Math.round(84 - tNorm * 38);    // 84% -> 46% (40% => 69%)
+    const subAlpha = Math.round(78 - tNorm * 44);       // 78% -> 34% (40% => 60%)
+    const ctrlAlpha = Math.round(82 - tNorm * 40);      // 82% -> 42% (40% => 66%)
+    const modalAlpha = Math.round(92 - tNorm * 20);     // 92% -> 72% (40% => 84%)
+    const blurPx = (6 + tNorm * 16).toFixed(1);         // 6px -> 22px
+    const dpBlurPx = (8 + tNorm * 16).toFixed(1);       // 8px -> 24px
+    const chromeBlurPx = (10 + tNorm * 16).toFixed(1);  // 10px -> 26px
+    const satPct = Math.round(135 + tNorm * 75);        // 135% -> 210% Acrylic saturation boost
     root.setAttribute('data-bg-glass', '1');
     root.style.setProperty('--glass-alpha', `${cardAlpha}%`);
     root.style.setProperty('--glass-sel-alpha', `${selAlpha}%`);
     root.style.setProperty('--glass-dp-alpha', `${dpAlpha}%`);
+    root.style.setProperty('--glass-chrome-alpha', `${chromeAlpha}%`);
+    root.style.setProperty('--glass-sub-alpha', `${subAlpha}%`);
+    root.style.setProperty('--glass-ctrl-alpha', `${ctrlAlpha}%`);
+    root.style.setProperty('--glass-modal-alpha', `${modalAlpha}%`);
     root.style.setProperty('--glass-blur', `${blurPx}px`);
     root.style.setProperty('--glass-dp-blur', `${dpBlurPx}px`);
+    root.style.setProperty('--glass-chrome-blur', `${chromeBlurPx}px`);
+    root.style.setProperty('--glass-sat', `${satPct}%`);
   }
   GT.applyGlassIntensity = applyGlassIntensity;
 
+  function applyBgLogoVisuals(dsOverride = null) {
+    const ds = dsOverride || GT.state.desktopSettings || {};
+    const root = document.documentElement;
+    const mode = ds.bgLogoMode === 'off' ? 'off' : 'center';
+    const op = Math.max(0, Math.min(40, Math.round(Number(ds.bgLogoOpacity ?? 12))));
+    const size = Math.max(40, Math.min(140, Math.round(Number(ds.bgLogoSize ?? 85))));
+    const spread = Math.max(0, Math.min(100, Math.round(Number(ds.bgLogoSpread ?? 55))));
+    const glow = Math.max(0, Math.min(100, Math.round(Number(ds.bgLogoGlow ?? 55))));
+
+    root.setAttribute('data-bg-logo', mode);
+    root.setAttribute('data-bg-spread', spread > 0 ? '1' : '0');
+    root.style.setProperty('--bg-logo-opacity', (op / 100).toFixed(2));
+    // Size scales seamlessly from compact (~380px) up to full-window (~1350px)
+    const sizeVw = Math.round(28 + (size / 100) * 42);    // 40% -> 45vw, 85% -> 64vw, 140% -> 87vw
+    const sizePx = Math.round(260 + (size / 100) * 760); // 40% -> 564px, 85% -> 906px, 140% -> 1324px
+    root.style.setProperty('--bg-logo-size-vw', `${sizeVw}vw`);
+    root.style.setProperty('--bg-logo-size-px', `${sizePx}px`);
+
+    // Background Ambilight Color Spread (radiates logo colors behind header, rail, center & detail panel)
+    const spNorm = spread / 100;
+    root.style.setProperty('--bg-spread-opacity', (spNorm * 0.72).toFixed(3));
+    root.style.setProperty('--bg-spread-blur', `${Math.round(68 - spNorm * 22)}px`);
+    root.style.setProperty('--bg-spread-sat', (1.5 + spNorm * 1.35).toFixed(2));
+    root.style.setProperty('--bg-spread-bright', (0.85 + spNorm * 0.38).toFixed(2));
+
+    // Logo Glow & Radiance
+    const glNorm = glow / 100;
+    root.style.setProperty('--bg-logo-glow-px', `${Math.round(glNorm * 64)}px`);
+    root.style.setProperty('--bg-logo-glow-pct', `${Math.round(glNorm * 82)}%`);
+    root.style.setProperty('--bg-logo-bright', (0.95 + glNorm * 0.32).toFixed(2));
+    root.style.setProperty('--bg-logo-sat', (1.0 + glNorm * 0.48).toFixed(2));
+  }
+  GT.applyBgLogoVisuals = applyBgLogoVisuals;
+
   function applyVisualSettings() {
     const ds = GT.state.desktopSettings || {};
-    const theme = GT.state.theme || 'midnight';
+    const theme = GT.state.theme || 'rado';
     const density = ds.uiDensity || 'normal';
     const accent = ds.accentOverride || 'auto';
     document.documentElement.setAttribute('data-theme', theme);
@@ -672,6 +719,8 @@
     document.documentElement.style.setProperty('--detail-w', `${dpW}px`);
 
     if (window.GT_I18N) window.GT_I18N.applyToDOM();
+    if (typeof syncWindowControlLabels === 'function') syncWindowControlLabels();
+    if (typeof syncDemoPillUI === 'function') syncDemoPillUI();
 
     document.querySelectorAll('[data-theme-pick]').forEach((c) => {
       c.classList.toggle('active', c.getAttribute('data-theme-pick') === theme);
@@ -684,13 +733,7 @@
     const langSel = document.getElementById('setLang');
     if (langSel) langSel.value = GT.state.lang === 'de' ? 'de' : 'en';
 
-    const sb = document.getElementById('sidebar');
-    const sbCollapsed = Boolean(ds.sidebarCollapsed);
-    if (sb) sb.classList.toggle('collapsed', sbCollapsed);
-    const sbIco = document.getElementById('sidebarCollapseIco');
-    const sbLbl = document.getElementById('sidebarCollapseLbl');
-    if (sbIco) sbIco.textContent = sbCollapsed ? '▶' : '◀';
-    if (sbLbl) sbLbl.textContent = t(sbCollapsed ? 'sidebar_expand' : 'sidebar_collapse');
+    if (typeof renderSidebarIcons === 'function') renderSidebarIcons();
 
     const dp = document.getElementById('detailPanel');
     const splitter = document.getElementById('detailSplitter');
@@ -704,16 +747,15 @@
     const vmBtn = document.getElementById('btnViewModeToggle');
     if (vmBtn) vmBtn.textContent = viewMode === 'grid' ? '☰' : '⊞';
 
-    // v7.2 Watermark, Adjustable Glass Look Slider, Grid Zoom, Card Element Toggles, Font & Motion
-    const bgMode = ds.bgLogoMode === 'off' ? 'off' : 'center';
-    const bgOp = Math.max(0, Math.min(20, Number(ds.bgLogoOpacity ?? 7)));
+    // v8.2 Full-Window 2-Layer Logo Stage, Floating vs. Flush Acrylic Glass, Grid Zoom, Card Toggles, Font & Motion
+    const glassLayout = ds.bgGlassLayout === 'flush' ? 'flush' : 'floating';
+    document.documentElement.setAttribute('data-glass-layout', glassLayout);
     const rawGlass = ds.bgGlassIntensity !== undefined && ds.bgGlassIntensity !== null
       ? Number(ds.bgGlassIntensity)
       : (ds.bgGlassCards === false ? 0 : 40);
     const glassPct = Math.max(0, Math.min(100, Number.isFinite(rawGlass) ? Math.round(rawGlass) : 40));
-    document.documentElement.setAttribute('data-bg-logo', bgMode);
-    document.documentElement.style.setProperty('--bg-logo-opacity', (bgOp / 100).toFixed(2));
     applyGlassIntensity(glassPct);
+    applyBgLogoVisuals(ds);
     document.documentElement.setAttribute('data-font', ds.displayFont === 'tech' ? 'tech' : 'default');
     document.documentElement.setAttribute('data-reduce-motion', ds.reduceAnimations ? '1' : '0');
     document.documentElement.setAttribute('data-hide-hltb', ds.cardShowHltb === false ? '1' : '0');
@@ -755,7 +797,9 @@
       if (mc) mc.scrollTop = 0;
     }
     document.querySelectorAll('#sidebar .nav-btn').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-view') === viewName);
+      const dv = b.getAttribute('data-view');
+      if (dv) b.classList.toggle('active', dv === viewName);
+      else if (b.id === 'btnRailHelp') b.classList.toggle('active', viewName === 'settings' && subTab === 'help');
     });
     const topSetBtn = document.getElementById('btnSettingsTop');
     if (topSetBtn) topSetBtn.classList.toggle('settings-active', viewName === 'settings');
@@ -796,11 +840,13 @@
 
   let reloadSeq = 0;
   async function reloadState(opts = {}) {
+    if (GT.demoMode && !opts?.forceReal) return;
     const mySeq = ++reloadSeq;
     const api = await waitForPyAPI();
     if (!api) return;
     const st = await api.get_state();
     if (mySeq !== reloadSeq) return;
+    if (GT.demoMode && !opts?.forceReal) return;
     if (st && typeof st === 'object') {
       GT.state = st;
       if (!GT.selectedGameId && st.games?.length) {
@@ -838,12 +884,14 @@
   GT.reloadState = reloadState;
 
   window.__gtOnBackendStateChanged = async function (reason) {
+    if (GT.demoMode) return;
     await reloadState({ backgroundReason: reason || null });
     if (GT.refreshStatusBar) GT.refreshStatusBar();
     if (reason === 'lan_imported') showToast(GT.isDe() ? 'WLAN-Sync: Datenbank aktualisiert!' : 'Wi-Fi Sync: Database updated!');
   };
 
   window.__gtOnMediaUpdated = async function () {
+    if (GT.demoMode) return;
     await reloadState({ backgroundReason: 'media_updated' });
     if (GT.refreshStatusBar) GT.refreshStatusBar();
     if (GT.activeView === 'gallery' && GT.renderGalleryView) GT.renderGalleryView();
@@ -906,14 +954,7 @@
   GT.sortGamesBySpec = sortGamesBySpec;
 
   function updateSidebarCounters() {
-    const games = GT.state.games || [];
-    const bl = games.filter((g) => g.status === 'Backlog').length;
-    const sess = (GT.state.sessions || []).length;
-    const media = games.reduce((a, g) => a + (g.media?.length || 0), 0);
-    document.getElementById('navCntLibrary').textContent = games.length || '';
-    document.getElementById('navCntBacklog').textContent = bl || '';
-    document.getElementById('navCntSessions').textContent = sess || '';
-    document.getElementById('navCntMedia').textContent = media || '';
+    // v8.1 Discord Icon Rail stays clean without numeric counter badges
   }
 
   function populateLibraryDropdowns(force = false) {
@@ -1076,9 +1117,11 @@
 
     let hltbBarHTML = '';
     if (!g.isEndless && g.estimatedHours && g.estimatedHours > 0) {
-      const pct = Math.min(100, Math.max(2, Math.round(((Number(g.hours) || 0) / g.estimatedHours) * 100)));
-      const goldCls = (g.is100Percent || pct >= 100) ? ' is-gold' : '';
-      hltbBarHTML = `<div class="card-hltb-bar" title="HLTB: ${pct}% (${esc(GT.fmtHours(g.hours))} / ~${g.estimatedHours} h)"><div class="card-hltb-fill${goldCls}" style="width:${pct}%"></div></div>`;
+      const playedH = Number(g.hours) || 0;
+      const rawPct = Math.max(0, Math.round((playedH / g.estimatedHours) * 100));
+      const barPct = playedH > 0 ? Math.min(100, Math.max(2, rawPct)) : 0;
+      const goldCls = (g.is100Percent || rawPct >= 100) ? ' is-gold' : '';
+      hltbBarHTML = `<div class="card-hltb-bar" title="HLTB: ${rawPct}% (${esc(GT.fmtHours(playedH))} / ~${g.estimatedHours} h)"><div class="card-hltb-fill${goldCls}" style="width:${barPct}%"></div></div>`;
     }
 
     const cardClasses = `game-card${isSel ? ' selected' : ''}${isLive ? ' is-live' : ''}`;
@@ -1249,7 +1292,14 @@
     const isTimerOnThis = mt && mt.gameId === g.id;
 
     let mediaItems = [];
-    if (window.pywebview?.api?.get_media_list) {
+    if (GT.demoMode) {
+      mediaItems = (g.media || []).map((m) => ({
+        ...m,
+        gameId: g.id,
+        gameTitle: g.title,
+        isBanner: g.bannerMediaId === m.id,
+      }));
+    } else if (window.pywebview?.api?.get_media_list) {
       try { mediaItems = await window.pywebview.api.get_media_list(g.id); } catch (_) {}
     }
     if (renderSeq !== dpRenderSeq || GT.selectedGameId !== g.id) return;
@@ -1458,6 +1508,7 @@
       if (cleanPatch.status && cleanPatch.status !== 'Completed') {
         cleanPatch.completedAt = '';
       }
+      if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
       const res = window.pywebview?.api?.patch_game
         ? await window.pywebview.api.patch_game(g.id, { ...cleanPatch, updatedAt: Date.now() })
         : await window.pywebview.api.upsert_game({ ...((GT.state.games || []).find((x) => x.id === g.id) || g), ...cleanPatch, updatedAt: Date.now() });
@@ -1556,7 +1607,7 @@
     document.getElementById('btnDpAddSession').onclick = () => GT.openSessionEditor && GT.openSessionEditor(null, g.id);
 
     const clrBan = document.getElementById('btnDpClearBanner');
-    if (clrBan) clrBan.onclick = async () => { await window.pywebview.api.set_game_banner_media(g.id, ''); await reloadState(); };
+    if (clrBan) clrBan.onclick = async () => { if (GT.guardDemoWrite()) return; await window.pywebview.api.set_game_banner_media(g.id, ''); await reloadState(); };
     const addShotsBtn = document.getElementById('btnDpAddShots');
     if (addShotsBtn) addShotsBtn.onclick = async () => {
       const res = await window.pywebview?.api?.pick_media_files_dialog?.(g.id);
@@ -1576,6 +1627,7 @@
 
     const startTimerBtn = document.getElementById('btnDpStartTimer');
     if (startTimerBtn) startTimerBtn.onclick = async () => {
+      if (GT.guardDemoWrite()) return;
       const res = await window.pywebview.api.start_manual_timer(g.id);
       if (res?.ok) { showToast(`${GT.isDe() ? 'Stoppuhr gestartet' : 'Stopwatch started'}: ${g.title}`); GT.refreshStatusBar && GT.refreshStatusBar(); renderDetailPanel(); }
       else showToast(res?.error || 'Error');
@@ -1586,6 +1638,7 @@
     box.querySelectorAll('[data-dp-rm-exe]').forEach((el) => {
       el.onclick = async () => {
         const exe = el.getAttribute('data-dp-rm-exe');
+        if (GT.guardDemoWrite()) return;
         await window.pywebview.api.set_game_exes(g.id, (g.exeNames || []).filter((x) => x !== exe));
         await reloadState();
       };
@@ -1615,7 +1668,15 @@
     // v7.0 Dynamic dominant cover color tint for Detail Panel
     const dpAside = document.getElementById('detailPanel');
     if (dpAside) {
-      if (GT.state.desktopSettings?.dynamicCoverColor !== false && window.pywebview?.api?.get_cover_dominant_color) {
+      if (GT.demoMode && GT.state.desktopSettings?.dynamicCoverColor !== false) {
+        if (g._demoAccentColor) {
+          dpAside.style.setProperty('--dp-dyn-color', g._demoAccentColor);
+          dpAside.classList.add('has-dyn-color');
+        } else {
+          dpAside.classList.remove('has-dyn-color');
+          dpAside.style.removeProperty('--dp-dyn-color');
+        }
+      } else if (GT.state.desktopSettings?.dynamicCoverColor !== false && window.pywebview?.api?.get_cover_dominant_color) {
         const reqGid = g.id;
         window.pywebview.api.get_cover_dominant_color(reqGid).then((res) => {
           if (GT.selectedGameId !== reqGid) return;
@@ -1643,6 +1704,7 @@
       : `Stop console timer for "${mt.gameTitle}" (${fmtDurationHMS(mt.elapsedSec)}).\n\nOptional session note ("Where did I leave off?"):`;
     const note = await GT.prompt(msg, '', GT.isDe() ? '⏱️ Konsolen-Session speichern' : '⏱️ Save Console Session');
     if (note === null) return;
+    if (GT.guardDemoWrite()) return;
     const res = await window.pywebview.api.stop_manual_timer(true, note);
     if (res?.ok) {
       showToast(`${GT.isDe() ? 'Session gespeichert' : 'Session saved'} (+${res.session?.durationMin || 1} ${t('unit_min')})`);
@@ -1658,6 +1720,7 @@
       : (ids.length === 1 ? `Delete "${label}"? (You can undo this for 5 seconds.)` : `Delete ${ids.length} selected games?`);
     const ok = await GT.confirm(msg, GT.isDe() ? 'Spiel löschen' : 'Delete Game', true);
     if (!ok) return;
+    if (GT.guardDemoWrite()) return;
     const res = await window.pywebview.api.delete_games(ids);
     if (res?.ok) {
       GT.selectedIds.clear();
@@ -1716,6 +1779,7 @@
     if (!g) return;
     const act = btn.getAttribute('data-ctx');
     const doPatch = async (patch) => {
+      if (GT.guardDemoWrite()) return;
       const res = await window.pywebview.api.patch_game(gid, { ...patch, updatedAt: Date.now() });
       if (res?.ok) await reloadState();
     };
@@ -1897,6 +1961,7 @@
     const origHoursStr = document.getElementById('editHours')?.dataset?.origHours ?? '';
     const curHoursStr = document.getElementById('editHours')?.value ?? '';
     const hoursUnchanged = Boolean(payload.id && origHoursStr !== '' && Math.abs(parseNum(curHoursStr) - parseNum(origHoursStr)) < 0.005);
+    if (GT.guardDemoWrite()) return;
     if (hoursUnchanged && window.pywebview?.api?.patch_game) {
       const patchPayload = { ...payload };
       delete patchPayload.id;
@@ -2071,7 +2136,7 @@
     if (!Array.isArray(GT.state.goty[y])) GT.state.goty[y] = [null, null, null, null, null];
     while (GT.state.goty[y].length < 5) GT.state.goty[y].push(null);
   }
-  async function saveGoty() { await window.pywebview.api.update_app_prefs({ goty: GT.state.goty }); await reloadState(); }
+  async function saveGoty() { if (GT.guardDemoWrite()) { renderGotyView(); return; } await window.pywebview.api.update_app_prefs({ goty: GT.state.goty }); await reloadState(); }
   async function setGotySlot(year, rankIdx, gameId) {
     ensureGotyYear(year);
     const arr = GT.state.goty[year];
@@ -2203,6 +2268,7 @@
   let cmdActiveIdx = 0;
 
   async function confirmDiscardOrSaveDirtyNotes(targetGameId) {
+    if (GT.demoMode) { dpNotesDirty = false; dpNotesDirtyGameId = null; return true; }
     if (!dpNotesDirty || !dpNotesDirtyGameId || dpNotesDirtyGameId === targetGameId) return true;
     const prevGame = (GT.state.games || []).find((x) => x.id === dpNotesDirtyGameId);
     const notesEl = document.getElementById('dpNotesArea');
@@ -2289,7 +2355,7 @@
       { ico: '🩺', title: t('dd_opt_health'), sub: t('menu_options'), run: () => GT.runAction('open-settings-tab:maintenance') },
       ...['rado','midnight','oled','cyberpunk','retro','ember'].map((th) => ({
         ico: '🎨', title: `Theme: ${th}`, sub: 'Theme',
-        run: async () => { await window.pywebview.api.update_app_prefs({ theme: th }); await reloadState(); }
+        run: async () => { GT.state.theme = th; applyVisualSettings(); if (!GT.demoMode) { await window.pywebview.api.update_app_prefs({ theme: th }); await reloadState(); } }
       }))
     ];
     const gameHits = (GT.state.games || [])
@@ -2496,7 +2562,7 @@
   document.getElementById('libSortSelect').addEventListener('change', async (e) => {
     renderLibrary({ skipDetail: true, skipDropdowns: true });
     GT.state.desktopSettings.librarySort = e.target.value;
-    await window.pywebview.api.save_desktop_settings({ librarySort: e.target.value });
+    if (!GT.demoMode) await window.pywebview.api.save_desktop_settings({ librarySort: e.target.value });
   });
 
   document.getElementById('blSearch').oninput = debounce(() => renderBacklog(), 120);
@@ -2505,7 +2571,7 @@
   document.getElementById('blSortSelect').addEventListener('change', async (e) => {
     renderBacklog();
     GT.state.desktopSettings.backlogSort = e.target.value;
-    await window.pywebview.api.save_desktop_settings({ backlogSort: e.target.value });
+    if (!GT.demoMode) await window.pywebview.api.save_desktop_settings({ backlogSort: e.target.value });
   });
   document.getElementById('btnResetBlFilters').onclick = () => {
     document.getElementById('blSearch').value = '';
@@ -2513,7 +2579,7 @@
     document.getElementById('blFilterGenre').value = 'all';
     document.getElementById('blSortSelect').value = 'price:desc';
     GT.state.desktopSettings.backlogSort = 'price:desc';
-    window.pywebview?.api?.save_desktop_settings?.({ backlogSort: 'price:desc' });
+    if (!GT.demoMode) window.pywebview?.api?.save_desktop_settings?.({ backlogSort: 'price:desc' });
     syncCombo(document.getElementById('blFilterLauncher'));
     syncCombo(document.getElementById('blFilterGenre'));
     renderBacklog();
@@ -2546,21 +2612,16 @@
     GT.state.desktopSettings.viewMode = next;
     applyVisualSettings();
     renderLibrary();
-    await window.pywebview.api.save_desktop_settings({ viewMode: next });
+    if (!GT.demoMode) await window.pywebview.api.save_desktop_settings({ viewMode: next });
   };
   document.getElementById('btnDetailPanelToggle').onclick = async () => {
     const next = GT.state.desktopSettings?.detailPanelOpen === false;
     GT.state.desktopSettings.detailPanelOpen = next;
     applyVisualSettings();
-    await window.pywebview.api.save_desktop_settings({ detailPanelOpen: next });
+    if (!GT.demoMode) await window.pywebview.api.save_desktop_settings({ detailPanelOpen: next });
   };
 
-  document.getElementById('btnToggleSidebarCollapse').onclick = async () => {
-    const next = !Boolean(GT.state.desktopSettings?.sidebarCollapsed);
-    GT.state.desktopSettings.sidebarCollapsed = next;
-    applyVisualSettings();
-    await window.pywebview.api.save_desktop_settings({ sidebarCollapsed: next });
-  };
+
 
   (() => {
     const splitter = document.getElementById('detailSplitter');
@@ -2579,7 +2640,8 @@
     splitter.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       moved = true;
-      currentW = Math.max(300, Math.min(620, Math.round(window.innerWidth - e.clientX)));
+      const wsRight = document.getElementById('workspace')?.getBoundingClientRect().right || window.innerWidth;
+      currentW = Math.max(300, Math.min(620, Math.round(wsRight - e.clientX)));
       document.documentElement.style.setProperty('--detail-w', `${currentW}px`);
     });
     const finishDrag = async () => {
@@ -2589,7 +2651,7 @@
       document.body.classList.remove('resizing-detail');
       if (moved) {
         GT.state.desktopSettings.detailPanelWidth = currentW;
-        await window.pywebview.api.save_desktop_settings({ detailPanelWidth: currentW });
+        if (!GT.demoMode) await window.pywebview.api.save_desktop_settings({ detailPanelWidth: currentW });
       }
     };
     splitter.addEventListener('pointerup', finishDrag);
@@ -2615,6 +2677,7 @@
     const vis = new Set(getFilteredGames().map((g) => g.id));
     const targetIds = [...GT.selectedIds].filter((id) => vis.has(id));
     if (!targetIds.length) return;
+    if (GT.guardDemoWrite()) return;
     const res = await window.pywebview.api.batch_update_games(targetIds, updates);
     if (res?.ok) {
       document.getElementById('batchStatusSel').value = '';
@@ -2830,7 +2893,7 @@
     gzSliderEl.addEventListener('change', async () => {
       const val = Number(gzSliderEl.value);
       const gz = val <= 1 ? 'compact' : (val >= 3 ? 'large' : 'medium');
-      await window.pywebview?.api?.save_desktop_settings?.({ gridZoom: gz });
+      if (!GT.demoMode) await window.pywebview?.api?.save_desktop_settings?.({ gridZoom: gz });
     });
   }
 
@@ -2864,6 +2927,7 @@
     }
     const reader = new FileReader();
     reader.onload = async () => {
+      if (GT.guardDemoWrite()) return;
       const res = await window.pywebview?.api?.save_pasted_cover_dataurl?.(String(reader.result || ''), '');
       if (res?.ok && res.coverRef) {
         document.getElementById('editCover').value = res.coverRef;
@@ -2925,6 +2989,7 @@
       })));
       const valid = items.filter((x) => x && x.dataUrl);
       if (!valid.length) return;
+      if (GT.guardDemoWrite()) return;
       const res = await window.pywebview?.api?.import_media_dataurls?.(gid, valid);
       if (res?.ok && res.added > 0) {
         showToast(t('toast_shots_dropped').replace('{n}', String(res.added)));
@@ -2943,4 +3008,586 @@
     if (caEl && !caEl.disabled) caEl.value = '';
   });
 
+
+  /* ---------- v8.0 Frameless Custom Titlebar (Win11 Controls, Drag & 8-Edge Resize) ---------- */
+  let winIsMaximized = false;
+  function syncWindowControlLabels() {
+    const de = GT.isDe();
+    const minBtn = document.getElementById('btnWinMin');
+    const maxBtn = document.getElementById('btnWinMax');
+    const clsBtn = document.getElementById('btnWinClose');
+    const maxIco = document.getElementById('winMaxIcon');
+    const minToTray = Boolean(GT.state.desktopSettings?.minimizeToTrayOnClose);
+    if (minBtn) minBtn.title = de ? 'Minimieren' : 'Minimize';
+    if (maxBtn) maxBtn.title = winIsMaximized ? (de ? 'Wiederherstellen' : 'Restore') : (de ? 'Maximieren' : 'Maximize');
+    if (clsBtn) clsBtn.title = minToTray ? (de ? 'In System-Tray minimieren' : 'Minimize to System Tray') : (de ? 'Schließen' : 'Close');
+    if (maxIco) {
+      maxIco.innerHTML = winIsMaximized
+        ? '<path d="M3.2 3.2V1.6h6.2v6.2H7.8M1.6 3.2h6.2v6.2H1.6z" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>'
+        : '<rect x="1.5" y="1.5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.15"/>';
+    }
+  }
+  window.__gtOnWinStateChanged = function (isMax) {
+    winIsMaximized = Boolean(isMax);
+    document.documentElement.setAttribute('data-win-maximized', winIsMaximized ? '1' : '0');
+    syncWindowControlLabels();
+  };
+
+  (() => {
+    document.documentElement.setAttribute('data-win-maximized', '0');
+    const minBtn = document.getElementById('btnWinMin');
+    const maxBtn = document.getElementById('btnWinMax');
+    const clsBtn = document.getElementById('btnWinClose');
+    if (minBtn) minBtn.onclick = () => window.pywebview?.api?.window_minimize?.();
+    if (maxBtn) maxBtn.onclick = async () => {
+      const res = await window.pywebview?.api?.window_toggle_maximize?.();
+      if (res && typeof res.maximized === 'boolean') window.__gtOnWinStateChanged(res.maximized);
+    };
+    if (clsBtn) clsBtn.onclick = () => window.pywebview?.api?.window_close?.();
+
+    const headerEl = document.getElementById('topHeader');
+    const interactiveSel = 'button, a, input, select, textarea, .brand-badge, #topLivePill, #topShotsPill, .win-controls';
+    if (headerEl) {
+      let draggingWin = false;
+      let dragBusy = false;
+      let dragPending = false;
+      let dragPtrId = null;
+
+      const pumpDrag = () => {
+        if (!draggingWin || dragBusy || !dragPending) return;
+        dragBusy = true;
+        dragPending = false;
+        Promise.resolve(window.pywebview?.api?.window_update_drag?.())
+          .catch(() => {})
+          .finally(() => {
+            dragBusy = false;
+            if (draggingWin && dragPending) requestAnimationFrame(pumpDrag);
+          });
+      };
+
+      headerEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest(interactiveSel)) return;
+        if (!window.pywebview?.api?.window_begin_drag) return;
+        closeActiveCombo();
+        draggingWin = true;
+        dragPending = false;
+        dragPtrId = e.pointerId;
+        try { headerEl.setPointerCapture(e.pointerId); } catch (_) {}
+        window.pywebview.api.window_begin_drag();
+      });
+
+      headerEl.addEventListener('pointermove', (e) => {
+        if (!draggingWin || e.pointerId !== dragPtrId) return;
+        dragPending = true;
+        if (!dragBusy) requestAnimationFrame(pumpDrag);
+      });
+
+      const endWinDrag = (e) => {
+        if (!draggingWin) return;
+        if (e && dragPtrId !== null && e.pointerId !== dragPtrId) return;
+        draggingWin = false;
+        dragPending = false;
+        if (dragPtrId !== null) {
+          try { headerEl.releasePointerCapture(dragPtrId); } catch (_) {}
+          dragPtrId = null;
+        }
+        window.pywebview?.api?.window_end_drag?.();
+      };
+      headerEl.addEventListener('pointerup', endWinDrag);
+      headerEl.addEventListener('pointercancel', endWinDrag);
+
+      headerEl.addEventListener('dblclick', async (e) => {
+        if (e.target.closest(interactiveSel)) return;
+        const res = await window.pywebview?.api?.window_toggle_maximize?.();
+        if (res && typeof res.maximized === 'boolean') window.__gtOnWinStateChanged(res.maximized);
+      });
+    }
+
+    const rzLayer = document.getElementById('winResizeLayer');
+    if (rzLayer) {
+      let resizingWin = false;
+      let rzBusy = false;
+      let rzPending = false;
+      let rzPtrId = null;
+      let rzTarget = null;
+
+      const pumpResize = () => {
+        if (!resizingWin || rzBusy || !rzPending) return;
+        rzBusy = true;
+        rzPending = false;
+        Promise.resolve(window.pywebview?.api?.window_update_resize?.())
+          .catch(() => {})
+          .finally(() => {
+            rzBusy = false;
+            if (resizingWin && rzPending) requestAnimationFrame(pumpResize);
+          });
+      };
+
+      rzLayer.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || winIsMaximized) return;
+        const handle = e.target.closest('[data-win-resize]');
+        if (!handle || !window.pywebview?.api?.window_begin_resize) return;
+        const edge = handle.getAttribute('data-win-resize');
+        resizingWin = true;
+        rzPending = false;
+        rzPtrId = e.pointerId;
+        rzTarget = handle;
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        window.pywebview.api.window_begin_resize(edge);
+      });
+
+      rzLayer.addEventListener('pointermove', (e) => {
+        if (!resizingWin || e.pointerId !== rzPtrId) return;
+        rzPending = true;
+        if (!rzBusy) requestAnimationFrame(pumpResize);
+      });
+
+      const endWinResize = (e) => {
+        if (!resizingWin) return;
+        if (e && rzPtrId !== null && e.pointerId !== rzPtrId) return;
+        resizingWin = false;
+        rzPending = false;
+        if (rzTarget && rzPtrId !== null) {
+          try { rzTarget.releasePointerCapture(rzPtrId); } catch (_) {}
+        }
+        rzTarget = null;
+        rzPtrId = null;
+        window.pywebview?.api?.window_end_resize?.();
+      };
+      rzLayer.addEventListener('pointerup', endWinResize);
+      rzLayer.addEventListener('pointercancel', endWinResize);
+    }
+
+    // Sync initial maximized state once pywebview bridge is ready
+    waitForPyAPI().then(async (api) => {
+      try {
+        const ws = await api?.get_window_state?.();
+        if (ws && typeof ws.maximized === 'boolean') window.__gtOnWinStateChanged(ws.maximized);
+        else syncWindowControlLabels();
+      } catch (_) {
+        syncWindowControlLabels();
+      }
+    });
+  })();
+
+  /* ---------- v8.1 Curated Sidebar SVG Icon Pack & Discord Rail Tooltip ---------- */
+  const _svg = (body) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+  const SIDEBAR_ICON_PACK = {
+    library: [
+      { id: 'gamepad', en: 'Gamepad', de: 'Gamepad', svg: _svg('<rect x="2.5" y="6.5" width="19" height="11" rx="4.5"/><path d="M6.5 12h4M8.5 10v4"/><circle cx="15.5" cy="10.5" r=".9" fill="currentColor" stroke="none"/><circle cx="17.8" cy="13.2" r=".9" fill="currentColor" stroke="none"/>') },
+      { id: 'grid', en: 'Game Grid', de: 'Spiele-Raster', svg: _svg('<rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/>') },
+      { id: 'shelf', en: 'Game Shelf', de: 'Regal / Hüllen', svg: _svg('<path d="M4 19.5V5.5a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v14M10.5 19.5V6.5a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v13M16.5 19.5l1.6-12.8a1 1 0 0 1 1.1-.9l1.6.2a1 1 0 0 1 .9 1.1L20.1 19.5M3 19.5h18"/>') },
+      { id: 'disc', en: 'Game Disc', de: 'Spiele-Disc', svg: _svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M7.5 7.5a6.4 6.4 0 0 1 4.5-1.9"/>') },
+      { id: 'layers', en: 'Collection Stack', de: 'Sammlungs-Stapel', svg: _svg('<path d="M12 3.5L3 8l9 4.5L21 8l-9-4.5z"/><path d="M3 12.5L12 17l9-4.5"/><path d="M3 16.5L12 21l9-4.5"/>') },
+    ],
+    backlog: [
+      { id: 'checklist', en: 'Checklist', de: 'Checkliste', svg: _svg('<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><path d="M9 3.5v2h6v-2M9 11l1.5 1.5L13.5 9.5M9 15.5h6"/>') },
+      { id: 'inbox', en: 'Queue Tray', de: 'Warteschlange', svg: _svg('<path d="M4 13l1.6-7.2A1.5 1.5 0 0 1 7.1 4.5h9.8a1.5 1.5 0 0 1 1.5 1.3L20 13v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-5z"/><path d="M4 13h4.5l1.5 2.2h4l1.5-2.2H20"/>') },
+      { id: 'bookmark', en: 'Bookmark', de: 'Lesezeichen', svg: _svg('<path d="M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-4-6.5 4V5.5a1 1 0 0 1 1-1z"/>') },
+      { id: 'hourglass', en: 'Hourglass', de: 'Sanduhr', svg: _svg('<path d="M6 3.5h12M6 20.5h12M7.5 3.5v3.2a4.5 4.5 0 0 0 2 3.7L12 12l2.5-1.6a4.5 4.5 0 0 0 2-3.7V3.5M7.5 20.5v-3.2a4.5 4.5 0 0 1 2-3.7L12 12l2.5 1.6a4.5 4.5 0 0 1 2 3.7v3.2"/>') },
+      { id: 'queue', en: 'Priority List', de: 'Prioritätenliste', svg: _svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>') },
+    ],
+    casino: [
+      { id: 'dice', en: 'Gaming Die', de: 'Würfel', svg: _svg('<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"/>') },
+      { id: 'wheel', en: 'Fortune Wheel', de: 'Glücksrad', svg: _svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3v6.8M12 14.2V21M3 12h6.8M14.2 12H21M5.6 5.6l4.8 4.8M13.6 13.6l4.8 4.8M18.4 5.6l-4.8 4.8M10.4 13.6l-4.8 4.8"/>') },
+      { id: 'chip', en: 'Casino Chip', de: 'Casino-Chip', svg: _svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>') },
+      { id: 'cards', en: 'Mystery Cards', de: 'Spielkarten', svg: _svg('<rect x="8.5" y="4" width="11" height="15" rx="2"/><path d="M5.5 7.5H5a1.5 1.5 0 0 0-1.5 1.5v10A1.5 1.5 0 0 0 5 20.5h8.5a1.5 1.5 0 0 0 1.5-1.5v-.5"/><path d="M14 9.5l1.6 2-1.6 2-1.6-2 1.6-2z" fill="currentColor" stroke="none"/>') },
+      { id: 'sparkles', en: 'Jackpot Stars', de: 'Jackpot-Sterne', svg: _svg('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/>') },
+    ],
+    stats: [
+      { id: 'bars', en: 'Bar Chart', de: 'Balkendiagramm', svg: _svg('<path d="M4 20h16"/><rect x="5.5" y="12" width="3" height="8" rx=".8"/><rect x="10.5" y="7.5" width="3" height="12.5" rx=".8"/><rect x="15.5" y="4" width="3" height="16" rx=".8"/>') },
+      { id: 'pie', en: 'Donut Chart', de: 'Kreisdiagramm', svg: _svg('<path d="M21 12A9 9 0 1 1 12 3v9h9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5z"/>') },
+      { id: 'trend', en: 'Trend Line', de: 'Trend-Kurve', svg: _svg('<path d="M3.5 19.5h17"/><path d="M4.5 15.5l4.8-5 3.8 3.2L19.5 6.5"/><path d="M15.5 6.5h4v4"/>') },
+      { id: 'gauge', en: 'Metrics Gauge', de: 'Tacho / Metrik', svg: _svg('<path d="M4.5 17.5a9 9 0 1 1 15 0"/><path d="M12 14l4.2-4.2"/><circle cx="12" cy="14.5" r="1.6"/>') },
+      { id: 'hex', en: 'Radar Chart', de: 'Radar-Diagramm', svg: _svg('<polygon points="12,3 19.8,7.5 19.8,16.5 12,21 4.2,16.5 4.2,7.5"/><polygon points="12,7.5 16,10 15,15.5 9.5,16 7.5,11" fill="currentColor" fill-opacity="0.16"/>') },
+    ],
+    analytics: [
+      { id: 'stopwatch', en: 'Stopwatch', de: 'Stoppuhr', svg: _svg('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l3-3M9.5 3h5M12 3v3M18 6.5l1.5 1.5"/>') },
+      { id: 'pulse', en: 'Activity Pulse', de: 'Aktivitäts-Puls', svg: _svg('<path d="M3 12h4l2.5-6.5L13 18.5l2.5-6.5H21"/>') },
+      { id: 'calendar', en: 'Heatmap Calendar', de: 'Heatmap-Kalender', svg: _svg('<rect x="3.5" y="4.5" width="17" height="16" rx="2.2"/><path d="M8 2.8v3.2M16 2.8v3.2M3.5 9.5h17"/><rect x="7" y="12.5" width="2.5" height="2.5" rx=".5" fill="currentColor" stroke="none"/><rect x="11" y="12.5" width="2.5" height="2.5" rx=".5" fill="currentColor" stroke="none"/><rect x="15" y="15.8" width="2.5" height="2.5" rx=".5" fill="currentColor" stroke="none"/>') },
+      { id: 'clock', en: 'Session Clock', de: 'Uhr / Verlauf', svg: _svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.6 2.2"/>') },
+      { id: 'flame', en: 'Streak Flame', de: 'Streak-Flamme', svg: _svg('<path d="M12.3 3.2c.6 3.2-2.2 4.8-2.2 7.5 0 1.4 1 2.5 2.4 2.5 1.6 0 2.6-1.4 2.3-3.5 2.4 1.6 3.7 4 3.7 6.3A6.5 6.5 0 0 1 5.5 16c0-4.2 3.1-7.4 6.8-12.8z"/>') },
+    ],
+    gallery: [
+      { id: 'image', en: 'Photo Frame', de: 'Bilderrahmen', svg: _svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><circle cx="9" cy="9.5" r="1.5"/><path d="M20.5 16l-4.8-4.8a1.2 1.2 0 0 0-1.7 0L7 18.5"/>') },
+      { id: 'camera', en: 'Camera', de: 'Kamera', svg: _svg('<path d="M4 8.5h3l1.5-2.5h7L17 8.5h3a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="14" r="3.2"/>') },
+      { id: 'aperture', en: 'Shutter Lens', de: 'Kamera-Blende', svg: _svg('<circle cx="12" cy="12" r="9"/><path d="M14.3 8l5.2 9M9.7 8h10.4M7.4 12l5.2-9M9.7 16L4.5 7M14.3 16H3.9M16.6 12l-5.2 9"/>') },
+      { id: 'film', en: 'Captures Film', de: 'Filmstreifen', svg: _svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9.5h4M16.5 9.5h4M3.5 14.5h4M16.5 14.5h4"/>') },
+      { id: 'collage', en: 'Photo Collage', de: 'Foto-Collage', svg: _svg('<rect x="3.5" y="3.5" width="7.5" height="10" rx="1.6"/><rect x="13" y="3.5" width="7.5" height="6" rx="1.6"/><rect x="13" y="11.5" width="7.5" height="9" rx="1.6"/><rect x="3.5" y="15.5" width="7.5" height="5" rx="1.6"/>') },
+    ],
+    goty: [
+      { id: 'trophy', en: 'Trophy Cup', de: 'Pokal', svg: _svg('<path d="M7 4.5h10v4.8a5 5 0 0 1-10 0V4.5z"/><path d="M7 6.5H4.5a2 2 0 0 0 0 4H7M17 6.5h2.5a2 2 0 0 1 0 4H17M12 14.3v4.2M8.5 20h7"/>') },
+      { id: 'crown', en: 'Royal Crown', de: 'Krone', svg: _svg('<path d="M3.5 18.5h17L19 7.5l-4.5 4L12 5.5l-2.5 6-4.5-4-1.5 11z"/>') },
+      { id: 'medal', en: 'Award Medal', de: 'Medaille', svg: _svg('<circle cx="12" cy="14.5" r="5.5"/><path d="M9.5 9.5L7 3.5h10l-2.5 6"/><path d="M12 12.2l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.8-1.6.8.3-1.8-1.3-1.2 1.8-.3.8-1.6z" fill="currentColor" stroke="none"/>') },
+      { id: 'star', en: 'Hall of Fame Star', de: 'Ruhmeshalle-Stern', svg: _svg('<path d="M12 3.5l2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8L6.6 20.1l1-6-4.3-4.2 6-.9L12 3.5z"/>') },
+      { id: 'shield', en: 'Champion Crest', de: 'Meister-Wappen', svg: _svg('<path d="M12 3.5l7.5 3v5.3c0 4.6-3.1 7.9-7.5 9.2-4.4-1.3-7.5-4.6-7.5-9.2V6.5l7.5-3z"/><path d="M9.5 11.8l1.8 1.8 3.6-3.8"/>') },
+    ],
+    search: [
+      { id: 'bolt', en: 'Quick Bolt', de: 'Schnell-Blitz', svg: _svg('<path d="M13 2.8L4.8 13.5h6.4L10.5 21.2 19.2 10.5h-6.4L13 2.8z"/>') },
+      { id: 'loupe', en: 'Magnifier', de: 'Lupe', svg: _svg('<circle cx="11" cy="11" r="6.8"/><path d="M16.2 16.2L20.5 20.5"/>') },
+      { id: 'command', en: 'Command Key', de: 'Befehlstaste', svg: _svg('<path d="M9 9h6v6H9zM9 9V6.8a2.2 2.2 0 1 0-2.2 2.2H9zm6 0h2.2A2.2 2.2 0 1 0 15 6.8V9zm0 6v2.2a2.2 2.2 0 1 0 2.2-2.2H15zm-6 0H6.8A2.2 2.2 0 1 0 9 17.2V15z"/>') },
+      { id: 'terminal', en: 'Quick Prompt', de: 'Befehlszeile', svg: _svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M7.5 9.5l3 2.5-3 2.5M12.5 14.5h4"/>') },
+    ],
+    help: [
+      { id: 'book', en: 'Handbook', de: 'Handbuch', svg: _svg('<path d="M12 6.5c-2.2-1.5-5.3-1.8-8-1v13c2.7-.8 5.8-.5 8 1m0-13c2.2-1.5 5.3-1.8 8-1v13c-2.7-.8-5.8-.5-8 1m0-13v13"/>') },
+      { id: 'info', en: 'Info Circle', de: 'Info-Kreis', svg: _svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/>') },
+      { id: 'lifebuoy', en: 'Support Ring', de: 'Hilfe-Ring', svg: _svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="M5.6 5.6l3.8 3.8M14.6 14.6l3.8 3.8M18.4 5.6l-3.8 3.8M9.4 14.6l-3.8 3.8"/>') },
+      { id: 'question', en: 'Help Circle', de: 'Fragezeichen', svg: _svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.7"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/>') },
+    ],
+  };
+
+  const SIDEBAR_ICON_SLOTS = [
+    { slot: 'library', labelKey: 'nav_library' },
+    { slot: 'backlog', labelKey: 'nav_backlog' },
+    { slot: 'casino', labelKey: 'nav_casino' },
+    { slot: 'stats', labelKey: 'nav_stats' },
+    { slot: 'analytics', labelKey: 'nav_analytics' },
+    { slot: 'gallery', labelKey: 'nav_gallery' },
+    { slot: 'goty', labelKey: 'nav_goty' },
+    { slot: 'search', labelKey: 'quick_search' },
+    { slot: 'help', labelKey: 'nav_help_docs' },
+  ];
+
+  GT.SIDEBAR_ICON_PACK = SIDEBAR_ICON_PACK;
+  GT.SIDEBAR_ICON_SLOTS = SIDEBAR_ICON_SLOTS;
+
+  function getSidebarIconSvg(slot, customMap = null) {
+    const choices = SIDEBAR_ICON_PACK[slot];
+    if (!choices || !choices.length) return '';
+    const map = customMap || GT.state.desktopSettings?.sidebarIcons || {};
+    const wanted = map[slot];
+    const hit = choices.find((c) => c.id === wanted) || choices[0];
+    return hit.svg;
+  }
+  GT.getSidebarIconSvg = getSidebarIconSvg;
+
+  function renderSidebarIcons() {
+    const map = GT.state.desktopSettings?.sidebarIcons || {};
+    document.querySelectorAll('#sidebar [data-rail-slot]').forEach((btn) => {
+      const slot = btn.getAttribute('data-rail-slot');
+      const ico = btn.querySelector('.nav-ico');
+      if (ico && slot) ico.innerHTML = getSidebarIconSvg(slot, map);
+      const lkey = btn.getAttribute('data-rail-label');
+      if (lkey) btn.setAttribute('aria-label', t(lkey));
+    });
+  }
+  GT.renderSidebarIcons = renderSidebarIcons;
+
+  (() => {
+    const sb = document.getElementById('sidebar');
+    const tip = document.getElementById('railTooltip');
+    if (!sb || !tip) return;
+    let activeBtn = null;
+
+    const hideTip = () => {
+      activeBtn = null;
+      tip.classList.remove('show');
+    };
+    const showTipFor = (btn) => {
+      if (!btn) { hideTip(); return; }
+      activeBtn = btn;
+      const lkey = btn.getAttribute('data-rail-label') || '';
+      const kbd = btn.getAttribute('data-rail-kbd') || '';
+      const labelTxt = lkey ? t(lkey) : (btn.getAttribute('aria-label') || '');
+      tip.innerHTML = `<span>${esc(labelTxt)}</span>${kbd ? `<span class="rt-kbd">${esc(kbd)}</span>` : ''}`;
+      const r = btn.getBoundingClientRect();
+      tip.style.left = `${Math.round(r.right + 12)}px`;
+      tip.style.top = `${Math.round(r.top + r.height / 2)}px`;
+      tip.classList.add('show');
+    };
+
+    sb.addEventListener('pointerover', (e) => {
+      const btn = e.target.closest('.nav-btn[data-rail-slot]');
+      if (btn && btn !== activeBtn) showTipFor(btn);
+    });
+    sb.addEventListener('pointerout', (e) => {
+      if (!activeBtn) return;
+      const rel = e.relatedTarget;
+      if (!rel || !activeBtn.contains(rel)) {
+        const nextBtn = rel?.closest?.('.nav-btn[data-rail-slot]');
+        if (nextBtn) showTipFor(nextBtn);
+        else hideTip();
+      }
+    });
+    sb.addEventListener('pointerdown', hideTip);
+    sb.addEventListener('scroll', hideTip);
+    window.addEventListener('blur', hideTip);
+    renderSidebarIcons();
+  })();
+
+  /* ---------- v8.3 Global 100%-Safe Demo Mode Sandbox ---------- */
+  let _realSelectedGameBeforeDemo = null;
+  let _demoBusy = false;
+
+  function guardDemoWrite(silent = false) {
+    if (!GT.demoMode) return false;
+    if (!silent) showToast(t('toast_demo_blocked'));
+    return true;
+  }
+  GT.guardDemoWrite = guardDemoWrite;
+
+  function _svgUri(svg) {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  function _makeDemoCover(title, subtitle, c1, c2, acc, motif) {
+    const safeT = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const safeS = String(subtitle).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const words = safeT.split(' ');
+    let l1 = safeT, l2 = '';
+    if (safeT.length > 15 && words.length > 1) {
+      const mid = Math.ceil(words.length / 2);
+      l1 = words.slice(0, mid).join(' ');
+      l2 = words.slice(mid).join(' ');
+    }
+    const motifs = {
+      ring: `<circle cx="150" cy="155" r="76" fill="none" stroke="${acc}" stroke-width="2.5" stroke-opacity="0.55"/><circle cx="150" cy="155" r="52" fill="none" stroke="${acc}" stroke-width="1.2" stroke-opacity="0.35"/><polygon points="150,92 172,155 150,218 128,155" fill="${acc}" fill-opacity="0.18" stroke="${acc}" stroke-opacity="0.7"/>`,
+      blade: `<path d="M90 220 L210 85" stroke="${acc}" stroke-width="4" stroke-linecap="round" stroke-opacity="0.75"/><path d="M115 95 L205 195" stroke="#ffffff" stroke-width="1.6" stroke-opacity="0.3"/><circle cx="150" cy="152" r="64" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="6 6" stroke-opacity="0.45"/>`,
+      hex: `<polygon points="150,82 212,118 212,190 150,226 88,190 88,118" fill="${acc}" fill-opacity="0.12" stroke="${acc}" stroke-width="2" stroke-opacity="0.65"/><polygon points="150,110 188,132 188,176 150,198 112,176 112,132" fill="none" stroke="#ffffff" stroke-opacity="0.28"/>`,
+      star: `<path d="M150 86 L168 136 L220 154 L168 172 L150 222 L132 172 L80 154 L132 136 Z" fill="${acc}" fill-opacity="0.2" stroke="${acc}" stroke-width="2" stroke-opacity="0.75"/><circle cx="150" cy="154" r="18" fill="${acc}" fill-opacity="0.5"/>`,
+      peak: `<polygon points="40,245 122,126 172,196 208,148 265,245" fill="${acc}" fill-opacity="0.16" stroke="${acc}" stroke-width="1.8" stroke-opacity="0.55"/><circle cx="204" cy="100" r="24" fill="${acc}" fill-opacity="0.38"/>`,
+    };
+    return _svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">`
+      + `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient>`
+      + `<radialGradient id="r" cx="50%" cy="38%" r="55%"><stop offset="0%" stop-color="${acc}" stop-opacity="0.32"/><stop offset="100%" stop-color="${acc}" stop-opacity="0"/></radialGradient></defs>`
+      + `<rect width="300" height="400" fill="url(#g)"/><rect width="300" height="400" fill="url(#r)"/>`
+      + `<rect x="14" y="14" width="272" height="372" rx="14" fill="none" stroke="${acc}" stroke-opacity="0.28" stroke-width="1.5"/>`
+      + (motifs[motif] || motifs.ring)
+      + `<rect x="0" y="278" width="300" height="122" fill="#04080e" fill-opacity="0.74"/>`
+      + `<text x="150" y="302" text-anchor="middle" fill="${acc}" font-family="Segoe UI,sans-serif" font-size="11" font-weight="700" letter-spacing="2.2">${safeS.toUpperCase()}</text>`
+      + `<text x="150" y="${l2 ? 334 : 344}" text-anchor="middle" fill="#f1f5f9" font-family="Segoe UI,sans-serif" font-size="21" font-weight="800">${l1}</text>`
+      + (l2 ? `<text x="150" y="362" text-anchor="middle" fill="#e2e8f0" font-family="Segoe UI,sans-serif" font-size="20" font-weight="800">${l2}</text>` : '')
+      + `</svg>`
+    );
+  }
+
+  function _makeDemoShot(gameTitle, sceneLabel, c1, c2, acc) {
+    const safeT = String(gameTitle).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const safeL = String(sceneLabel).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return _svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">`
+      + `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient>`
+      + `<radialGradient id="gl" cx="62%" cy="38%" r="52%"><stop offset="0%" stop-color="${acc}" stop-opacity="0.45"/><stop offset="100%" stop-color="${acc}" stop-opacity="0"/></radialGradient></defs>`
+      + `<rect width="640" height="360" fill="url(#bg)"/><rect width="640" height="360" fill="url(#gl)"/>`
+      + `<polygon points="0,360 175,180 315,275 450,150 640,360" fill="#060c14" fill-opacity="0.62"/>`
+      + `<polygon points="0,360 120,245 270,310 420,220 640,360" fill="#03070c" fill-opacity="0.82"/>`
+      + `<circle cx="430" cy="118" r="44" fill="${acc}" fill-opacity="0.28" stroke="${acc}" stroke-opacity="0.65" stroke-width="2"/>`
+      + `<rect x="20" y="294" width="600" height="46" rx="10" fill="#050b12" fill-opacity="0.72" stroke="${acc}" stroke-opacity="0.35"/>`
+      + `<text x="36" y="315" fill="#f8fafc" font-family="Segoe UI,sans-serif" font-size="14" font-weight="800">${safeT}</text>`
+      + `<text x="36" y="332" fill="${acc}" font-family="Segoe UI,sans-serif" font-size="11" font-weight="600">📸 ${safeL} · Demo Capture</text>`
+      + `</svg>`
+    );
+  }
+
+  function buildGlobalDemoState() {
+    const now = new Date();
+    const yNow = now.getFullYear();
+    const fmtDate = (daysAgo) => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const rawSpecs = [
+      { id: 'demo_g_01', title: 'Final Fantasy VII Rebirth', status: 'Active', rating: 9.5, hours: 74.5, hltb: 92, hltbMain: 48, hltbExtra: 92, hltbComp: 162, releaseDate: '2025-01-23', lastPlayed: fmtDate(0), completedAt: '', genres: ['JRPG', 'Action RPG'], tags: ['#mako', '#story', '#goty-pick'], platform: 'Steam', price: 59.99, boughtAt: fmtDate(220), c1: '#071b18', c2: '#0b2f35', acc: '#2ee6a6', motif: 'blade', notes: 'Chapter 11 reached in Nibelheim.\n- [x] Finish Cosmo Canyon Protorelics\n- [x] Upgrade Buster Sword folios\n- [ ] Beat Gilgamesh Island bosses', shots: ['Nibelheim Reactor Glow', 'Cosmo Canyon Observatory'] },
+      { id: 'demo_g_02', title: 'NieR:Automata', status: '100%', rating: 10, hours: 68.2, hltb: 38, hltbMain: 21, hltbExtra: 38, hltbComp: 62, releaseDate: '2017-03-17', lastPlayed: fmtDate(4), completedAt: fmtDate(85), genres: ['Action RPG', 'Sci-Fi'], tags: ['#masterpiece', '#soundtrack'], platform: 'Steam', price: 19.99, boughtAt: `${yNow - 2}-05-12`, c1: '#141923', c2: '#232c3b', acc: '#5ce1e6', motif: 'blade', notes: 'All Endings A–E unlocked.\n- [x] Collect Lunar Tear\n- [x] Upgrade Virtuous Contract to Lv. 4\n- [x] Emil secret boss defeated', shots: ['City Ruins at Dusk', 'Amusement Park Fireworks'] },
+      { id: 'demo_g_03', title: 'Path of Exile 2', status: 'Endless', rating: 9.0, hours: 186.4, hltb: 60, hltbMain: 35, hltbExtra: 60, hltbComp: 150, releaseDate: '2024-12-06', lastPlayed: fmtDate(1), completedAt: '', genres: ['ARPG', 'Hack & Slash'], tags: ['#crafting', '#endgame', '#coop'], platform: 'Steam', price: 27.99, boughtAt: `${yNow - 1}-01-10`, c1: '#1a120a', c2: '#2c1d10', acc: '#f59e0b', motif: 'ring', notes: 'T16 Atlas crafting push.\n- [x] Cap Chaos Resistance (75%)\n- [ ] Craft ilvl 82 Sekhema Sandals\n- [ ] Farm Pinnacle Boss invites', shots: ['Atlas Endgame Map Clear', 'Hideout Crafting Bench'] },
+      { id: 'demo_g_04', title: 'Elden Ring: Shadow of the Erdtree', status: '100%', rating: 9.5, hours: 142.0, hltb: 101, hltbMain: 59, hltbExtra: 101, hltbComp: 134, releaseDate: '2024-06-21', lastPlayed: fmtDate(18), completedAt: fmtDate(140), genres: ['Soulslike', 'Action RPG'], tags: ['#bossrush', '#exploration'], platform: 'Steam', price: 59.99, boughtAt: `${yNow - 2}-06-21`, c1: '#191409', c2: '#2c220f', acc: '#d4b46a', motif: 'ring', notes: '100% achievements cleared with Dex/Faith build.\n- [x] Messmer solo victory\n- [x] Scadutree Blessing Lv. 20', shots: ['Scadutree Horizon', 'Cerulean Coast Vista'] },
+      { id: 'demo_g_05', title: 'Enshrouded', status: 'Active', rating: 8.5, hours: 54.6, hltb: 52, hltbMain: 32, hltbExtra: 52, hltbComp: 88, releaseDate: '2024-01-24', lastPlayed: fmtDate(2), completedAt: '', genres: ['Survival', 'Co-op'], tags: ['#dedicated-server', '#building'], platform: 'Steam', price: 29.99, boughtAt: fmtDate(190), c1: '#0c1a1d', c2: '#1b3533', acc: '#34d399', motif: 'peak', notes: 'Co-op base migrated to dedicated server.\n- [x] Build central crafting hall\n- [ ] Clear Albaneve Summits Flame Shrine', shots: ['Mountain Keep Fortress'] },
+      { id: 'demo_g_06', title: 'Clair Obscur: Expedition 33', status: 'Completed', rating: 9.5, hours: 44.8, hltb: 42, hltbMain: 28, hltbExtra: 42, hltbComp: 65, releaseDate: '2025-04-24', lastPlayed: fmtDate(9), completedAt: fmtDate(32), genres: ['JRPG', 'Turn-Based'], tags: ['#goty-pick', '#artstyle'], platform: 'Steam', price: 44.99, boughtAt: fmtDate(165), c1: '#1b1124', c2: '#2f193d', acc: '#c084fc', motif: 'star', notes: 'Incredible parry-based turn combat and score.', shots: ['Lumiere Harbor Sunset'] },
+      { id: 'demo_g_07', title: 'Baldur’s Gate 3', status: 'Completed', rating: 10, hours: 128.5, hltb: 112, hltbMain: 69, hltbExtra: 112, hltbComp: 170, releaseDate: '2023-08-03', lastPlayed: fmtDate(35), completedAt: `${yNow - 1}-09-14`, genres: ['CRPG', 'Fantasy'], tags: ['#coop', '#story'], platform: 'GOG', price: 47.99, boughtAt: `${yNow - 2}-08-19`, c1: '#1c0f14', c2: '#331720', acc: '#f43f5e', motif: 'star', notes: 'Tactician run finished. Honour Mode saved for winter.', shots: ['Lower City Baldur’s Gate'] },
+      { id: 'demo_g_08', title: 'Hades II', status: 'Active', rating: 9.0, hours: 38.4, hltb: 45, hltbMain: 24, hltbExtra: 45, hltbComp: 95, releaseDate: '2025-09-25', lastPlayed: fmtDate(3), completedAt: '', genres: ['Roguelike', 'Action'], tags: ['#fast-runs', '#soundtrack'], platform: 'Steam', price: 28.99, boughtAt: fmtDate(110), c1: '#0a1c17', c2: '#13372c', acc: '#2dd4bf', motif: 'hex', notes: 'Surface route cleared on 16 Fear.\n- [x] Unlock all Arcana cards\n- [ ] Max out Sister Blades', shots: ['Crossroads Moonlit Altar'] },
+      { id: 'demo_g_09', title: 'Cyberpunk 2077: Phantom Liberty', status: 'Completed', rating: 9.0, hours: 82.0, hltb: 65, hltbMain: 36, hltbExtra: 65, hltbComp: 108, releaseDate: '2023-09-26', lastPlayed: fmtDate(28), completedAt: `${yNow - 1}-11-04`, genres: ['Open World', 'Sci-Fi'], tags: ['#nightcity', '#raytracing'], platform: 'GOG', price: 34.99, boughtAt: `${yNow - 1}-06-15`, c1: '#130821', c2: '#230d38', acc: '#00e5ff', motif: 'hex', notes: 'Dogtown storyline & Netrunner build completed.', shots: ['Dogtown Neon Skyline'] },
+      { id: 'demo_g_10', title: 'The Legend of Zelda: Tears of the Kingdom', status: 'Completed', rating: 9.5, hours: 115.0, hltb: 110, hltbMain: 59, hltbExtra: 110, hltbComp: 235, releaseDate: '2023-05-12', lastPlayed: fmtDate(48), completedAt: `${yNow - 2}-12-20`, genres: ['Adventure', 'Open World'], tags: ['#nintendo', '#exploration'], platform: 'Nintendo', price: 59.99, boughtAt: `${yNow - 2}-05-12`, c1: '#081b15', c2: '#12362a', acc: '#4ade80', motif: 'peak', notes: 'All Lightroots & Temples cleared.' },
+      { id: 'demo_g_11', title: 'Astro Bot', status: '100%', rating: 9.5, hours: 19.5, hltb: 16, hltbMain: 11, hltbExtra: 16, hltbComp: 19, releaseDate: '2024-09-06', lastPlayed: fmtDate(60), completedAt: `${yNow - 1}-02-11`, genres: ['Platformer', 'Family'], tags: ['#platinum', '#joy'], platform: 'PlayStation', price: 69.99, boughtAt: `${yNow - 1}-01-20`, c1: '#09182b', c2: '#132d52', acc: '#38bdf8', motif: 'star', notes: 'Platinum trophy achieved! Great Master Challenge done.' },
+      { id: 'demo_g_12', title: 'Diablo IV', status: 'Paused', rating: 7.5, hours: 63.0, hltb: 48, hltbMain: 26, hltbExtra: 48, hltbComp: 140, releaseDate: '2023-06-06', lastPlayed: fmtDate(72), completedAt: '', genres: ['ARPG', 'Co-op'], tags: ['#seasonal'], platform: 'Blizzard', price: 49.99, boughtAt: `${yNow - 2}-06-06`, c1: '#1d0a0c', c2: '#351217', acc: '#ef4444', motif: 'ring', notes: 'Waiting for next expansion season.' },
+      { id: 'demo_g_13', title: 'Metaphor: ReFantazio', status: 'Backlog', rating: 0, hours: 0, hltb: 84, hltbMain: 64, hltbExtra: 84, hltbComp: 108, releaseDate: '2024-10-11', lastPlayed: '', completedAt: '', genres: ['JRPG', 'Fantasy'], tags: ['#winter-queue'], platform: 'Steam', price: 41.99, boughtAt: fmtDate(45), c1: '#121329', c2: '#23244f', acc: '#818cf8', motif: 'star', notes: 'Top candidate for the Backlog Casino wheel!' },
+      { id: 'demo_g_14', title: 'Alan Wake 2', status: 'Backlog', rating: 0, hours: 0, hltb: 24, hltbMain: 19, hltbExtra: 24, hltbComp: 31, releaseDate: '2023-10-27', lastPlayed: '', completedAt: '', genres: ['Horror', 'Story'], tags: ['#halloween', '#raytracing'], platform: 'Epic Games', price: 24.99, boughtAt: fmtDate(95), c1: '#121016', c2: '#251e2b', acc: '#f97316', motif: 'peak', notes: 'Picked up during seasonal sale.' },
+      { id: 'demo_g_15', title: 'Hollow Knight: Silksong', status: 'Backlog', rating: 0, hours: 0, hltb: 38, hltbMain: 26, hltbExtra: 38, hltbComp: 60, releaseDate: '2025-09-04', lastPlayed: '', completedAt: '', genres: ['Metroidvania', 'Indie'], tags: ['#indie', '#precision'], platform: 'Steam', price: 19.99, boughtAt: fmtDate(30), c1: '#1f0c14', c2: '#3a1423', acc: '#fb7185', motif: 'blade', notes: 'Next up after FF7 Rebirth.' },
+      { id: 'demo_g_16', title: 'Ghost of Yotei', status: 'Backlog', rating: 0, hours: 0, hltb: 46, hltbMain: 28, hltbExtra: 46, hltbComp: 68, releaseDate: '2025-10-02', lastPlayed: '', completedAt: '', genres: ['Action', 'Open World'], tags: ['#samurai', '#playstation'], platform: 'PlayStation', price: 69.99, boughtAt: fmtDate(22), c1: '#1b140d', c2: '#332516', acc: '#eab308', motif: 'peak', notes: 'Ready for a quiet weekend marathon.' },
+      { id: 'demo_g_17', title: 'Blue Prince', status: 'Backlog', rating: 0, hours: 0, hltb: 22, hltbMain: 15, hltbExtra: 22, hltbComp: 45, releaseDate: '2025-04-10', lastPlayed: '', completedAt: '', genres: ['Puzzle', 'Roguelike'], tags: ['#indie', '#mystery'], platform: 'Xbox', price: 0, boughtAt: fmtDate(50), c1: '#0a1628', c2: '#152b4a', acc: '#60a5fa', motif: 'hex', notes: 'Included on PC Game Pass.' },
+      { id: 'demo_g_18', title: 'Elite Dangerous', status: 'Endless', rating: 8.5, hours: 91.5, hltb: 120, hltbMain: 70, hltbExtra: 120, hltbComp: 350, releaseDate: '2014-12-16', lastPlayed: fmtDate(12), completedAt: '', genres: ['Space Sim', 'Sci-Fi'], tags: ['#fsd', '#exploration'], platform: 'Steam', price: 7.49, boughtAt: `${yNow - 3}-11-24`, c1: '#100c18', c2: '#1e162e', acc: '#fb923c', motif: 'ring', notes: 'Engineered Frame Shift Drive (FSD) to 72 LY jump range.' },
+    ];
+
+    const games = rawSpecs.map((sp, idx) => {
+      const cover = _makeDemoCover(sp.title, sp.platform, sp.c1, sp.c2, sp.acc, sp.motif);
+      const media = (sp.shots || []).map((label, sIdx) => ({
+        id: `demo_m_${idx}_${sIdx}`,
+        file: `${sp.id}_shot_${sIdx + 1}.svg`,
+        url: _makeDemoShot(sp.title, label, sp.c1, sp.c2, sp.acc),
+        createdAt: `${fmtDate(idx * 3 + sIdx * 5)}T20:${String(12 + sIdx * 17).padStart(2, '0')}:00`,
+        note: label,
+      }));
+      const is100 = sp.status === '100%';
+      const isEnd = sp.status === 'Endless';
+      const normStatus = is100 ? 'Completed' : (isEnd ? 'Active' : (sp.status === 'Paused' ? 'Backlog' : sp.status));
+      const normRating = sp.rating && sp.rating > 0 ? Math.min(10, Math.max(1, Math.round(sp.rating))) : null;
+      const relYear = sp.releaseDate ? Number(String(sp.releaseDate).slice(0, 4)) || null : null;
+      return {
+        id: sp.id,
+        title: sp.title,
+        status: normStatus,
+        is100Percent: is100,
+        isEndless: isEnd,
+        rating: normRating,
+        hours: sp.hours,
+        estimatedHours: sp.hltb || null,
+        estimatedManual: false,
+        hltbData: sp.hltb ? { main: sp.hltbMain || sp.hltb, extra: sp.hltbExtra || sp.hltb, comp: sp.hltbComp || sp.hltb } : null,
+        releaseDate: sp.releaseDate,
+        releaseYear: relYear,
+        lastPlayed: sp.lastPlayed,
+        completedAt: normStatus === 'Completed' ? sp.completedAt : '',
+        genres: sp.genres,
+        tags: sp.tags,
+        notes: sp.notes,
+        cover,
+        localCover: '',
+        bannerMediaId: idx < 3 && media[0] ? media[0].id : '',
+        copies: [{ platform: sp.platform, price: sp.price, purchaseDate: sp.boughtAt }],
+        exeNames: sp.platform === 'Steam' ? [`${sp.title.replace(/[^A-Za-z0-9]/g, '').slice(0, 14)}.exe`] : [],
+        media,
+        updatedAt: Date.now() - idx * 3600000,
+        _demoAccentColor: sp.acc,
+      };
+    });
+
+    const playedPool = games.filter((g) => g.hours > 0);
+    const sampleNotes = [
+      'Cleared major boss fight & saved at next chapter',
+      'Finished side quests and upgraded main loadout',
+      'Great co-op session with friends on server',
+      'Crafted new endgame upgrade after farming run',
+      'Explored hidden dungeon — next up: main story',
+      '', '', '', '',
+    ];
+    const sessions = [];
+    for (let d = 0; d < 395; d += 3) {
+      if ((d * 5) % 11 === 0) continue;
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - d);
+      const isWe = day.getDay() === 0 || day.getDay() === 6;
+      const cnt = isWe && d % 6 === 0 ? 2 : 1;
+      for (let k = 0; k < cnt; k++) {
+        const g = playedPool[(d + k * 3) % playedPool.length];
+        const hr = isWe ? (k === 0 ? 11 + (d % 5) : 20) : (18 + (d % 4));
+        const dur = isWe ? (65 + ((d * 23) % 165)) : (30 + ((d * 17) % 115));
+        const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hr, (d * 11) % 60);
+        const end = new Date(start.getTime() + dur * 60000);
+        const dk = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+        const ek = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+        sessions.push({
+          id: `demo_s_${d}_${k}`,
+          gameId: g.id,
+          gameTitle: g.title,
+          exeName: g.exeNames[0] || 'Console',
+          start: `${dk}T${start.toTimeString().slice(0, 8)}`,
+          end: `${ek}T${end.toTimeString().slice(0, 8)}`,
+          durationMin: dur,
+          note: sampleNotes[(d + k) % sampleNotes.length],
+          manual: !g.exeNames.length,
+        });
+      }
+    }
+
+    const goty = {
+      [String(yNow)]: ['demo_g_01', 'demo_g_06', 'demo_g_08', 'demo_g_03', 'demo_g_05'],
+      [String(yNow - 1)]: ['demo_g_04', 'demo_g_11', 'demo_g_09', 'demo_g_03', 'demo_g_12'],
+      [String(yNow - 2)]: ['demo_g_02', 'demo_g_07', 'demo_g_10', 'demo_g_18', ''],
+    };
+
+    const dsClone = JSON.parse(JSON.stringify(GT.state.desktopSettings || {}));
+    return {
+      games,
+      rawgKey: '',
+      theme: GT.state.theme || 'rado',
+      lang: GT.state.lang === 'de' ? 'de' : 'en',
+      soundEnabled: GT.state.soundEnabled !== false,
+      customLaunchers: [],
+      goty,
+      gotyUpdatedAt: Date.now(),
+      sessions,
+      desktopSettings: dsClone,
+    };
+  }
+
+  function syncDemoPillUI() {
+    const pill = document.getElementById('sbDemoToggle');
+    if (pill) {
+      pill.classList.toggle('demo-on', GT.demoMode);
+      pill.textContent = GT.demoMode ? t('sb_demo_on') : t('sb_demo_off');
+      pill.setAttribute('aria-pressed', GT.demoMode ? 'true' : 'false');
+    }
+    document.body.classList.toggle('is-demo-mode', GT.demoMode);
+  }
+  GT.syncDemoPillUI = syncDemoPillUI;
+
+  async function toggleDemoMode() {
+    if (_demoBusy) return;
+    _demoBusy = true;
+    try {
+      if (!GT.demoMode) {
+        await confirmDiscardOrSaveDirtyNotes(null);
+        closeActiveCombo();
+        hideContextMenu();
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => {
+          if (m.id !== 'nativeDialogBackdrop') closeModal(m.id);
+        });
+        GT.multiSelectMode = false;
+        GT.selectedIds.clear();
+        activeUndoToken = null;
+        _realSelectedGameBeforeDemo = GT.selectedGameId;
+
+        await window.pywebview?.api?.set_demo_mode?.(true);
+
+        GT.demoMode = true;
+        GT.state = buildGlobalDemoState();
+        GT.selectedGameId = GT.state.games[0]?.id || null;
+        GT.statusFilter = 'all';
+        GT.activeTagFilter = '';
+        dpNotesDirty = false;
+        dpNotesDirtyGameId = null;
+        rebuildGotyIndex();
+        syncDemoPillUI();
+        applyVisualSettings();
+        renderAll();
+        if (GT.refreshStatusBar) GT.refreshStatusBar();
+        showToast(t('toast_demo_on'));
+      } else {
+        closeActiveCombo();
+        hideContextMenu();
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => {
+          if (m.id !== 'nativeDialogBackdrop') closeModal(m.id);
+        });
+        dpNotesDirty = false;
+        dpNotesDirtyGameId = null;
+        GT.multiSelectMode = false;
+        GT.selectedIds.clear();
+        activeUndoToken = null;
+        GT.demoMode = false;
+
+        await window.pywebview?.api?.set_demo_mode?.(false);
+        GT.selectedGameId = _realSelectedGameBeforeDemo;
+        syncDemoPillUI();
+        await reloadState({ forceReal: true });
+        if (GT.refreshStatusBar) GT.refreshStatusBar();
+        showToast(t('toast_demo_off'));
+      }
+    } finally {
+      _demoBusy = false;
+    }
+  }
+  GT.toggleDemoMode = toggleDemoMode;
+
+  (() => {
+    const demoBtn = document.getElementById('sbDemoToggle');
+    if (!demoBtn) return;
+    demoBtn.addEventListener('click', toggleDemoMode);
+    demoBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDemoMode(); }
+    });
+    syncDemoPillUI();
+  })();
 })();

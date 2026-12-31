@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="midnight" data-density="normal">
+<html lang="en" data-theme="rado" data-density="normal" data-glass-layout="floating">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,6 +9,21 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+<div id="winResizeLayer" aria-hidden="true">
+  <div class="win-rz win-rz-n" data-win-resize="n"></div>
+  <div class="win-rz win-rz-s" data-win-resize="s"></div>
+  <div class="win-rz win-rz-e" data-win-resize="e"></div>
+  <div class="win-rz win-rz-w" data-win-resize="w"></div>
+  <div class="win-rz win-rz-nw" data-win-resize="nw"></div>
+  <div class="win-rz win-rz-ne" data-win-resize="ne"></div>
+  <div class="win-rz win-rz-sw" data-win-resize="sw"></div>
+  <div class="win-rz win-rz-se" data-win-resize="se"></div>
+</div>
+<div id="railTooltip" role="tooltip" aria-hidden="true"></div>
+<div id="appBgStage" aria-hidden="true">
+  <div id="appBgGlow"></div>
+  <div id="appWatermark"></div>
+</div>
 <div id="appFrame">
 
   <!-- 1. MODERN 3-COLUMN TOP HEADER -->
@@ -35,35 +50,52 @@
     </div>
 
     <div class="header-right">
-      <button class="top-quit-btn" id="btnQuitTop" data-action="quit-app" type="button" title="Quit GameTracker PC">⏻ <span data-i18n="top_quit">Quit</span></button>
+      <div class="header-quit-slot">
+        <button class="top-quit-btn" id="btnQuitTop" data-action="quit-app" type="button" title="Quit GameTracker PC">⏻ <span data-i18n="top_quit">Quit</span></button>
+      </div>
+      <div class="win-controls" id="winControls">
+        <button class="win-ctrl-btn" id="btnWinMin" type="button" title="Minimize" aria-label="Minimize">
+          <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 5.5h9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-ctrl-btn" id="btnWinMax" type="button" title="Maximize" aria-label="Maximize">
+          <svg id="winMaxIcon" width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><rect x="1.5" y="1.5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.15"/></svg>
+        </button>
+        <button class="win-ctrl-btn win-ctrl-close" id="btnWinClose" type="button" title="Close" aria-label="Close">
+          <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M1.8 1.8l7.4 7.4M9.2 1.8l-7.4 7.4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <!-- 2. MIDDLE WORKSPACE -->
   <div id="workspace">
-    <aside id="sidebar">
-      <button class="nav-btn active" data-view="library" type="button" data-i18n-title="nav_library"><span class="nav-ico">📚</span><span data-i18n="nav_library">Library</span><span class="nav-cnt" id="navCntLibrary"></span></button>
-      <button class="nav-btn" data-view="backlog" type="button" data-i18n-title="nav_backlog"><span class="nav-ico">📋</span><span data-i18n="nav_backlog">Backlog</span><span class="nav-cnt" id="navCntBacklog"></span></button>
-      <button class="nav-btn" data-view="casino" type="button" data-i18n-title="nav_casino"><span class="nav-ico">🎰</span><span data-i18n="nav_casino">Casino</span></button>
-      <button class="nav-btn" data-view="stats" type="button" data-i18n-title="nav_stats"><span class="nav-ico">📊</span><span data-i18n="nav_stats">Stats</span></button>
-      <button class="nav-btn" data-view="analytics" type="button" data-i18n-title="nav_analytics"><span class="nav-ico">⏱️</span><span data-i18n="nav_analytics">Session Analytics</span><span class="nav-cnt" id="navCntSessions"></span></button>
-      <button class="nav-btn" data-view="gallery" type="button" data-i18n-title="nav_gallery"><span class="nav-ico">📸</span><span data-i18n="nav_gallery">Gallery</span><span class="nav-cnt" id="navCntMedia"></span></button>
-      <button class="nav-btn" data-view="goty" type="button" data-i18n-title="nav_goty"><span class="nav-ico">🏆</span><span data-i18n="nav_goty">GOTY Hall of Fame</span></button>
+    <aside id="sidebar" class="icon-rail" aria-label="Navigation">
+      <div class="rail-group">
+        <button class="nav-btn active" data-view="library" data-rail-slot="library" data-rail-label="nav_library" type="button" aria-label="Library"><span class="nav-ico"></span></button>
+        <button class="nav-btn" data-view="backlog" data-rail-slot="backlog" data-rail-label="nav_backlog" type="button" aria-label="Backlog"><span class="nav-ico"></span></button>
+        <button class="nav-btn" data-view="casino" data-rail-slot="casino" data-rail-label="nav_casino" type="button" aria-label="Casino"><span class="nav-ico"></span></button>
+      </div>
+
+      <div class="rail-divider" aria-hidden="true"></div>
+
+      <div class="rail-group">
+        <button class="nav-btn" data-view="stats" data-rail-slot="stats" data-rail-label="nav_stats" type="button" aria-label="Stats"><span class="nav-ico"></span></button>
+        <button class="nav-btn" data-view="analytics" data-rail-slot="analytics" data-rail-label="nav_analytics" type="button" aria-label="Session Analytics"><span class="nav-ico"></span></button>
+        <button class="nav-btn" data-view="gallery" data-rail-slot="gallery" data-rail-label="nav_gallery" type="button" aria-label="Gallery"><span class="nav-ico"></span></button>
+        <button class="nav-btn" data-view="goty" data-rail-slot="goty" data-rail-label="nav_goty" type="button" aria-label="GOTY Hall of Fame"><span class="nav-ico"></span></button>
+      </div>
 
       <div class="sidebar-spacer"></div>
 
-      <div class="sidebar-kbd-hint" data-action="open-cmd-palette" title="Global Quick Search (Ctrl+K)">
-        <span>⚡ <span data-i18n="quick_search">Quick Search</span></span><span class="kbd-chip">Ctrl+K</span>
-      </div>
+      <div class="rail-divider" aria-hidden="true"></div>
 
-      <button class="nav-btn" data-action="open-settings-tab:help" type="button" data-i18n-title="nav_help_docs"><span class="nav-ico">ℹ️</span><span data-i18n="nav_help_docs">Help &amp; Docs</span></button>
-      <button class="sidebar-collapse-btn" id="btnToggleSidebarCollapse" type="button" title="Collapse / Expand Sidebar">
-        <span id="sidebarCollapseIco">◀</span><span class="lbl" id="sidebarCollapseLbl" data-i18n="sidebar_collapse">Collapse</span>
-      </button>
+      <div class="rail-group rail-bottom">
+        <button class="nav-btn rail-util" data-action="open-cmd-palette" data-rail-slot="search" data-rail-label="quick_search" data-rail-kbd="Ctrl+K" type="button" aria-label="Quick Search"><span class="nav-ico"></span></button>
+        <button class="nav-btn rail-util" id="btnRailHelp" data-action="open-settings-tab:help" data-rail-slot="help" data-rail-label="nav_help_docs" type="button" aria-label="Help &amp; Docs"><span class="nav-ico"></span></button>
+      </div>
     </aside>
 
     <div id="mainStage">
-      <div id="appWatermark" aria-hidden="true"></div>
       <main id="mainContent">
 
       <!-- VIEW 1: LIBRARY -->
@@ -283,7 +315,6 @@
               <button class="small" data-an-tab="timeline" type="button" data-i18n="an_tab_timeline">🕒 Session Timeline</button>
               <button class="small" data-an-tab="wrapped" type="button" data-i18n="an_tab_wrapped">✨ GameTracker Wrapped</button>
             </div>
-            <button class="small ghost" id="btnAnDemoToggle" type="button" data-i18n="an_demo_off">🧪 Demo Preview: Off</button>
           </div>
           <div class="toolbar-row">
             <select id="anRange" class="small">
@@ -370,7 +401,7 @@
                 <div class="set-card-head"><h3 data-i18n="set_themes_6_title">🎨 Design Templates (6 Themes)</h3></div>
                 <div class="theme-swatch-row" id="themeSwatchRow">
                   <div class="theme-card" data-theme-pick="rado">
-                    <div class="theme-preview-bar"><span style="flex:1;background:#08111a"></span><span style="flex:1;background:#38bdf8"></span><span style="flex:1;background:#f5c542"></span></div>
+                    <div class="theme-preview-bar"><span style="flex:1;background:#071016"></span><span style="flex:1;background:#2ee6a6"></span><span style="flex:1;background:#5ce1e6"></span></div>
                     <span>Rado ★</span>
                   </div>
                   <div class="theme-card" data-theme-pick="midnight">
@@ -401,7 +432,8 @@
                     <span class="set-row-desc" data-i18n="set_accent_desc">Optionally override the active theme accent (e.g. OLED + Gold or Rado + Gold).</span>
                   </div>
                   <div class="accent-swatch-row" id="accentSwatchRow">
-                    <button class="accent-pill active" data-accent-pick="auto" type="button"><span class="accent-dot" style="background:linear-gradient(135deg,#4f8cff,#f5c542)"></span><span data-i18n="accent_auto">Theme Default</span></button>
+                    <button class="accent-pill active" data-accent-pick="auto" type="button"><span class="accent-dot" style="background:linear-gradient(135deg,#2ee6a6,#5ce1e6)"></span><span data-i18n="accent_auto">Theme Default</span></button>
+                    <button class="accent-pill" data-accent-pick="mako" type="button"><span class="accent-dot" style="background:#2ee6a6"></span><span data-i18n="accent_mako">Mako</span></button>
                     <button class="accent-pill" data-accent-pick="blue" type="button"><span class="accent-dot" style="background:#4f8cff"></span><span data-i18n="accent_blue">Blue</span></button>
                     <button class="accent-pill" data-accent-pick="cyan" type="button"><span class="accent-dot" style="background:#00e5ff"></span><span data-i18n="accent_cyan">Cyan</span></button>
                     <button class="accent-pill" data-accent-pick="gold" type="button"><span class="accent-dot" style="background:#f5c542"></span><span data-i18n="accent_gold">Gold</span></button>
@@ -430,7 +462,23 @@
               <div class="set-card">
                 <div class="set-card-head"><h3 data-i18n="set_glass_title">✨ Background Emblem, Glass Look &amp; Motion</h3></div>
                 <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_mode_lbl">Rado Background Emblem</span><span class="set-row-desc" data-i18n="set_bg_logo_mode_desc">Subtle centered Rado logo watermark behind the workspace.</span></div>
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_glass_layout_lbl">Glass Layout Style</span><span class="set-row-desc" data-i18n="set_glass_layout_desc">Switch live between Floating Glass panels with subtle gaps and edge-to-edge Flush Acrylic Glass.</span></div>
+                  <div class="set-row-ctrl">
+                    <select id="dsBgGlassLayout" data-autosave-ds>
+                      <option value="floating" data-i18n="opt_glass_floating">Floating Glass (Floating Panels)</option>
+                      <option value="flush" data-i18n="opt_glass_flush">Flush Acrylic Glass</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_glass_lbl">Glass Look Intensity</span><span class="set-row-desc" data-i18n="set_bg_glass_desc">Adjust translucency &amp; frosted acrylic blur across the entire app live (0% = Solid, 100% = Strong Glass).</span></div>
+                  <div class="set-row-ctrl" style="min-width:195px;">
+                    <input type="range" id="dsBgGlassIntensity" min="0" max="100" step="5" value="40" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgGlassIntensityVal" style="min-width:48px;text-align:center;">40%</span>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_mode_lbl">Rado Background Emblem</span><span class="set-row-desc" data-i18n="set_bg_logo_mode_desc">Full-window Rado logo emblem &amp; ambient color glow behind all glass surfaces.</span></div>
                   <div class="set-row-ctrl">
                     <select id="dsBgLogoMode" data-autosave-ds>
                       <option value="center" data-i18n="opt_bg_center">Centered Emblem</option>
@@ -438,18 +486,32 @@
                     </select>
                   </div>
                 </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_op_lbl">Emblem Intensity</span><span class="set-row-desc" data-i18n="set_bg_logo_op_desc">Adjust watermark visibility live (0% – 20%).</span></div>
-                  <div class="set-row-ctrl" style="min-width:190px;">
-                    <input type="range" id="dsBgLogoOpacity" min="0" max="20" step="1" value="7" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
-                    <span class="pill" id="dsBgLogoOpacityVal" style="min-width:44px;text-align:center;">7%</span>
+                <div class="set-row logo-sub-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_op_lbl">Emblem Opacity</span><span class="set-row-desc" data-i18n="set_bg_logo_op_desc">Adjust crisp logo visibility live (0% – 40%).</span></div>
+                  <div class="set-row-ctrl" style="min-width:195px;">
+                    <input type="range" id="dsBgLogoOpacity" min="0" max="40" step="1" value="12" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgLogoOpacityVal" style="min-width:48px;text-align:center;">12%</span>
                   </div>
                 </div>
-                <div class="set-row">
-                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_glass_lbl">Glass Look Intensity</span><span class="set-row-desc" data-i18n="set_bg_glass_desc">Adjust card translucency &amp; frosted blur live (0% = Solid, 100% = Strong Glass).</span></div>
-                  <div class="set-row-ctrl" style="min-width:190px;">
-                    <input type="range" id="dsBgGlassIntensity" min="0" max="100" step="5" value="40" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
-                    <span class="pill" id="dsBgGlassIntensityVal" style="min-width:48px;text-align:center;">40%</span>
+                <div class="set-row logo-sub-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_size_lbl">Logo Size</span><span class="set-row-desc" data-i18n="set_bg_logo_size_desc">Scale the background Rado logo live (40% – 140%).</span></div>
+                  <div class="set-row-ctrl" style="min-width:195px;">
+                    <input type="range" id="dsBgLogoSize" min="40" max="140" step="5" value="85" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgLogoSizeVal" style="min-width:48px;text-align:center;">85%</span>
+                  </div>
+                </div>
+                <div class="set-row logo-sub-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_spread_lbl">Background Color Spread</span><span class="set-row-desc" data-i18n="set_bg_logo_spread_desc">Radiates the logo’s Mako-green, cyan &amp; gold colors across the entire backdrop behind every glass bar (0% – 100%).</span></div>
+                  <div class="set-row-ctrl" style="min-width:195px;">
+                    <input type="range" id="dsBgLogoSpread" min="0" max="100" step="5" value="55" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgLogoSpreadVal" style="min-width:48px;text-align:center;">55%</span>
+                  </div>
+                </div>
+                <div class="set-row logo-sub-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_bg_logo_glow_lbl">Logo Glow &amp; Radiance</span><span class="set-row-desc" data-i18n="set_bg_logo_glow_desc">Adjusts the luminous outer aura and brightness of the background logo (0% – 100%).</span></div>
+                  <div class="set-row-ctrl" style="min-width:195px;">
+                    <input type="range" id="dsBgLogoGlow" min="0" max="100" step="5" value="55" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsBgLogoGlowVal" style="min-width:48px;text-align:center;">55%</span>
                   </div>
                 </div>
                 <div class="set-row">
@@ -469,6 +531,15 @@
                   <div class="set-row-info"><span class="set-row-title" data-i18n="set_reduce_anim_lbl">Reduce Animations</span><span class="set-row-desc" data-i18n="set_reduce_anim_desc">Disables smooth view fade-ins and hover transitions for instant switching.</span></div>
                   <label class="gt-switch"><input type="checkbox" id="dsReduceAnimations" data-autosave-ds /><span class="gt-switch-track"></span></label>
                 </div>
+              </div>
+
+              <div class="set-card" id="setSidebarIconsCard">
+                <div class="set-card-head">
+                  <h3 data-i18n="set_sidebar_icons_title">✨ Sidebar Icons</h3>
+                  <button class="small ghost" id="btnResetSidebarIcons" type="button" data-i18n="btn_reset_icons">↺ Default Icons</button>
+                </div>
+                <p class="set-card-sub" data-i18n="set_sidebar_icons_sub">Choose your preferred vector icon for every entry in the left icon rail. Changes apply live.</p>
+                <div class="icon-picker-list" id="setSidebarIconPicker"></div>
               </div>
 
               <div class="set-card">
@@ -911,7 +982,7 @@
                   <img src="logo.png" alt="Rado GameTracker Logo" />
                   <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
                     <div style="font-size:1.15rem;font-weight:800;">GameTracker PC — Rado Edition</div>
-                    <div class="small-text muted" id="helpVersionLine">v7.9.0</div>
+                    <div class="small-text muted" id="helpVersionLine">v8.3.1</div>
                     <div class="inline-row" style="margin-top:4px;">
                       <button class="small ghost" data-action="open-data-dir" type="button" data-i18n="btn_open_data_short">📁 Data</button>
                       <button class="small ghost" data-action="open-backup-dir" type="button" data-i18n="btn_open_backups_short">🗂️ Backups</button>
@@ -986,6 +1057,7 @@
     <span class="sb-pill" data-action="export-web-json" id="sbWebJson" title="Export 1:1 Web-JSON for iPhone & Browser">🔗 Web-JSON: ...</span>
     <span class="sb-spacer"></span>
     <span class="sb-pill live" id="sbSessionTimer" style="display:none;"></span>
+    <span class="sb-pill" id="sbDemoToggle" role="button" tabindex="0" data-i18n-title="sb_demo_title" title="Toggle safe Demo Mode with sample library &amp; analytics (your real database is never touched)">🧪 Demo</span>
   </footer>
 </div>
 

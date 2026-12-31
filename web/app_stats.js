@@ -208,8 +208,11 @@
     const blWithEstCnt = blGames.filter((g) => !g.isEndless && Number(g.estimatedHours) > 0).length;
     const blValue = blGames.reduce((s, g) => s + scopedPrice(g), 0);
     const allSess = GT.state.sessions || [];
+    const hasStatsFilter = statsFilter.noEndless || statsFilter.paidOnly || activeLauncher !== 'all';
+    const filteredIdSet = hasStatsFilter ? new Set(games.map((g) => g.id)) : null;
     const oneYrAgo = Date.now() - 365 * 86400000;
     const yrSessMin = allSess.filter((s) => {
+      if (filteredIdSet && !filteredIdSet.has(s.gameId)) return false;
       const t = Date.parse(s.start || '');
       return Number.isFinite(t) && t >= oneYrAgo;
     }).reduce((s, x) => s + (Number(x.durationMin) || 0), 0);
@@ -559,7 +562,7 @@
         : (c.rankingKey ? `data-open-ranking="${esc(c.rankingKey)}"` : (alwaysExpand ? `data-open-stat-detail="${esc(c.id)}"` : ''));
       const isClickable = Boolean(c.isGoty || c.rankingKey || alwaysExpand);
       return `
-        <div class="stat-card ${isClickable ? 'clickable' : ''}" data-stat-card-id="${esc(c.id)}" ${clickAttr}>
+        <div class="stat-card ${isClickable ? 'clickable' : ''}" data-stat-card-id="${esc(c.id)}" ${c.expandOnlyIfClipped ? 'data-expand-only-if-clipped="1"' : ''} ${clickAttr}>
           <div class="stat-card-head">
             <div class="stat-card-head-left">
               <span class="stat-drag-handle" title="${dragTitle}">⋮⋮</span>
@@ -600,7 +603,7 @@
     if (!GT.state.desktopSettings) GT.state.desktopSettings = {};
     GT.state.desktopSettings.statsCardOrder = newOrder;
     try {
-      await window.pywebview?.api?.save_desktop_settings?.({ statsCardOrder: newOrder });
+      if (!GT.demoMode) await window.pywebview?.api?.save_desktop_settings?.({ statsCardOrder: newOrder });
     } catch (_) {}
   }
 
@@ -740,8 +743,9 @@
       if (!bodyEl) return;
       const clipped = bodyEl.scrollHeight > bodyEl.clientHeight + 2;
       bodyEl.classList.toggle('is-clipped', clipped);
+      const cid = cardEl.getAttribute('data-stat-card-id');
+      const onlyIfClipped = cardEl.getAttribute('data-expand-only-if-clipped') === '1';
       if (clipped) {
-        const cid = cardEl.getAttribute('data-stat-card-id');
         if (cid && statsDetailsCache[cid] && !cardEl.hasAttribute('data-open-ranking') && !cardEl.hasAttribute('data-open-stat-detail') && cardEl.id !== 'statGotyCard') {
           cardEl.setAttribute('data-open-stat-detail', cid);
           cardEl.classList.add('clickable');
@@ -753,6 +757,10 @@
             headEl.appendChild(sp);
           }
         }
+      } else if (onlyIfClipped && !cardEl.hasAttribute('data-open-ranking') && cardEl.id !== 'statGotyCard') {
+        cardEl.removeAttribute('data-open-stat-detail');
+        cardEl.classList.remove('clickable');
+        cardEl.querySelector('.stat-card-head .more-hint')?.remove();
       }
     });
   };

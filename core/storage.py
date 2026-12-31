@@ -67,7 +67,7 @@ DEFAULT_DESKTOP_SETTINGS = {
     "autoStatusOnTrack": True,
     "notificationsEnabled": True,
     "notifyOnScreenshot": True,
-    "minimizeToTrayOnClose": True,
+    "minimizeToTrayOnClose": False,
     "startMinimized": False,
     "screenshotWatchEnabled": True,
     "screenshotCopyMode": "copy",
@@ -94,7 +94,11 @@ DEFAULT_DESKTOP_SETTINGS = {
     "backlogSort": "price:desc",
     "lastWebExportAt": "",
     "bgLogoMode": "center",
-    "bgLogoOpacity": 7,
+    "bgLogoOpacity": 12,
+    "bgLogoSize": 85,
+    "bgLogoSpread": 55,
+    "bgLogoGlow": 55,
+    "bgGlassLayout": "floating",
     "bgGlassCards": True,
     "bgGlassIntensity": 40,
     "gridZoom": "medium",
@@ -108,6 +112,7 @@ DEFAULT_DESKTOP_SETTINGS = {
     "protectWeeklyBackups": True,
     "ignoredProcesses": DEFAULT_IGNORED_PROCESSES,
     "statsCardOrder": [],
+    "sidebarIcons": {},
     "windowState": dict(DEFAULT_WINDOW_STATE),
 }
 
@@ -284,6 +289,32 @@ def _sanitize_nonfinite(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_sanitize_nonfinite(v) for v in obj]
     return obj
+
+
+def _parse_timestamp_ms(val: Any, default: int = 0) -> int:
+    """Safely parses epoch ms, epoch seconds, or ISO-8601 strings into epoch milliseconds."""
+    if val is None or isinstance(val, bool):
+        return default
+    if isinstance(val, (int, float)):
+        f = float(val)
+        if not math.isfinite(f) or f <= 0:
+            return default
+        return int(f * 1000) if f < 10_000_000_000 else int(f)
+    s = str(val).strip()
+    if not s:
+        return default
+    try:
+        f = float(s)
+        if math.isfinite(f) and f > 0:
+            return int(f * 1000) if f < 10_000_000_000 else int(f)
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        ts = int(dt.timestamp() * 1000)
+        return ts if ts > 0 else default
+    except Exception:
+        return default
 
 
 def _has_numeric(val: Any) -> bool:
@@ -492,7 +523,7 @@ class Storage:
             "games": [],
             "rawgKey": "",
             "apiKeyUpdatedAt": None,
-            "theme": "midnight",
+            "theme": "rado",
             "lang": "en",
             "soundEnabled": True,
             "customLaunchers": [],
@@ -509,7 +540,7 @@ class Storage:
             customs.append(cleaned)
         return cleaned
 
-    def normalize_game_dict(self, raw: Dict[str, Any], preserve_from: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def normalize_game_dict(self, raw: Dict[str, Any], preserve_from: Optional[Dict[str, Any]] = None, default_updated_at: Optional[int] = None) -> Dict[str, Any]:
         hours, minutes, _ = extract_hours_from_raw(raw)
         rating_raw = raw.get("rating")
         rating: Optional[int] = None
@@ -635,7 +666,7 @@ class Storage:
             "releaseDate": rel_date,
             "releaseYear": rel_year,
             "copies": copies,
-            "updatedAt": int(raw.get("updatedAt") or int(time.time() * 1000)),
+            "updatedAt": _parse_timestamp_ms(raw.get("updatedAt"), default=int(time.time() * 1000) if default_updated_at is None else int(default_updated_at)),
             "exeNames": list(exe_names),
             "media": list(media_list),
             "bannerMediaId": str(banner_media_id or ""),
@@ -682,6 +713,8 @@ class Storage:
                     if isinstance(ds.get("windowState"), dict):
                         ws.update(ds["windowState"])
                     ds["windowState"] = ws
+                    if not isinstance(ds.get("sidebarIcons"), dict):
+                        ds["sidebarIcons"] = {}
                     merged["desktopSettings"] = ds
                     if not isinstance(merged.get("sessions"), list):
                         merged["sessions"] = []
@@ -760,6 +793,8 @@ class Storage:
                     ds_copy["ignoredProcesses"] = list(ds_copy["ignoredProcesses"])
                 if isinstance(ds_copy.get("statsCardOrder"), list):
                     ds_copy["statsCardOrder"] = list(ds_copy["statsCardOrder"])
+                if isinstance(ds_copy.get("sidebarIcons"), dict):
+                    ds_copy["sidebarIcons"] = dict(ds_copy["sidebarIcons"])
                 if isinstance(ds_copy.get("windowState"), dict):
                     ds_copy["windowState"] = dict(ds_copy["windowState"])
                 snap["desktopSettings"] = ds_copy
@@ -1317,7 +1352,7 @@ class Storage:
             return {"ok": False, "error": "Blocked non-public cover URL"}
         try:
             opener = urllib.request.build_opener(_SafePublicRedirectHandler())
-            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/7.9"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.3"})
             with opener.open(req, timeout=8) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 data = resp.read(5 * 1024 * 1024)
@@ -1445,7 +1480,7 @@ class Storage:
         with self._lock:
             prev_ws = copy.deepcopy(self.state.get("desktopSettings", {}).get("windowState", DEFAULT_WINDOW_STATE))
             prev_exp = str(self.state.get("desktopSettings", {}).get("lastWebExportAt") or "")
-            self.state["theme"] = "midnight"
+            self.state["theme"] = "rado"
             self.state["lang"] = "en"
             self.state["soundEnabled"] = True
             new_ds = copy.deepcopy(DEFAULT_DESKTOP_SETTINGS)
@@ -1720,7 +1755,7 @@ class Storage:
                     "apiKey": key,
                     "apiKeyUpdatedAt": key_ts,
                 },
-                "theme": self.state.get("theme", "midnight"),
+                "theme": self.state.get("theme", "rado"),
                 "lang": self.state.get("lang", "en"),
                 "soundEnabled": self.state.get("soundEnabled", True),
                 "customLaunchers": list(self.state.get("customLaunchers", [])),
@@ -1731,6 +1766,7 @@ class Storage:
 
     def merge_web_json_payload(self, parsed: Any) -> Dict[str, Any]:
         with self._lock:
+            parsed = _sanitize_nonfinite(parsed)
             incoming_games = (
                 parsed if isinstance(parsed, list)
                 else (parsed.get("games", []) if isinstance(parsed, dict) and isinstance(parsed.get("games"), list) else [])
@@ -1742,8 +1778,11 @@ class Storage:
             safety = self.create_auto_backup(reason="pre_import")
 
             if isinstance(parsed, dict):
-                for l in (parsed.get("customLaunchers") or []):
-                    self._register_launcher_locked(l)
+                raw_cl = parsed.get("customLaunchers")
+                if isinstance(raw_cl, list):
+                    for l in raw_cl:
+                        if isinstance(l, str) and l.strip():
+                            self._register_launcher_locked(l)
                 settings_obj = parsed.get("settings") if isinstance(parsed.get("settings"), dict) else {}
                 inc_key = parsed.get("rawgKey") or parsed.get("apiKey") or settings_obj.get("apiKey") or ""
                 if inc_key and not self.state.get("rawgKey"):
@@ -1765,7 +1804,7 @@ class Storage:
                 if not isinstance(raw, dict) or raw.get("deletedAt"):
                     continue
                 _, _, playtime_found = extract_hours_from_raw(raw)
-                norm = self.normalize_game_dict(raw)
+                norm = self.normalize_game_dict(raw, default_updated_at=0)
                 match = by_id.get(norm["id"]) or by_title.get(str(norm.get("title") or "").lower())
                 if match:
                     id_map[norm["id"]] = match["id"]
@@ -1867,17 +1906,26 @@ class Storage:
                         merged_game["_exactMinutes"] = match["_exactMinutes"]
                     else:
                         merged_game["_exactMinutes"] = round(float(merged_hours) * 60.0, 4)
+                    old_title_key = str(match.get("title") or "").lower()
+                    new_title_key = str(merged_game.get("title") or "").lower()
+                    if old_title_key and old_title_key != new_title_key and by_title.get(old_title_key) is match:
+                        by_title.pop(old_title_key, None)
                     self.state["games"][idx] = merged_game
                     by_id[match["id"]] = merged_game
-                    by_title[str(merged_game.get("title") or "").lower()] = merged_game
+                    if new_title_key:
+                        by_title[new_title_key] = merged_game
                     updated += 1
                 else:
                     id_map[norm["id"]] = norm["id"]
+                    if not norm.get("updatedAt"):
+                        norm["updatedAt"] = int(time.time() * 1000)
                     norm["_exactMinutes"] = round(float(norm["hours"]) * 60.0, 4)
                     id_to_idx[norm["id"]] = len(self.state["games"])
                     self.state["games"].append(norm)
                     by_id[norm["id"]] = norm
-                    by_title[str(norm.get("title") or "").lower()] = norm
+                    nt_key = str(norm.get("title") or "").lower()
+                    if nt_key:
+                        by_title[nt_key] = norm
                     added += 1
 
             if incoming_goty is not None:
@@ -1910,23 +1958,27 @@ class Storage:
                 incoming_ts = raw_goty_ts if has_explicit_ts else (exp_ts if has_entries else 0)
                 local_ts = _safe_int(self.state.get("gotyUpdatedAt"), 0)
 
+                valid_yr_re = re.compile(r"^(19[7-9]\d|20\d\d|2100)$")
                 if incoming_ts > local_ts:
                     if has_explicit_ts:
                         next_goty = {}
                         for yr, arr in incoming_goty.items():
-                            if isinstance(arr, list):
-                                next_goty[str(yr)] = map_goty_arr(arr)
+                            yr_s = str(yr or "").strip()
+                            if valid_yr_re.match(yr_s) and isinstance(arr, list):
+                                next_goty[yr_s] = map_goty_arr(arr)
                         self.state["goty"] = next_goty
                     else:
                         for yr, arr in incoming_goty.items():
-                            if isinstance(arr, list):
-                                self.state.setdefault("goty", {})[str(yr)] = map_goty_arr(arr)
+                            yr_s = str(yr or "").strip()
+                            if valid_yr_re.match(yr_s) and isinstance(arr, list):
+                                self.state.setdefault("goty", {})[yr_s] = map_goty_arr(arr)
                     self.state["gotyUpdatedAt"] = incoming_ts
                 else:
                     for yr, arr in incoming_goty.items():
-                        if not isinstance(arr, list):
+                        yr_s = str(yr or "").strip()
+                        if not valid_yr_re.match(yr_s) or not isinstance(arr, list):
                             continue
-                        cur = self.state.setdefault("goty", {}).setdefault(str(yr), [None, None, None, None, None])
+                        cur = self.state.setdefault("goty", {}).setdefault(yr_s, [None, None, None, None, None])
                         while len(cur) < 5:
                             cur.append(None)
                         cur_set = {x for x in cur if x}
@@ -1971,8 +2023,8 @@ class Storage:
                 writer.writerow([
                     _csv_safe_cell(g.get("title", "")),
                     _csv_safe_cell(g.get("status", "")),
-                    "Yes" if g.get("is100Percent") else "",
-                    "Yes" if g.get("isEndless") else "",
+                    ("Ja" if is_de else "Yes") if g.get("is100Percent") else "",
+                    ("Ja" if is_de else "Yes") if g.get("isEndless") else "",
                     f"{hours:.2f}",
                     f"{g['estimatedHours']:.1f}" if g.get("estimatedHours") else "",
                     g.get("rating") if g.get("rating") is not None else "",
@@ -2385,7 +2437,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 ds["hltbMetric"] = hm
             if "accentOverride" in partial:
                 ao = str(partial["accentOverride"] or "auto").strip().lower()
-                ds["accentOverride"] = ao if ao in ("auto", "blue", "cyan", "gold", "green", "purple", "orange", "red") else "auto"
+                ds["accentOverride"] = ao if ao in ("auto", "mako", "blue", "cyan", "gold", "green", "purple", "orange", "red") else "auto"
             if "detailPanelWidth" in partial:
                 try:
                     w = int(partial["detailPanelWidth"])
@@ -2453,7 +2505,16 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 m = str(partial["bgLogoMode"] or "center").strip().lower()
                 ds["bgLogoMode"] = m if m in ("off", "center") else "center"
             if "bgLogoOpacity" in partial:
-                ds["bgLogoOpacity"] = max(0, min(20, _safe_int(partial["bgLogoOpacity"], int(ds.get("bgLogoOpacity", 7)))))
+                ds["bgLogoOpacity"] = max(0, min(40, _safe_int(partial["bgLogoOpacity"], int(ds.get("bgLogoOpacity", 12)))))
+            if "bgLogoSize" in partial:
+                ds["bgLogoSize"] = max(40, min(140, _safe_int(partial["bgLogoSize"], int(ds.get("bgLogoSize", 85)))))
+            if "bgLogoSpread" in partial:
+                ds["bgLogoSpread"] = max(0, min(100, _safe_int(partial["bgLogoSpread"], int(ds.get("bgLogoSpread", 55)))))
+            if "bgLogoGlow" in partial:
+                ds["bgLogoGlow"] = max(0, min(100, _safe_int(partial["bgLogoGlow"], int(ds.get("bgLogoGlow", 55)))))
+            if "bgGlassLayout" in partial:
+                gl_mode = str(partial["bgGlassLayout"] or "floating").strip().lower()
+                ds["bgGlassLayout"] = gl_mode if gl_mode in ("floating", "flush") else "floating"
             if "bgGlassIntensity" in partial:
                 gi = max(0, min(100, _safe_int(partial["bgGlassIntensity"], int(ds.get("bgGlassIntensity", 40)))))
                 ds["bgGlassIntensity"] = gi
@@ -2465,6 +2526,15 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     if s_cid and re.match(r"^[a-zA-Z0-9_-]{1,40}$", s_cid) and s_cid not in cleaned_ord:
                         cleaned_ord.append(s_cid)
                 ds["statsCardOrder"] = cleaned_ord
+            if "sidebarIcons" in partial and isinstance(partial["sidebarIcons"], dict):
+                allowed_slots = {"library", "backlog", "casino", "stats", "analytics", "gallery", "goty", "search", "help"}
+                cleaned_icons: Dict[str, str] = {}
+                for sk, sv in partial["sidebarIcons"].items():
+                    sk_s = str(sk or "").strip().lower()
+                    sv_s = str(sv or "").strip().lower()
+                    if sk_s in allowed_slots and re.match(r"^[a-z0-9_-]{1,32}$", sv_s):
+                        cleaned_icons[sk_s] = sv_s
+                ds["sidebarIcons"] = cleaned_icons
             elif "bgGlassCards" in partial:
                 gc = bool(partial["bgGlassCards"])
                 ds["bgGlassCards"] = gc
@@ -2687,9 +2757,15 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     ds["bgGlassIntensity"] = 40 if raw_ds.get("bgGlassCards") else 0
             if isinstance(self.state.get("desktopSettings", {}).get("windowState"), dict):
                 ds["windowState"] = dict(self.state["desktopSettings"]["windowState"])
+            if not isinstance(ds.get("sidebarIcons"), dict):
+                ds["sidebarIcons"] = {}
             merged["desktopSettings"] = ds
             if not isinstance(merged.get("sessions"), list):
                 merged["sessions"] = []
+            if not isinstance(merged.get("customLaunchers"), list):
+                merged["customLaunchers"] = []
+            if not isinstance(merged.get("goty"), dict):
+                merged["goty"] = {}
 
             self.state = merged
             self.state["games"] = [

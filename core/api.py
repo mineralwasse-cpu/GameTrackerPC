@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import sys
 import threading
 from datetime import datetime
@@ -24,7 +25,7 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "7.9.0 (Rado Glass Edition)"
+APP_VERSION = "8.3.1 (Rado Glass Edition)"
 
 
 class DesktopAPI:
@@ -40,6 +41,7 @@ class DesktopAPI:
         on_quit: Optional[Callable[[], None]] = None,
         on_state_changed: Optional[Callable[[str], None]] = None,
         on_tray_refresh: Optional[Callable[[], None]] = None,
+        window_controller: Optional[Any] = None,
     ) -> None:
         self.storage = storage
         self.tracker = tracker
@@ -49,6 +51,8 @@ class DesktopAPI:
         self._on_quit = on_quit
         self._on_state_changed = on_state_changed
         self._on_tray_refresh = on_tray_refresh
+        self._win_ctrl = window_controller
+        self._demo_mode = False
         self._window = None
 
     def attach_window(self, window) -> None:
@@ -58,13 +62,30 @@ class DesktopAPI:
     def get_state(self) -> Dict[str, Any]:
         return self.storage.get_state_for_ui()
 
+    def _demo_blocked(self) -> Dict[str, Any]:
+        return {
+            "ok": False,
+            "demoBlocked": True,
+            "error": "Disabled in Demo Mode — your real database is protected.",
+        }
+
+    def set_demo_mode(self, enabled: bool) -> Dict[str, Any]:
+        """Toggles RAM-only Demo Mode write-protection lock. Never persisted to disk."""
+        self._demo_mode = bool(enabled)
+        return {"ok": True, "demoMode": self._demo_mode}
+
     def upsert_game(self, game_data: Dict[str, Any]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         is_new = not bool(game_data.get("id")) if isinstance(game_data, dict) else False
         res = self.storage.upsert_game(game_data)
         if res.get("ok"):
             g = res.get("game") or {}
             gid = g.get("id")
-            if gid and self.storage.state.get("desktopSettings", {}).get("coverCacheEnabled", True):
+            with self.storage._lock:
+                cover_cache_on = bool(self.storage.state.get("desktopSettings", {}).get("coverCacheEnabled", True))
+                rawg_key_snap = str(self.storage.state.get("rawgKey") or "")
+            if gid and cover_cache_on:
                 if str(g.get("cover") or "").startswith(("http://", "https://")):
                     def _cache_cov():
                         cres = self.storage.cache_game_cover(gid, False)
@@ -75,10 +96,11 @@ class DesktopAPI:
             # Auto-fetch HLTB (Main+Extras) with RAWG fallback when adding a new game without estimatedHours
             if is_new and gid and not g.get("estimatedHours") and g.get("title"):
                 title = g["title"]
-                rawg_key = str(self.storage.state.get("rawgKey") or "")
+                rawg_key = rawg_key_snap
 
                 def _auto_hltb():
-                    metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
+                    with self.storage._lock:
+                        metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
                     hres = fetch_estimated_hours(title, rawg_key=rawg_key, metric=metric)
                     if hres.get("ok") and hres.get("hours"):
                         if self.storage.set_hltb_result_if_missing(gid, float(hres["hours"]), hres.get("hltbData")):
@@ -91,26 +113,37 @@ class DesktopAPI:
 
     # -------- HLTB Hybrid Lookup (Main + Extras -> RAWG Fallback) --------
     def fetch_hltb_single(self, title: str) -> Dict[str, Any]:
-        rawg_key = str(self.storage.state.get("rawgKey") or "")
-        metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
+        if self._demo_mode:
+            return self._demo_blocked()
+        with self.storage._lock:
+            rawg_key = str(self.storage.state.get("rawgKey") or "")
+            metric = str(self.storage.state.get("desktopSettings", {}).get("hltbMetric") or "main_extra")
         return fetch_estimated_hours(title, rawg_key=rawg_key, metric=metric)
 
     def start_hltb_batch(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.hltb_batch.start()
 
     def get_hltb_batch_status(self) -> Dict[str, Any]:
         return self.hltb_batch.get_status()
 
     def stop_hltb_batch(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.hltb_batch.stop()
 
     def patch_game(self, game_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         """Atomically applies a partial patch to an existing game and caches any newly added online cover."""
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.patch_game(game_id, patch)
         if res.get("ok"):
             g = res.get("game") or {}
             gid = g.get("id")
-            if gid and "cover" in (patch or {}) and self.storage.state.get("desktopSettings", {}).get("coverCacheEnabled", True):
+            with self.storage._lock:
+                cc_on = bool(self.storage.state.get("desktopSettings", {}).get("coverCacheEnabled", True))
+            if gid and "cover" in (patch or {}) and cc_on:
                 if str(g.get("cover") or "").startswith(("http://", "https://")):
                     def _cache_cov():
                         cres = self.storage.cache_game_cover(gid, False)
@@ -121,42 +154,60 @@ class DesktopAPI:
         return res
 
     def delete_games(self, game_ids: List[str]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         self.tracker.discard_sessions_for_games(game_ids)
         return self.storage.delete_games(game_ids)
 
     def batch_update_games(self, game_ids: List[str], updates: Dict[str, Any]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.batch_update_games(game_ids, updates)
 
     def restore_undo(self, token: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.restore_undo(token)
         if res.get("ok") and self._on_state_changed:
             self._on_state_changed("undo_restored")
         return res
 
     def update_app_prefs(self, partial: Dict[str, Any]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.update_app_prefs(partial)
         if isinstance(partial, dict) and "lang" in partial and self._on_tray_refresh:
             self._on_tray_refresh()
         return res
 
     def reset_database(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         self.tracker.reset_active_session(discard=True)
         return self.storage.reset_database()
 
     # -------- Cover Cache --------
     def cache_game_cover(self, game_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.cache_game_cover(game_id, force=False)
 
     def cache_all_covers(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.cache_all_covers()
 
     def get_cover_cache_info(self) -> Dict[str, Any]:
         return self.storage.get_cover_cache_info()
 
     def clear_cover_cache(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.clear_cover_cache()
 
     def reset_settings_only(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.reset_settings_only()
         set_autostart_enabled(False)
         self.screenshots.restart()
@@ -188,21 +239,29 @@ class DesktopAPI:
         return st
 
     def toggle_tracking(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         paused = self.tracker.toggle_pause()
         if self._on_tray_refresh:
             self._on_tray_refresh()
         return {"paused": paused}
 
     def start_manual_timer(self, game_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.tracker.start_manual_timer(game_id)
 
     def stop_manual_timer(self, save: bool = True, note: str = "") -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.tracker.stop_manual_timer(save=bool(save), note=str(note or ""))
 
     def get_running_processes_detailed(self) -> Dict[str, Any]:
         return self.tracker.list_running_processes_detailed()
 
     def set_game_exes(self, game_id: str, exe_names: List[str]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         ok = self.storage.set_game_exes(game_id, exe_names)
         return {"ok": ok}
 
@@ -213,6 +272,8 @@ class DesktopAPI:
         return scan_pc_games(games_snap, custom_folder=custom_folder)
 
     def apply_scanner_links(self, links: List[Dict[str, Any]]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         linked = 0
         added_games = 0
         newly_added: List[Dict[str, str]] = []
@@ -279,6 +340,8 @@ class DesktopAPI:
 
     # -------- Sessions --------
     def add_manual_session(self, game_id: str, start_iso: str, duration_min: int, note: str = "") -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.add_manual_session(game_id, start_iso, duration_min, note=note)
         if res.get("ok") and self._on_state_changed:
             self._on_state_changed("session_edited")
@@ -292,15 +355,21 @@ class DesktopAPI:
         game_id: Optional[str] = None,
         note: Optional[str] = None,
     ) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.update_session(session_id, start_iso, duration_min, game_id=game_id, note=note)
         if res.get("ok") and self._on_state_changed:
             self._on_state_changed("session_edited")
         return res
 
     def update_session_note(self, session_id: str, note: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.update_session_note(session_id, note)
 
     def delete_session(self, session_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         res = self.storage.delete_session(session_id)
         if res.get("ok") and self._on_state_changed:
             self._on_state_changed("session_edited")
@@ -322,6 +391,8 @@ class DesktopAPI:
         return ds
 
     def save_desktop_settings(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not isinstance(payload, dict):
             return {"ok": False}
         if "autostartEnabled" in payload:
@@ -343,6 +414,8 @@ class DesktopAPI:
         return {"ok": True, "settings": updated}
 
     def switch_storage_location(self, mode: str, custom_dir: str = "", copy_data: bool = True) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         self.tracker.reset_active_session(discard=True)
         res = self.storage.switch_storage_location(mode, custom_dir=custom_dir, copy_data=bool(copy_data))
         if res.get("ok"):
@@ -356,13 +429,19 @@ class DesktopAPI:
         return self.storage.get_backup_info(force=True)
 
     def trigger_manual_backup(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.create_auto_backup(reason="manual")
 
     def cleanup_backups(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         deleted = self.storage.enforce_backup_limits()
         return {"ok": True, "deleted": deleted, "stats": self.storage.get_backup_info()}
 
     def restore_backup(self, filename: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         self.tracker.reset_active_session(discard=True)
         res = self.storage.restore_backup(filename)
         if res.get("ok"):
@@ -375,23 +454,35 @@ class DesktopAPI:
         return self.storage.run_health_check()
 
     def cleanup_health_issues(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.cleanup_health_issues()
 
     # -------- Media & Gallery --------
     def get_media_list(self, game_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        if self._demo_mode:
+            return []
         gid = game_id if game_id and game_id != "all" else None
         return self.storage.list_all_media(gid)
 
     def update_media_note(self, game_id: str, media_id: str, note: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return {"ok": self.storage.update_media_note(game_id, media_id, note)}
 
     def set_game_banner_media(self, game_id: str, media_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return {"ok": self.storage.set_game_banner_media(game_id, media_id)}
 
     def delete_media_item(self, game_id: str, media_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return {"ok": self.storage.delete_media_item(game_id, media_id)}
 
     def copy_media_to_clipboard(self, game_id: str, media_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         fpath = self.storage.get_media_file_path(game_id, media_id)
         if not fpath:
             return {"ok": False, "error": "Screenshot file not found."}
@@ -400,6 +491,8 @@ class DesktopAPI:
 
     # -------- Export, Import & WLAN QR Sync --------
     def export_web_json_dialog(self, exclude_key: bool = True) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "No window"}
         payload = self.storage.build_web_export_payload(exclude_key=bool(exclude_key))
@@ -412,17 +505,21 @@ class DesktopAPI:
         )
         if not result:
             return {"ok": False, "cancelled": True}
-        target = result if isinstance(result, str) else result[0]
+        target_p = Path(result if isinstance(result, str) else result[0])
+        tmp_p = target_p.with_name(f"{target_p.name}.tmp")
         try:
-            with open(target, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, indent=2)
+            raw_json = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+            tmp_p.write_text(raw_json, encoding="utf-8")
+            os.replace(tmp_p, target_p)
             ts = self.storage.mark_web_export_now()
-            return {"ok": True, "path": target, "exportedAt": ts}
+            return {"ok": True, "path": str(target_p), "exportedAt": ts}
         except Exception as exc:
             logger.log("API", f"Web-JSON export failed: {exc}", "ERROR")
             return {"ok": False, "error": f"Could not write file: {exc}"}
 
     def import_web_json_dialog(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "No window"}
         result = self._window.create_file_dialog(
@@ -446,6 +543,8 @@ class DesktopAPI:
         return res
 
     def export_csv_dialog(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "No window"}
         today = datetime.now().strftime("%Y-%m-%d")
@@ -461,6 +560,8 @@ class DesktopAPI:
         return self.storage.export_csv(target)
 
     def export_html_showcase_dialog(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "No window"}
         today = datetime.now().strftime("%Y-%m-%d")
@@ -476,6 +577,8 @@ class DesktopAPI:
         return self.storage.export_html_showcase(target)
 
     def export_media_zip_dialog(self, exclude_key: bool = True) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "No window"}
         today = datetime.now().strftime("%Y-%m-%d")
@@ -491,6 +594,8 @@ class DesktopAPI:
         return self.storage.export_media_zip(target, exclude_key=bool(exclude_key))
 
     def save_wrapped_png_dialog(self, data_url: str, year: int) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "No window"}
         if not isinstance(data_url, str) or "," not in data_url:
@@ -524,9 +629,13 @@ class DesktopAPI:
             return {"ok": False, "error": str(exc)}
 
     def start_lan_sync(self, exclude_key: bool = True) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.lan_sync.start(exclude_key=bool(exclude_key))
 
     def stop_lan_sync(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.lan_sync.stop()
 
     # -------- Folders, URLs, Info & Quit --------
@@ -580,6 +689,8 @@ class DesktopAPI:
 
     # -------- v7.0 Local Cover, Dropped Media, Dominant Color & Storage Breakdown --------
     def pick_local_cover_dialog(self, game_id: str = "") -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "Window not attached"}
         try:
@@ -601,12 +712,18 @@ class DesktopAPI:
             return {"ok": False, "error": str(exc)}
 
     def save_pasted_cover_dataurl(self, data_url: str, game_id: str = "") -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.save_pasted_cover_dataurl(data_url, game_id=game_id or None)
 
     def import_media_dataurls(self, game_id: str, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.import_media_dataurls(game_id, items)
 
     def pick_media_files_dialog(self, game_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         if not self._window:
             return {"ok": False, "error": "Window not attached"}
         try:
@@ -623,6 +740,8 @@ class DesktopAPI:
             return {"ok": False, "error": str(exc)}
 
     def get_cover_dominant_color(self, game_id: str) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.get_cover_dominant_color(game_id)
 
 
@@ -643,10 +762,68 @@ class DesktopAPI:
         return self.storage.preview_backfill_purchase_dates()
 
     def backfill_purchase_dates_from_release(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         return self.storage.backfill_purchase_dates_from_release()
 
     def get_storage_breakdown(self) -> Dict[str, Any]:
         return self.storage.get_storage_breakdown()
+
+    # -------- Frameless Custom Titlebar & Window Controls (v8.0) --------
+    def get_window_state(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.get_state()
+        return {"ok": True, "maximized": False, "frameless": False}
+
+    def window_minimize(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.minimize()
+        if self._window:
+            try:
+                self._window.minimize()
+            except Exception:
+                pass
+        return {"ok": True}
+
+    def window_toggle_maximize(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.toggle_maximize()
+        return {"ok": False, "maximized": False}
+
+    def window_close(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.close()
+        return self.quit_app()
+
+    def window_begin_drag(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.begin_drag()
+        return {"ok": False}
+
+    def window_update_drag(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.update_drag()
+        return {"ok": False}
+
+    def window_end_drag(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.end_drag()
+        return {"ok": False}
+
+    def window_begin_resize(self, edge: str) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.begin_resize(edge)
+        return {"ok": False}
+
+    def window_update_resize(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.update_resize()
+        return {"ok": False}
+
+    def window_end_resize(self) -> Dict[str, Any]:
+        if self._win_ctrl:
+            return self._win_ctrl.end_resize()
+        return {"ok": False}
 
     def quit_app(self) -> Dict[str, Any]:
         if self._on_quit:

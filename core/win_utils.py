@@ -287,10 +287,10 @@ def get_win32_window_flags(title: str) -> Dict[str, bool]:
     return flags
 
 
-def bring_window_to_front(title: str) -> bool:
-    """Reliably restores and brings our own Windows top-level window to the foreground."""
+def find_own_hwnd(title: str) -> Optional[int]:
+    """Finds the Win32 HWND of our own process's top-level window matching title."""
     if sys.platform != "win32":
-        return False
+        return None
     try:
         user32 = ctypes.windll.user32
         EnumWindowsProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -300,17 +300,11 @@ def bring_window_to_front(title: str) -> bool:
         user32.GetWindowTextLengthW.restype = ctypes.c_int
         user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
         user32.GetWindowTextW.restype = ctypes.c_int
-        user32.IsIconic.argtypes = [wintypes.HWND]
-        user32.IsIconic.restype = wintypes.BOOL
-        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-        user32.ShowWindow.restype = wintypes.BOOL
-        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-        user32.SetForegroundWindow.restype = wintypes.BOOL
         user32.EnumWindows.argtypes = [EnumWindowsProc, wintypes.LPARAM]
         user32.EnumWindows.restype = wintypes.BOOL
 
         my_pid = os.getpid()
-        found = {"hwnd": None}
+        found: Dict[str, Optional[int]] = {"hwnd": None}
 
         def callback(hwnd, lparam):
             pid = wintypes.DWORD()
@@ -323,18 +317,207 @@ def bring_window_to_front(title: str) -> bool:
             buf = ctypes.create_unicode_buffer(length + 1)
             user32.GetWindowTextW(hwnd, buf, length + 1)
             if title in buf.value:
-                found["hwnd"] = hwnd
+                found["hwnd"] = int(hwnd)
                 return False
             return True
 
         user32.EnumWindows(EnumWindowsProc(callback), 0)
-        hwnd = found["hwnd"]
-        if hwnd:
-            SW_RESTORE = 9
-            SW_SHOW = 5
-            user32.ShowWindow(hwnd, SW_RESTORE if user32.IsIconic(hwnd) else SW_SHOW)
-            user32.SetForegroundWindow(hwnd)
-            return True
+        return found["hwnd"]
+    except Exception:
+        return None
+
+
+def get_cursor_pos() -> Optional[Tuple[int, int]]:
+    """Returns current cursor (x, y) in native Win32 virtual screen coordinates."""
+    if sys.platform != "win32":
+        return None
+    try:
+        user32 = ctypes.windll.user32
+        pt = wintypes.POINT()
+        user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+        user32.GetCursorPos.restype = wintypes.BOOL
+        if user32.GetCursorPos(ctypes.byref(pt)):
+            return (int(pt.x), int(pt.y))
+    except Exception:
+        pass
+    return None
+
+
+def get_window_rect(hwnd: int) -> Optional[Tuple[int, int, int, int]]:
+    """Returns (x, y, width, height) of a Win32 HWND."""
+    if sys.platform != "win32" or not hwnd:
+        return None
+    try:
+        user32 = ctypes.windll.user32
+        rect = wintypes.RECT()
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.GetWindowRect.restype = wintypes.BOOL
+        if user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
+            return (int(rect.left), int(rect.top), int(rect.right - rect.left), int(rect.bottom - rect.top))
+    except Exception:
+        pass
+    return None
+
+
+def set_window_rect(hwnd: int, x: int, y: int, width: int, height: int) -> bool:
+    """Moves and resizes a Win32 HWND atomically without flicker or Z-order disruption."""
+    if sys.platform != "win32" or not hwnd:
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        user32.SetWindowPos.restype = wintypes.BOOL
+        SWP_NOZORDER = 0x0004
+        SWP_NOACTIVATE = 0x0010
+        return bool(
+            user32.SetWindowPos(
+                wintypes.HWND(hwnd),
+                wintypes.HWND(0),
+                int(x),
+                int(y),
+                max(300, int(width)),
+                max(200, int(height)),
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        )
+    except Exception:
+        return False
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+    ]
+
+
+def _query_monitor_work_area_handle(hmon: int) -> Optional[Tuple[int, int, int, int]]:
+    try:
+        user32 = ctypes.windll.user32
+        user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_MONITORINFO)]
+        user32.GetMonitorInfoW.restype = wintypes.BOOL
+        mi = _MONITORINFO()
+        mi.cbSize = ctypes.sizeof(_MONITORINFO)
+        if hmon and user32.GetMonitorInfoW(wintypes.HMONITOR(hmon), ctypes.byref(mi)):
+            r = mi.rcWork
+            return (int(r.left), int(r.top), max(600, int(r.right - r.left)), max(400, int(r.bottom - r.top)))
+    except Exception:
+        pass
+    return None
+
+
+def get_monitor_work_area(hwnd: int) -> Tuple[int, int, int, int]:
+    """Returns (left, top, width, height) of the monitor work area (excluding Windows taskbar) containing hwnd."""
+    if sys.platform == "win32" and hwnd:
+        try:
+            user32 = ctypes.windll.user32
+            user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+            user32.MonitorFromWindow.restype = wintypes.HMONITOR
+            MONITOR_DEFAULTTONEAREST = 2
+            hmon = user32.MonitorFromWindow(wintypes.HWND(hwnd), MONITOR_DEFAULTTONEAREST)
+            wa = _query_monitor_work_area_handle(hmon)
+            if wa:
+                return wa
+        except Exception:
+            pass
+    return get_virtual_screen_bounds()
+
+
+def get_monitor_work_area_for_point(x: int, y: int) -> Tuple[int, int, int, int]:
+    """Returns work area (left, top, width, height) of the monitor containing screen point (x, y)."""
+    if sys.platform == "win32":
+        try:
+            user32 = ctypes.windll.user32
+            user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+            user32.MonitorFromPoint.restype = wintypes.HMONITOR
+            MONITOR_DEFAULTTONEAREST = 2
+            hmon = user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), MONITOR_DEFAULTTONEAREST)
+            wa = _query_monitor_work_area_handle(hmon)
+            if wa:
+                return wa
+        except Exception:
+            pass
+    return get_virtual_screen_bounds()
+
+
+def set_window_rounded_corners(hwnd: int, rounded: bool = True) -> None:
+    """Applies Windows 11 native DWM rounded corners + dark frame to a frameless window (safe no-op on Win10)."""
+    if sys.platform != "win32" or not hwnd:
+        return
+    try:
+        dwmapi = ctypes.windll.dwmapi
+        dwmapi.DwmSetWindowAttribute.argtypes = [
+            wintypes.HWND,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+        ]
+        dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+        DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+        DWMWA_WINDOW_CORNER_PREFERENCE = 33
+        dark = ctypes.c_int(1)
+        dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(dark), ctypes.sizeof(dark))
+        pref = ctypes.c_int(2 if rounded else 1)  # 2 = DWMWCP_ROUND, 1 = DWMWCP_DONOTROUND
+        dwmapi.DwmSetWindowAttribute(wintypes.HWND(hwnd), DWMWA_WINDOW_CORNER_PREFERENCE, ctypes.byref(pref), ctypes.sizeof(pref))
+    except Exception:
+        pass
+
+
+def bring_window_to_front(title: str) -> bool:
+    """Reliably restores and brings our own Windows top-level window to the foreground."""
+    if sys.platform != "win32":
+        return False
+    try:
+        hwnd = find_own_hwnd(title)
+        if not hwnd:
+            return False
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        user32.IsIconic.argtypes = [wintypes.HWND]
+        user32.IsIconic.restype = wintypes.BOOL
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        user32.SetForegroundWindow.restype = wintypes.BOOL
+        user32.BringWindowToTop.argtypes = [wintypes.HWND]
+        user32.BringWindowToTop.restype = wintypes.BOOL
+        user32.GetForegroundWindow.argtypes = []
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+        user32.AttachThreadInput.restype = wintypes.BOOL
+        kernel32.GetCurrentThreadId.argtypes = []
+        kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+
+        SW_RESTORE = 9
+        SW_SHOW = 5
+        h_win = wintypes.HWND(hwnd)
+        user32.ShowWindow(h_win, SW_RESTORE if user32.IsIconic(h_win) else SW_SHOW)
+        if not user32.SetForegroundWindow(h_win):
+            fg = user32.GetForegroundWindow()
+            fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+            cur_tid = kernel32.GetCurrentThreadId()
+            attached = False
+            if fg_tid and fg_tid != cur_tid:
+                attached = bool(user32.AttachThreadInput(fg_tid, cur_tid, True))
+            try:
+                user32.BringWindowToTop(h_win)
+                user32.SetForegroundWindow(h_win)
+            finally:
+                if attached:
+                    user32.AttachThreadInput(fg_tid, cur_tid, False)
+        return True
     except Exception:
         pass
     return False

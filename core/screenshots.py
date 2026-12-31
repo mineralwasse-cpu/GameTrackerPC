@@ -54,12 +54,14 @@ class ScreenshotWatcher:
         self._recent_files: dict = {}
 
     def is_enabled(self) -> bool:
-        return bool(self.storage.state.get("desktopSettings", {}).get("screenshotWatchEnabled", True))
+        with self.storage._lock:
+            return bool(self.storage.state.get("desktopSettings", {}).get("screenshotWatchEnabled", True))
 
     def get_watch_dir(self) -> Optional[Path]:
-        custom = str(
-            self.storage.state.get("desktopSettings", {}).get("customScreenshotDir") or ""
-        ).strip()
+        with self.storage._lock:
+            custom = str(
+                self.storage.state.get("desktopSettings", {}).get("customScreenshotDir") or ""
+            ).strip()
         if custom:
             p = Path(custom)
             if p.exists():

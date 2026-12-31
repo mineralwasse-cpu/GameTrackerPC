@@ -109,7 +109,7 @@ class LanSyncServer:
                     if parsed.path == "/download":
                         payload = storage_ref.build_web_export_payload(exclude_key=exclude_ref)
                         storage_ref.mark_web_export_now()
-                        raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+                        raw = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
                         fname = f"gametracker_web_{time.strftime('%Y-%m-%d')}.json"
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json; charset=utf-8")

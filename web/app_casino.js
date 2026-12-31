@@ -983,11 +983,11 @@
     GT.state.desktopSettings.casinoConfettiEnabled = casino.confetti;
     const dsChk = document.getElementById('dsCasinoConfetti');
     if (dsChk) dsChk.checked = casino.confetti;
-    await window.pywebview.api.save_desktop_settings({ casinoConfettiEnabled: casino.confetti });
+    if (!GT.demoMode) await window.pywebview.api.save_desktop_settings({ casinoConfettiEnabled: casino.confetti });
   };
   document.getElementById('btnCasinoSound').onclick = async () => {
     GT.state.soundEnabled = !(GT.state.soundEnabled !== false);
-    await window.pywebview.api.update_app_prefs({ soundEnabled: GT.state.soundEnabled });
+    if (!GT.demoMode) await window.pywebview.api.update_app_prefs({ soundEnabled: GT.state.soundEnabled });
     document.getElementById('btnCasinoSound').textContent = GT.state.soundEnabled ? '🔊' : '🔇';
     const setSnd = document.getElementById('setSoundEnabled');
     if (setSnd) setSnd.checked = GT.state.soundEnabled;
@@ -1014,6 +1014,13 @@
     if (e.target.closest('#btnCasinoAcceptPlay') && casino.winnerId) {
       const g = GT.state.games.find((x) => x.id === casino.winnerId);
       if (g) {
+        if (GT.demoMode) {
+          g.status = 'Active'; g.lastPlayed = GT.todayISO();
+          if (GT.jumpToGameInLibrary) await GT.jumpToGameInLibrary(g.id);
+          else { GT.selectedGameId = g.id; GT.switchView('library'); }
+          GT.showToast(t('toast_accept_play', { t: g.title }));
+          return;
+        }
         if (window.pywebview?.api?.patch_game) {
           await window.pywebview.api.patch_game(g.id, { status: 'Active', completedAt: '', lastPlayed: GT.todayISO(), updatedAt: Date.now() });
         } else {

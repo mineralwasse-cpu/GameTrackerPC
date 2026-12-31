@@ -241,8 +241,6 @@
       an_tab_yoy: '⚖️ Year-over-Year (YoY)',
       an_tab_timeline: '🕒 Session Timeline',
       an_tab_wrapped: '✨ GameTracker Wrapped',
-      an_demo_off: '🧪 Demo Preview: Off',
-      an_demo_on: '🧪 Demo Preview: ON',
       an_range_all: 'All Time',
       an_range_today: 'Today',
       an_range_week: 'This Week',
@@ -319,8 +317,9 @@
       // v6.3 Full Settings i18n & New Features
       set_themes_6_title: '🎨 Design Templates (6 Themes)',
       set_accent_lbl: 'Accent Color Override',
-      set_accent_desc: 'Optionally override the active theme accent (e.g. OLED + Gold or Rado + Gold).',
+      set_accent_desc: 'Optionally override the active theme accent (e.g. OLED + Mako or Rado + Gold).',
       accent_auto: 'Theme Default',
+      accent_mako: 'Mako',
       accent_blue: 'Blue',
       accent_cyan: 'Cyan',
       accent_gold: 'Gold',
@@ -458,6 +457,25 @@
       lbl_start_time: 'Start Time',
       lbl_duration_min: 'Duration (Minutes)',
       lbl_session_note: 'Session Note (“Where did I leave off?”)',
+      set_sidebar_icons_title: '✨ Sidebar Icons',
+      set_sidebar_icons_sub: 'Choose your preferred vector icon for every entry in the left icon rail. Changes apply live.',
+      btn_reset_icons: '↺ Default Icons',
+      set_glass_layout_lbl: 'Glass Layout Style',
+      set_glass_layout_desc: 'Switch live between Floating Glass panels with subtle gaps and edge-to-edge Flush Acrylic Glass.',
+      opt_glass_floating: 'Floating Glass (Floating Panels)',
+      opt_glass_flush: 'Flush Acrylic Glass',
+      set_bg_logo_size_lbl: 'Logo Size',
+      set_bg_logo_size_desc: 'Scale the background Rado logo live (40% – 140%).',
+      set_bg_logo_spread_lbl: 'Background Color Spread',
+      set_bg_logo_spread_desc: 'Radiates the logo’s Mako-green, cyan & gold colors across the entire backdrop behind every glass bar (0% – 100%).',
+      set_bg_logo_glow_lbl: 'Logo Glow & Radiance',
+      set_bg_logo_glow_desc: 'Adjusts the luminous outer aura and brightness of the background logo (0% – 100%).',
+      sb_demo_off: '🧪 Demo',
+      sb_demo_on: '🧪 Demo: ON',
+      sb_demo_title: 'Toggle safe Demo Mode with sample library & analytics (your real database is never touched)',
+      toast_demo_on: '🧪 Demo Mode active — 18 sample games & 1 year of sessions loaded. Your real database is 100% write-protected.',
+      toast_demo_off: 'Demo Mode ended — your real database is active again.',
+      toast_demo_blocked: '🧪 Read-only in Demo Mode — your real database is protected.',
       set_danger_title: '⚠️ Reset & Danger Zone',
       set_reset_db_lbl: 'Reset Entire Database',
       set_reset_db_desc: 'Clears all games, GOTY rankings, and sessions (automatically creates a pre_reset backup first).',
@@ -476,11 +494,11 @@
       // v7.0 Rado Glass Edition, Stats Overhaul, Multi-Launcher Import & Media
       set_glass_title: '✨ Background Emblem, Glass Look & Motion',
       set_bg_logo_mode_lbl: 'Rado Background Emblem',
-      set_bg_logo_mode_desc: 'Subtle centered Rado logo watermark behind the workspace.',
+      set_bg_logo_mode_desc: 'Full-window Rado logo emblem & ambient color glow behind all glass surfaces.',
       opt_bg_center: 'Centered Emblem',
       opt_bg_off: 'Off',
       set_bg_logo_op_lbl: 'Emblem Intensity',
-      set_bg_logo_op_desc: 'Adjust watermark visibility live (0% – 20%).',
+      set_bg_logo_op_desc: 'Adjust crisp logo visibility live (0% – 40%).',
       set_bg_glass_lbl: 'Glass Look Intensity',
       set_bg_glass_desc: 'Adjust card translucency & frosted blur live (0% = Solid, 100% = Strong Glass).',
       set_dyn_cover_lbl: 'Dynamic Cover Color in Detail Panel',
@@ -761,8 +779,6 @@
       an_tab_yoy: '⚖️ Jahr-gegen-Jahr (YoY)',
       an_tab_timeline: '🕒 Session-Timeline',
       an_tab_wrapped: '✨ GameTracker Wrapped',
-      an_demo_off: '🧪 Demo-Vorschau: Aus',
-      an_demo_on: '🧪 Demo-Vorschau: AN',
       an_range_all: 'Gesamt',
       an_range_today: 'Heute',
       an_range_week: 'Diese Woche',
@@ -839,8 +855,9 @@
       // v6.3 Full Settings i18n & New Features
       set_themes_6_title: '🎨 Design-Templates (6 Themes)',
       set_accent_lbl: 'Akzentfarbe überschreiben',
-      set_accent_desc: 'Optional eine eigene Akzentfarbe für das aktive Theme wählen (z. B. OLED + Gold).',
+      set_accent_desc: 'Optional eine eigene Akzentfarbe für das aktive Theme wählen (z. B. OLED + Mako oder Rado + Gold).',
       accent_auto: 'Theme-Standard',
+      accent_mako: 'Mako',
       accent_blue: 'Blau',
       accent_cyan: 'Cyan',
       accent_gold: 'Gold',
@@ -978,6 +995,25 @@
       lbl_start_time: 'Startzeit',
       lbl_duration_min: 'Dauer (Minuten)',
       lbl_session_note: 'Session-Notiz („Wo war ich stehen geblieben?“)',
+      set_sidebar_icons_title: '✨ Sidebar-Icons',
+      set_sidebar_icons_sub: 'Wähle für jeden Eintrag in der linken Icon-Leiste dein Lieblings-Vektor-Icon. Änderungen wirken sofort live.',
+      btn_reset_icons: '↺ Standard-Icons',
+      set_glass_layout_lbl: 'Glas-Layout-Stil',
+      set_glass_layout_desc: 'Wechsle live zwischen schwebenden Floating-Glass-Panels mit feinen Spalten und bündigem Acrylglas.',
+      opt_glass_floating: 'Floating Glass (Schwebend)',
+      opt_glass_flush: 'Bündiges Acrylglas',
+      set_bg_logo_size_lbl: 'Logo-Größe',
+      set_bg_logo_size_desc: 'Skaliert das Rado-Logo im Hintergrund stufenlos live (40 % – 140 %).',
+      set_bg_logo_spread_lbl: 'Farbstreuung (Hintergrund)',
+      set_bg_logo_spread_desc: 'Streut das Mako-Grün, Cyan & Gold deines Logos weich über den gesamten Hintergrund hinter allen Glasleisten (0 % – 100 %).',
+      set_bg_logo_glow_lbl: 'Logo-Glow & Leuchtkraft',
+      set_bg_logo_glow_desc: 'Regelt die äußere Leuchtaura und Helligkeit des Hintergrund-Logos live (0 % – 100 %).',
+      sb_demo_off: '🧪 Demo',
+      sb_demo_on: '🧪 Demo: AN',
+      sb_demo_title: 'Sicheren Demo-Modus mit Beispiel-Bibliothek & Analytics umschalten (deine echte Datenbank wird niemals angetastet)',
+      toast_demo_on: '🧪 Demo-Modus aktiv — 18 Beispiel-Spiele & 1 Jahr Sessions geladen. Deine echte Datenbank ist zu 100 % schreibgeschützt.',
+      toast_demo_off: 'Demo-Modus beendet — deine echte Datenbank ist wieder aktiv.',
+      toast_demo_blocked: '🧪 Im Demo-Modus gesperrt — deine echte Datenbank bleibt geschützt.',
       set_danger_title: '⚠️ Reset & Gefahrenzone',
       set_reset_db_lbl: 'Komplette Datenbank zurücksetzen',
       set_reset_db_desc: 'Löscht alle Spiele, GOTY-Listen und Sessions (legt vorher automatisch ein pre_reset-Backup an).',
@@ -996,7 +1032,7 @@
       // v7.0 Rado Glass Edition, Stats Overhaul, Multi-Launcher Import & Media
       set_glass_title: '✨ Hintergrund-Emblem, Glas-Look & Animationen',
       set_bg_logo_mode_lbl: 'Rado Hintergrund-Emblem',
-      set_bg_logo_mode_desc: 'Dezentes, zentriertes Rado-Wasserzeichen hinter dem Arbeitsbereich.',
+      set_bg_logo_mode_desc: 'Vollfenster-Rado-Emblem & Ambilight-Farbstreuung hinter allen Glasflächen.',
       opt_bg_center: 'Zentriertes Emblem',
       opt_bg_off: 'Aus',
       set_bg_logo_op_lbl: 'Emblem-Intensität',
@@ -1143,7 +1179,50 @@
   const CHANGELOG_HTML = {
     en: `
       <div class="readme-doc">
-                                                                                                                <div class="changelog-entry">
+                                                                                                                                        <div class="changelog-entry">
+          <h4>v8.3.1 — HLTB Tooltip Fix, GPU Glass Performance &amp; Demo Polish</h4>
+          <ul>
+            <li><strong>HLTB Progress Bar Tooltip Fixed:</strong> Removed <code>pointer-events: none</code> on <code>.card-hltb-bar</code>, added a comfortable 10 px hover hit-zone with subtle 4 px hover feedback, stopped showing a fake 2% bar on 0 h unplayed games, and displayed true uncapped percentages (e.g. 145%) in the tooltip.</li>
+            <li><strong>GPU &amp; Scroll Performance:</strong> Added a dedicated lightweight <code>web/logo_glow.png</code> (160×160) for the blurred Ambilight backdrop (~40× fewer GPU pixels), removed redundant second blurs on Grid rating badges and modal backdrops, cleared remaining blur rules when Glass Look is set to 0%, made the global scroll listener passive, and skipped redundant DOM updates during idle 2s status-bar polls.</li>
+            <li><strong>Demo Mode Polish:</strong> Aligned all 18 demo games with the exact production schema (<code>estimatedHours</code>, <code>hltbData</code>, <code>is100Percent</code>, <code>isEndless</code>, <code>releaseYear</code>, clean integer/null ratings), enabled demo banners/screenshots inside the Detail Panel, and preserved live demo settings across tab switches.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.3.0 — Global Safe Demo Mode, Redesigned Mako Rado Theme (Default), Close-to-Exit Default &amp; Glass Audit Fixes</h4>
+          <ul>
+            <li><strong>Global 100%-Safe Demo Mode (Bottom Status Bar):</strong> Replaced the old Analytics-only preview button with a global <strong>🧪 Demo</strong> toggle on the right side of the bottom status bar. Loads 18 curated sample games across all launchers, offline SVG covers, 12 demo screenshots, ~115 sessions spanning 13 months, and 3 GOTY years — protected by a <strong>2-layer write-protection lock</strong> (UI sandbox + hard RAM-only lock across 46 mutating Python API methods) so your real database can never be modified.</li>
+            <li><strong>Redesigned <em>Rado ★</em> Theme (New Default):</strong> Rebuilt the Rado Signature Theme around the NieR × FF7 logo palette (Mako emerald <code>#2ee6a6</code>, ice cyan <code>#5ce1e6</code>, antique gold <code>#d4b46a</code>, deep slate <code>#071016</code>), set it as the default theme for fresh starts and settings resets, and added a standalone <strong>Mako</strong> accent chip.</li>
+            <li><strong>Close Button (<code>✕</code>) Exits by Default:</strong> Changed <em>Minimize to System Tray on Close</em> to <strong>Off</strong> by default so clicking <code>✕</code> exits cleanly unless users opt into tray minimization. The top-bar <strong>⏻ Quit</strong> button stays fixed in place.</li>
+            <li><strong>Glass &amp; Responsive Polish:</strong> Restored glass-mode hover/selected borders on Library, Gallery, and Stats cards plus Casino reveal gold and Settings danger borders; capped Detail Panel width on narrow windows; eliminated the 1-frame startup theme/layout flash; and refreshed <code>README.md</code> and <code>CHANGELOG.md</code> in concise, security-focused English.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.2.0 — New NieR × FF7 RADO Logo, Floating vs. Flush Acrylic Glass &amp; 2-Layer Ambilight Controls</h4>
+          <ul>
+            <li><strong>New NieR:Automata × Final Fantasy VII RADO Logo:</strong> Replaced all app brand assets (<code>web/logo.png</code>, <code>web/icon.png</code>, and multi-resolution <code>web/icon.ico</code>) with the new Mako-glow winged RADO crest across the titlebar, background, About screen, System Tray, Wrapped export, and EXE icon.</li>
+            <li><strong>Floating Glass (Default) &amp; Flush Acrylic Toggle:</strong> Added a live switcher under <strong>Settings → Appearance</strong> between <strong>Floating Glass</strong> (rounded frosted panels hovering over the glowing backdrop with Fitts’s-Law maximized top bar) and <strong>Flush Acrylic Glass</strong> (seamless edge-to-edge panels).</li>
+            <li><strong>Full-Window 2-Layer Logo Stage &amp; Live Sliders:</strong> Moved the logo behind the entire window so Topbar, Discord Icon Rail, Detail Panel, and Status Bar catch real Mako/cyan Ambilight colors through true Acrylic glass (<code>blur + saturate</code>). Added dedicated live sliders for <strong>Emblem Opacity (0–40%)</strong>, <strong>Logo Size (40–140%)</strong>, <strong>Background Color Spread (0–100%)</strong>, and <strong>Logo Glow &amp; Radiance (0–100%)</strong>.</li>
+            <li><strong>Complete Surface Glassification &amp; 9 Layout Safeguards:</strong> Glassified remaining Detail Panel tiles/inputs, Topbar/Statusbar pills, inner Stats/Analytics/GOTY/Settings boxes, and popups; added dynamic cover color ambient tint inside the Detail Panel, pixel-exact Floating splitter math, zero ghost borders on collapsed Detail Panel, clipped close-button hover, and mid-drag slider snapback protection.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.1.0 — Discord-Style Icon Rail, 43 Customizable Vector Icons &amp; Full-App Unified Frosted Glass</h4>
+          <ul>
+            <li><strong>Discord-Style Narrow Icon Rail (64 px):</strong> Replaced the wide sidebar with a sleek, counter-free 64 px vector icon rail featuring grouped collection/analytics sections, left-edge glowing active indicator pills, and instant floating frosted-glass hover tooltips.</li>
+            <li><strong>43 Curated Vector Icons (Customizable in Settings):</strong> Every one of the 9 rail entries (<em>Library, Backlog, Casino, Stats, Session Analytics, Gallery, GOTY, Quick Search, Help</em>) now offers 4–5 bespoke vector icons selectable live under <strong>Settings → Appearance → Sidebar Icons</strong>, persisted in <code>desktopSettings.sidebarIcons</code> with 1-click Reset.</li>
+            <li><strong>Full-App Unified Frosted Glass:</strong> Added subtle theme-aware ambient lighting behind all 6 themes and unified frosted glass across the merged frameless header, left icon rail, bottom status bar, Detail Panel (including inner sections &amp; GOTY box), Settings sidebar, Casino panels, Gallery cards, modals, and toasts — all controlled together by the 0–100% Glass Look slider.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.0.0 — Frameless Merged Titlebar, Hardened JSON Bridge &amp; 16 Polish Fixes</h4>
+          <ul>
+            <li><strong>Frameless Merged Windows 11 Titlebar:</strong> Replaced the standard OS window bar with a seamlessly integrated header featuring DPI-exact Win32 dragging, double-click &amp; top-edge snap maximize, 8-edge invisible resizing, Windows 11 DWM rounded corners, taskbar-safe work-area maximize, and crisp top-right window controls (<code>—</code> / <code>□</code> / <code>✕</code>). The <strong>⏻ Quit</strong> button sits cleanly centered between <em>Shots: On</em> and the right window buttons.</li>
+            <li><strong>Window &amp; System Tray Fixes:</strong> Preserves maximized state across System Tray hide/show cycles, reliably brings the window to the foreground on wake (with <code>AttachThreadInput</code> fallback), and persists geometry on move/resize via a debounced saver.</li>
+            <li><strong>Hardened JSON Import &amp; Export (6 Fixes):</strong> Missing/0 <code>updatedAt</code> no longer overwrites newer PC data; ISO-8601 <code>updatedAt</code> strings parse cleanly; invalid <code>customLaunchers</code> types can no longer corrupt or crash merges; invalid GOTY years are filtered; renaming + reusing an old title in the same import works cleanly; Web-JSON exports write atomically with <code>allow_nan=False</code> and incoming merges sanitize non-finite values.</li>
+            <li><strong>Statistics, Analytics, Settings &amp; Backend Polish:</strong> Scoped Backlog Forecast pace to active Stats filters, removed stale <code>Details →</code> hints when resizing windows larger, scoped Analytics monthly Top-5 games to the selected year, localized remaining Analytics/Settings/CSV strings, re-applied active Settings search on re-render, and closed remaining unlocked <code>storage.state</code> reads.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.9.0 — Seamless Multi-EXE Tracking, Path Sanitization &amp; Polish (10 Fixes)</h4>
           <ul>
             <li><strong>Seamless Multi-EXE Tracking:</strong> When a single game has multiple executables linked (e.g. <code>Wow.exe</code> + <code>WowClassic.exe</code>), switching between overlapping processes now hands off the active session seamlessly without splitting it.</li>
@@ -1294,7 +1373,50 @@
     `,
     de: `
       <div class="readme-doc">
-                                                                                                                <div class="changelog-entry">
+                                                                                                                                        <div class="changelog-entry">
+          <h4>v8.3.1 — HLTB-Tooltip-Fix, GPU-Glas-Performance &amp; Demo-Feinschliff</h4>
+          <ul>
+            <li><strong>HLTB-Fortschrittsbalken-Tooltip repariert:</strong> <code>pointer-events: none</code> von <code>.card-hltb-bar</code> entfernt, angenehme 10-px-Hover-Zone mit leichtem 4-px-Hover-Feedback ergänzt, falschen 2-%-Strich bei ungespielten 0-h-Spielen entfernt und echte Prozentwerte über 100 % (z. B. 145 %) im Tooltip angezeigt.</li>
+            <li><strong>GPU- &amp; Scroll-Performance:</strong> Eigene leichtgewichtige <code>web/logo_glow.png</code> (160×160) für die weichgezeichnete Ambilight-Farbstreuung ergänzt (~40× weniger GPU-Pixel), doppelte Blurs auf Grid-Rating-Badges und Modal-Backdrops entfernt, letzte Blur-Reste bei Glas-Look 0 % bereinigt, globalen Scroll-Listener auf <code>passive</code> umgestellt und unnötige DOM-Updates im 2-Sekunden-Leerlauf-Poll übersprungen.</li>
+            <li><strong>Demo-Modus-Feinschliff:</strong> Alle 18 Demo-Spiele auf das exakte Produktions-Schema umgestellt (<code>estimatedHours</code>, <code>hltbData</code>, <code>is100Percent</code>, <code>isEndless</code>, <code>releaseYear</code>, saubere Ganzzahl-/Null-Ratings), Demo-Banner &amp; -Screenshots im Detail-Panel aktiviert und Live-Demo-Einstellungen beim Tab-Wechsel erhalten.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.3.0 — Globaler sicherer Demo-Modus, neues Mako-Rado-Theme (Standard), Schließen-Standard &amp; Glas-Feinschliff</h4>
+          <ul>
+            <li><strong>Globaler 100-%-sicherer Demo-Modus (untere Statusleiste):</strong> Ersetzt den alten Analytics-Button durch einen zentralen <strong>🧪 Demo</strong>-Schalter rechts in der unteren Statusleiste. Lädt 18 kuratierte Beispiel-Spiele über alle Launcher, Offline-SVG-Cover, 12 Demo-Screenshots, ~115 Sessions über 13 Monate und 3 GOTY-Jahrgänge – doppelt abgesichert durch eine <strong>2-Schicht-Schreibsperre</strong> (UI-Sandbox + harte RAM-Sperre auf allen 46 schreibenden Python-API-Methoden), sodass deine echte Datenbank niemals angetastet wird.</li>
+            <li><strong>Neues <em>Rado ★</em>-Theme (Neuer Standard):</strong> Komplett auf das neue NieR × FF7 Logo abgestimmt (Mako-Smaragd <code>#2ee6a6</code>, Eis-Cyan <code>#5ce1e6</code>, Antik-Gold <code>#d4b46a</code>, tiefes Schieferblau <code>#071016</code>), als Standard-Theme für Erststarts &amp; Reset gesetzt und um einen eigenen <strong>Mako</strong>-Akzent-Chip ergänzt.</li>
+            <li><strong>Schließen (<code>✕</code>) beendet standardmäßig:</strong> <em>Beim Schließen in den System-Tray minimieren</em> ist ab sofort standardmäßig <strong>Aus</strong>, damit <code>✕</code> das Programm direkt beendet, bis Nutzer es selbst aktivieren. Der <strong>⏻ Quit</strong>-Button bleibt fest in der Kopfzeile.</li>
+            <li><strong>Glas- &amp; Layout-Fixes:</strong> Hover-/Auswahl-Rahmen im Glas-Modus (Bibliothek, Galerie, Stats), goldener Casino-Gewinnrahmen und roter Danger-Rahmen wiederhergestellt, Detail-Panel-Breite auf schmalen Fenstern begrenzt, 1-Frame-Startblitzer beseitigt sowie <code>README.md</code> &amp; <code>CHANGELOG.md</code> komplett auf Englisch umgestellt.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.2.0 — Neues NieR × FF7 RADO-Logo, Floating vs. Bündiges Acrylglas &amp; 2-Schicht-Ambilight-Regler</h4>
+          <ul>
+            <li><strong>Neues NieR:Automata × Final Fantasy VII RADO-Logo:</strong> Alle App-Grafiken (<code>web/logo.png</code>, <code>web/icon.png</code> und Multi-Size <code>web/icon.ico</code>) vollständig durch das neue geflügelte RADO-Emblem mit Mako-Glow ersetzt – in Titelleiste, Hintergrund, Über-Ansicht, System-Tray, Wrapped-Export und EXE-Icon.</li>
+            <li><strong>Floating Glass (Standard) &amp; Bündiges Acrylglas:</strong> Neuer Live-Umschalter unter <strong>Einstellungen → Design</strong> zwischen <strong>Floating Glass</strong> (schwebende, abgerundete Glasscheiben mit sauberer Bildschirmkante im maximierten Zustand) und <strong>Bündigem Acrylglas</strong>.</li>
+            <li><strong>Vollfenster-2-Schicht-Logo &amp; 4 eigene Live-Regler:</strong> Das Logo liegt jetzt hinter dem gesamten Fenster, sodass Topbar, Discord-Icon-Leiste, Detail-Panel und Statusleiste echte Mako-/Cyan-Ambilight-Farben durch echtes Acrylglas (<code>blur + saturate</code>) einfangen. Eigene Live-Regler für <strong>Emblem-Deckkraft (0–40 %)</strong>, <strong>Logo-Größe (40–140 %)</strong>, <strong>Farbstreuung (0–100 %)</strong> und <strong>Logo-Glow &amp; Leuchtkraft (0–100 %)</strong>.</li>
+            <li><strong>Vollständige Durchverglasung &amp; 9 Layout-Absicherungen:</strong> Detail-Panel-Kacheln &amp; Eingabefelder, Topbar-/Statusbar-Pills, innere Stats-/Analytics-/GOTY-/Settings-Boxen und Popups einheitlich verglast; weicher Cover-Farbschein im Detail-Panel, pixelgenauer Splitter in beiden Modi, kein Geister-Rand beim eingeklappten Detail-Panel, sauberes Clipping am Schließen-Button und Schutz vor Regler-Rücksprung beim Ziehen.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.1.0 — Discord-Icon-Leiste, 43 wählbare Vektor-Icons &amp; durchgehender Glas-Look</h4>
+          <ul>
+            <li><strong>Schmale Discord-Icon-Leiste (64 px):</strong> Die breite linke Leiste wurde durch eine super cleane 64-px-Icon-Leiste ohne Zähler-Badges ersetzt – mit sauberer Gruppierung (Sammlung vs. Analyse &amp; Medien), animierter Aktiv-Pille am linken Rand und sofortigen schwebenden Glas-Tooltips.</li>
+            <li><strong>43 abgestimmte Vektor-Icons (in den Einstellungen wählbar):</strong> Für alle 9 Einträge (<em>Library, Backlog, Casino, Stats, Session Analytics, Galerie, GOTY, Schnellsuche, Hilfe</em>) stehen jeweils 4–5 passende Vektor-Icons live unter <strong>Einstellungen → Design → Sidebar-Icons</strong> zur Wahl (inkl. 1-Klick-Reset).</li>
+            <li><strong>Durchgehender Frosted-Glass-Look überall:</strong> Dezenter, theme-abhängiger Ambient-Hintergrund für alle 6 Themes und einheitlicher Glas-Look auf Kopfzeile, Icon-Leiste, Statusleiste, Detail-Panel (inkl. innerer Boxen &amp; GOTY-Feld), Settings-Navigation, Casino-Panels, Galerie-Karten, Modals und Toasts – alles gemeinsam über den 0–100-%-Glass-Regler steuerbar.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.0.0 — Verschmolzene Frameless-Titelleiste, gehärtete JSON-Bridge &amp; 16 Fixes</h4>
+          <ul>
+            <li><strong>Verschmolzene Windows-11-Titelleiste (Frameless):</strong> Die Standard-Windows-Leiste ist weg und nahtlos mit der App-Kopfzeile verschmolzen – inklusive DPI-genauem Win32-Ziehen, Doppelklick- &amp; Oberkanten-Snap-Maximieren, 8-seitigem unsichtbaren Rand-Resize, abgerundeten Windows-11-Ecken, Taskleisten-sicherem Maximieren und eigenen Fenster-Buttons (<code>—</code> / <code>□</code> / <code>✕</code>) ganz rechts. Der <strong>⏻ Quit</strong>-Button sitzt sauber mittig zwischen <em>Shots: On</em> und den rechten Fenster-Buttons.</li>
+            <li><strong>Fenster- &amp; System-Tray-Fixes:</strong> Maximierter Zustand bleibt beim Ausblenden/Wiederherstellen aus dem System-Tray erhalten, das Aufwecken holt das Fenster zuverlässig in den Vordergrund (inkl. <code>AttachThreadInput</code>-Fallback), und Größen-/Positionsänderungen werden debounced gespeichert.</li>
+            <li><strong>Gehärteter JSON-Import &amp; -Export (6 Fixes):</strong> Fehlendes/0 <code>updatedAt</code> überschreibt keine neueren PC-Daten mehr; ISO-<code>updatedAt</code>-Strings werden sauber geparst; fehlerhafte <code>customLaunchers</code>-Typen stürzen nicht mehr ab; ungültige GOTY-Jahre werden gefiltert; Umbenennung + Wiederverwendung eines alten Titels im selben Import funktioniert sauber; Web-JSON-Exporte schreiben atomar mit <code>allow_nan=False</code> und Merges bereinigen nicht-finite Zahlen.</li>
+            <li><strong>Stats, Analytics, Settings &amp; Backend-Feinschliff:</strong> Backlog-Tempo berücksichtigt aktive Stats-Filter, Resize-Rückbau entfernt überflüssige <em>Details →</em>-Hinweise wieder, Analytics-Monatsdiagramm nutzt die Top-5 des gewählten Jahres, restliche Analytics-/Settings-/CSV-Texte lokalisiert, aktive Settings-Suche bleibt beim Re-Render erhalten, und alle restlichen <code>storage.state</code>-Zugriffe laufen unter Lock.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v7.9.0 — Nahtloses Multi-EXE-Tracking, Pfad-Bereinigung &amp; Feinschliff (10 Fixes)</h4>
           <ul>
             <li><strong>Nahtloses Multi-EXE-Tracking:</strong> Sind mehrere <code>.exe</code>-Dateien für ein Spiel verknüpft (z. B. <code>Wow.exe</code> + <code>WowClassic.exe</code>), übergibt der Tracker bei Prozess-Überlappung die laufende Session nahtlos an die andere Version, ohne sie zu teilen.</li>
