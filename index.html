@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>GameTracker PC — Download</title>
+  <title>GameTracker PC — Official Download &amp; Verification</title>
   <style>
     :root {
       --bg: #071016;
@@ -27,51 +27,124 @@
         var(--bg);
       padding: 36px 20px 56px;
     }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    .card {
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card, .side-card {
       background: rgba(13, 28, 36, 0.88);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 28px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
     }
+    .side-card {
+      padding: 20px;
+      position: sticky;
+      top: 24px;
+    }
+    @media (max-width: 960px) {
+      .side-card { position: static; }
+    }
+    .side-card h2 { margin: 0 0 8px; font-size: 1.02rem; color: var(--accent-2); }
+    .side-card p { margin: 0 0 12px; font-size: 0.86rem; color: var(--muted); line-height: 1.5; }
+    .noob-block {
+      border: 1px solid rgba(92, 225, 230, 0.22);
+      background: rgba(7, 16, 22, 0.55);
+      border-radius: 12px;
+      padding: 12px 13px;
+      margin-bottom: 11px;
+    }
+    .noob-block:last-child { margin-bottom: 0; }
+    .noob-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 5px;
+    }
+    .side-card ul {
+      margin: 0;
+      padding-left: 16px;
+      color: var(--muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+    .side-card li + li { margin-top: 5px; }
     .top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .brand img {
-      width: 56px; height: 56px; border-radius: 12px; object-fit: cover;
-      border: 1px solid rgba(46, 230, 166, 0.35);
-    }
-    h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.01em; }
-    .sub { color: var(--muted); font-size: 0.94rem; margin-top: 2px; }
+    h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 0.94rem; margin-top: 3px; }
     .lang-btn {
       background: transparent; color: var(--text); border: 1px solid var(--border);
       border-radius: 999px; padding: 7px 14px; cursor: pointer; font-weight: 600;
     }
     .lang-btn:hover { border-color: var(--accent); color: var(--accent); }
     .desc { margin: 18px 0 0; color: var(--text); line-height: 1.6; font-size: 1rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 0; }
-    .btn {
-      text-decoration: none; padding: 13px 20px; border-radius: 12px;
-      font-weight: 700; display: inline-flex; align-items: center; gap: 8px;
+    .trust-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .trust-pill {
+      font-size: 0.8rem; color: var(--accent-2);
+      background: rgba(46, 230, 166, 0.08);
+      border: 1px solid rgba(46, 230, 166, 0.25);
+      border-radius: 999px; padding: 4px 10px;
     }
-    .btn-primary { background: var(--accent); color: #070b12; }
-    .btn-primary:hover { filter: brightness(1.06); }
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.04); color: var(--text); border: 1px solid var(--border);
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin: 22px 0 0;
     }
-    .btn-ghost:hover { border-color: var(--accent-2); }
-    .section-title {
-      margin: 28px 0 12px; font-size: 1.05rem; color: var(--accent-2); letter-spacing: 0.01em;
+    .dl-card {
+      text-decoration: none;
+      padding: 15px 18px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
     }
+    .dl-card:hover { transform: translateY(-2px); }
+    .dl-exe {
+      background: var(--accent);
+      color: #070b12;
+      border: 1px solid var(--accent);
+    }
+    .dl-exe:hover { filter: brightness(1.05); }
+    .dl-zip {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .dl-zip:hover { border-color: var(--accent-2); }
+    .dl-title {
+      font-weight: 800; font-size: 1rem;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .dl-badge {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.03em; padding: 2px 7px; border-radius: 999px;
+      background: rgba(7, 11, 18, 0.18);
+    }
+    .dl-zip .dl-badge {
+      background: rgba(92, 225, 230, 0.14);
+      color: var(--accent-2);
+    }
+    .dl-sub { font-size: 0.83rem; opacity: 0.88; line-height: 1.35; }
+    .meta-line { margin-top: 10px; font-size: 0.84rem; color: var(--muted); }
+    .section-title { margin: 28px 0 12px; font-size: 1.05rem; color: var(--accent-2); }
     .shots {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
     }
     .shot {
@@ -83,13 +156,54 @@
     .shot:hover { border-color: var(--accent); transform: translateY(-2px); }
     .shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
     .shot-cap { display: block; padding: 10px 12px; }
-    .shot-cap strong { display: block; font-size: 0.92rem; }
-    .shot-cap small { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .shot-cap strong { display: block; font-size: 0.9rem; }
+    .shot-cap small { display: block; color: var(--muted); font-size: 0.79rem; margin-top: 2px; }
+    .notes-box {
+      margin-top: 18px; border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; background: rgba(7, 16, 22, 0.55);
+    }
+    .notes-box h2 { margin: 0 0 8px; font-size: 0.98rem; color: var(--accent-2); }
+    .notes-pre {
+      margin: 0; white-space: pre-wrap; font-family: inherit;
+      color: var(--muted); font-size: 0.9rem; line-height: 1.55;
+    }
+    .hash-box {
+      margin-top: 14px; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; background: rgba(7, 16, 22, 0.65);
+    }
+    .hash-list {
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hash-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(13, 28, 36, 0.75);
+      border: 1px solid rgba(34, 64, 79, 0.6);
+    }
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.05); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 10px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .hash-steps {
+      margin: 10px 0 0; padding-left: 18px;
+      color: var(--muted); font-size: 0.85rem; line-height: 1.55;
+    }
+    .sums-link {
+      display: inline-block; margin-top: 8px;
+      font-size: 0.84rem; color: var(--accent); text-decoration: none;
+    }
     .info-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-      margin-top: 22px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px; margin-top: 14px;
     }
     .box {
       border: 1px solid var(--border); border-radius: 12px; padding: 16px;
@@ -97,13 +211,13 @@
     }
     .box h2 { margin: 0 0 8px; font-size: 0.98rem; color: var(--accent-2); }
     .box ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
-    code { color: var(--gold); }
+    code { color: var(--gold); word-break: break-all; font-size: 0.82rem; }
     .foot {
       margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(34, 64, 79, 0.65);
       display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
       font-size: 0.86rem; color: var(--muted);
     }
-    .foot a { color: var(--accent); text-decoration: none; }
+    .foot a { color: var(--accent); text-decoration: none; margin-left: 14px; }
     .lightbox {
       position: fixed; inset: 0; background: rgba(3, 8, 12, 0.9);
       display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
@@ -117,90 +231,151 @@
 </head>
 <body>
   <div class="wrap">
-    <main class="card">
-      <div class="top">
-        <div class="brand">
-          <img src="assets/icon.png" alt="GameTracker PC Logo" />
+    <div class="layout">
+      <main class="card">
+        <div class="top">
           <div>
             <h1>GameTracker PC</h1>
-            <div class="sub" id="t-sub">v8.3.1 · Local Windows Desktop App</div>
+            <div class="sub" id="t-sub">Latest Release · Open-Source Windows Desktop App</div>
           </div>
+          <button class="lang-btn" id="langToggle" type="button">DE</button>
         </div>
-        <button class="lang-btn" id="langToggle" type="button">DE</button>
-      </div>
 
-      <p class="desc" id="t-desc">
-        Local-first Windows desktop app for PC and console games with automatic tracking, screenshots, stats, analytics, Backlog Casino, and a safe Demo Mode.
-      </p>
+        <p class="desc" id="t-desc">
+          Local-first Windows desktop app for PC and console games with automatic tracking, screenshots, stats, analytics, Backlog Casino, and a write-protected Demo Mode.
+        </p>
 
-      <div class="actions">
-        <a class="btn btn-primary" id="dlExe" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/GameTracker.exe" download>⬇ Download GameTracker.exe</a>
-        <a class="btn btn-ghost" id="dlZip" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/gametracker-pc-v8.3.1.zip" download>📦 Download gametracker-pc-v8.3.1.zip</a>
-      </div>
+        <div class="trust-strip">
+          <span class="trust-pill" id="pill-1">100% Local JSON</span>
+          <span class="trust-pill" id="pill-2">Zero Telemetry</span>
+          <span class="trust-pill" id="pill-3">Auditable Source</span>
+          <span class="trust-pill" id="pill-4">MIT License</span>
+        </div>
 
-      <h2 class="section-title" id="t-shots-h">Screenshots</h2>
-      <div class="shots" id="shotsGrid">
+        <div class="actions">
+          <a class="dl-card dl-exe" id="dlExe" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/GameTracker.exe" download>
+            <span class="dl-title">⬇ <span id="exeTitle">Download EXE</span> <span class="dl-badge" id="exeBadge">Portable · Ready to Go</span></span>
+            <span class="dl-sub" id="exeSub">GameTracker.exe — no install, no compile needed</span>
+          </a>
+          <a class="dl-card dl-zip" id="dlZip" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/gametracker-pc-v8.3.1.zip" download>
+            <span class="dl-title">📦 <span id="zipTitle">Download ZIP</span> <span class="dl-badge" id="zipBadge">Source · Compile Yourself</span></span>
+            <span class="dl-sub" id="zipSub">gametracker-pc-v8.3.1.zip — audit &amp; build with build_exe.bat</span>
+          </a>
+        </div>
+        <div class="meta-line" id="releaseMeta">Loading latest GitHub release info…</div>
+
+        <h2 class="section-title" id="t-shots-h">Screenshots</h2>
+        <div class="shots" id="shotsGrid">
         <button class="shot" type="button" data-idx="0">
-          <img src="assets/shot-library.jpg" alt="Library & Detail Panel" loading="lazy" />
-          <span class="shot-cap">
-            <strong data-en="Library & Detail Panel" data-de="Bibliothek & Detail-Panel">Library & Detail Panel</strong>
-            <small data-en="18 demo games, live filters, and cover details" data-de="18 Demo-Spiele, Filter und Cover-Details">18 demo games, live filters, and cover details</small>
-          </span>
-        </button>
-        <button class="shot" type="button" data-idx="1">
           <img src="assets/shot-stats.jpg" alt="Stats Dashboard" loading="lazy" />
           <span class="shot-cap">
             <strong data-en="Stats Dashboard" data-de="Stats-Dashboard">Stats Dashboard</strong>
-            <small data-en="Spending, ratings, HLTB pace, and backlog forecast" data-de="Ausgaben, Bewertungen, HLTB-Tempo & Backlog">Spending, ratings, HLTB pace, and backlog forecast</small>
+            <small data-en="Spending, ratings, HLTB pace & backlog forecast" data-de="Ausgaben, Bewertungen, HLTB-Tempo & Backlog">Spending, ratings, HLTB pace & backlog forecast</small>
           </span>
         </button>
-        <button class="shot" type="button" data-idx="2">
+        <button class="shot" type="button" data-idx="1">
           <img src="assets/shot-analytics.jpg" alt="Session Analytics" loading="lazy" />
           <span class="shot-cap">
             <strong data-en="Session Analytics" data-de="Session-Analytics">Session Analytics</strong>
-            <small data-en="Yearly heatmap, weekday rhythm, and monthly trends" data-de="Jahres-Heatmap, Wochentage & Monatstrends">Yearly heatmap, weekday rhythm, and monthly trends</small>
+            <small data-en="Yearly heatmap, weekday rhythm & monthly trends" data-de="Jahres-Heatmap, Wochentage & Monatstrends">Yearly heatmap, weekday rhythm & monthly trends</small>
           </span>
         </button>
-        <button class="shot" type="button" data-idx="3">
+        <button class="shot" type="button" data-idx="2">
           <img src="assets/shot-gallery.jpg" alt="Screenshot Gallery" loading="lazy" />
           <span class="shot-cap">
             <strong data-en="Screenshot Gallery" data-de="Screenshot-Galerie">Screenshot Gallery</strong>
-            <small data-en="Offline demo captures with banner markers" data-de="Offline-Demo-Aufnahmen mit Banner-Markierung">Offline demo captures with banner markers</small>
+            <small data-en="Demo captures with banner tags & filter bar" data-de="Demo-Aufnahmen mit Banner-Tags & Filter">Demo captures with banner tags & filter bar</small>
           </span>
         </button>
-        <button class="shot" type="button" data-idx="4">
+        <button class="shot" type="button" data-idx="3">
           <img src="assets/shot-settings.jpg" alt="Settings & Glass UI" loading="lazy" />
           <span class="shot-cap">
             <strong data-en="Settings & Glass UI" data-de="Einstellungen & Glas-UI">Settings & Glass UI</strong>
-            <small data-en="Floating/Flush acrylic glass and Mako logo controls" data-de="Floating-/Acrylglas und Mako-Logo-Regler">Floating/Flush acrylic glass and Mako logo controls</small>
+            <small data-en="Floating/Flush acrylic glass & logo controls" data-de="Floating-/Acrylglas & Logo-Regler">Floating/Flush acrylic glass & logo controls</small>
           </span>
         </button>
-      </div>
+        </div>
 
-      <div class="info-grid">
-        <section class="box">
-          <h2 id="t-run-h">How to Run</h2>
-          <ul>
-            <li id="t-run-1"><strong>EXE:</strong> Download <code>GameTracker.exe</code> and launch it.</li>
-            <li id="t-run-2"><strong>Source:</strong> Extract the ZIP and run <code>setup_and_run.bat</code> (Python 3.10+).</li>
-            <li id="t-run-3"><strong>Demo:</strong> Click <code>🧪 Demo</code> in the bottom-right bar to test safely.</li>
-          </ul>
+        <section class="notes-box">
+          <h2 id="t-notes-h">Latest Release Notes</h2>
+          <pre class="notes-pre" id="releaseNotes">Fetched automatically from GitHub Releases.</pre>
         </section>
-        <section class="box">
-          <h2 id="t-safe-h">Safety Check</h2>
-          <ul>
-            <li id="t-safe-1">100% local JSON &amp; image files, zero telemetry.</li>
-            <li id="t-safe-2">Unsigned EXE may trigger SmartScreen; verify with <code>certutil -hashfile GameTracker.exe SHA256</code>.</li>
-            <li id="t-safe-3">Or compile your own EXE locally with <code>build_exe.bat</code>.</li>
-          </ul>
-        </section>
-      </div>
 
-      <div class="foot">
-        <span id="t-foot">Direct links point to GitHub Releases assets (mineralwasse-cpu/GameTrackerPC).</span>
-        <a href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest" id="t-rel">GitHub Release →</a>
-      </div>
-    </main>
+        <div class="hash-box">
+          <strong id="t-hash-lbl">SHA-256 Verification (Beginner Guide)</strong>
+          <ul class="hash-list" id="hashList">
+            <li class="hash-item">
+              <code id="hashFallbackZip">gametracker-pc-v8.3.1.zip: 48d95b2449b649999f867d2970d36d35fb8229e3116c44aaa5b22b09fe0883db</code>
+              <button class="copy-btn" type="button" data-copy-target="hashFallbackZip">Copy</button>
+            </li>
+          </ul>
+          <a class="sums-link" id="sumsLink" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+          <ol class="hash-steps" id="hashSteps">
+            <li id="hs-1">Press <code>Win + R</code>, type <code>cmd</code>, and hit Enter.</li>
+            <li id="hs-2">Paste <code>certutil -hashfile "%USERPROFILE%\Downloads\GameTracker.exe" SHA256</code> (or the ZIP name) and press Enter.</li>
+            <li id="hs-3">Compare the output letter-for-letter with the matching line above. Even a 1-character difference means stop and do not open.</li>
+          </ol>
+        </div>
+
+        <div class="info-grid">
+          <section class="box">
+            <h2 id="t-run-h">How to Run</h2>
+            <ul>
+              <li id="t-run-1"><strong>EXE (portable):</strong> Download <code>GameTracker.exe</code> and double-click to start.</li>
+              <li id="t-run-2"><strong>ZIP (compile yourself):</strong> Extract the ZIP, inspect the code, and build with <code>build_exe.bat</code> (or run <code>setup_and_run.bat</code>).</li>
+              <li id="t-run-3"><strong>Demo:</strong> Click <code>🧪 Demo</code> in the bottom-right bar to test safely.</li>
+            </ul>
+          </section>
+          <section class="box">
+            <h2 id="t-safe-h">Why It’s Safe &amp; How to Verify</h2>
+            <ul>
+              <li id="t-safe-1">Built automatically from GitHub Actions when a version tag is published.</li>
+              <li id="t-safe-2">Unsigned PyInstaller EXEs can trigger SmartScreen; verify the hash first.</li>
+              <li id="t-safe-3">Prefer zero trust? Download the ZIP, read the code, and compile it yourself.</li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="foot">
+          <span id="t-foot">Independent hobby project by mineralwasse-cpu · Auto-synced with GitHub Releases.</span>
+          <div>
+            <a href="https://github.com/mineralwasse-cpu/GameTrackerPC" id="t-repo">Source Code</a>
+            <a href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest" id="t-rel">Release Notes →</a>
+          </div>
+        </div>
+      </main>
+
+      <aside class="side-card" aria-label="Zero-Trust Corner for Beginners">
+        <h2 id="t-para-h">Zero-Trust Corner</h2>
+        <p id="t-para-lead">If you’re a total beginner and nervous about downloads, pick your comfort level below:</p>
+
+        <div class="noob-block">
+          <div class="noob-tag" id="t-b1-tag">1. If you’re a noob &amp; don’t want to trust an EXE</div>
+          <ul>
+            <li id="t-b1-1">Don’t click the EXE. Click <strong>Download ZIP</strong> and click <strong>Source Code</strong> to read the files in your browser first.</li>
+            <li id="t-b1-2">You have to compile the ZIP yourself using <code>build_exe.bat</code> — that way you built your own app from plain text.</li>
+          </ul>
+        </div>
+
+        <div class="noob-block">
+          <div class="noob-tag" id="t-b2-tag">2. Plain-English FAQ (viruses, keyloggers, spying)</div>
+          <ul>
+            <li id="t-b2-1"><strong>Keylogger?</strong> No. It doesn’t record what you type.</li>
+            <li id="t-b2-2"><strong>Account / login?</strong> No. Everything stays in a local JSON file on your PC.</li>
+            <li id="t-b2-3"><strong>Game tracking?</strong> It only checks running game names (like <code>psutil</code>) to count playtime.</li>
+          </ul>
+        </div>
+
+        <div class="noob-block">
+          <div class="noob-tag" id="t-b3-tag">3. Extra-safe test checklist</div>
+          <ul>
+            <li id="t-b3-1">Check the SHA-256 hash in <code>cmd</code> and scan on <strong>VirusTotal</strong> before opening.</li>
+            <li id="t-b3-2">Test inside <strong>Windows Sandbox</strong> or a VM first.</li>
+            <li id="t-b3-3">Turn on <code>🧪 Demo</code> at the bottom right so sample data stays isolated.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <div class="lightbox" id="lightbox" aria-hidden="true">
@@ -208,50 +383,98 @@
   </div>
 
   <script>
-    const SHOTS = [{"src": "assets/shot-library.jpg", "en": "Library & Detail Panel", "de": "Bibliothek & Detail-Panel"}, {"src": "assets/shot-stats.jpg", "en": "Stats Dashboard", "de": "Stats-Dashboard"}, {"src": "assets/shot-analytics.jpg", "en": "Session Analytics", "de": "Session-Analytics"}, {"src": "assets/shot-gallery.jpg", "en": "Screenshot Gallery", "de": "Screenshot-Galerie"}, {"src": "assets/shot-settings.jpg", "en": "Settings & Glass UI", "de": "Einstellungen & Glas-UI"}];
+    const OWNER = "mineralwasse-cpu";
+    const REPO = "GameTrackerPC";
+    const FALLBACK_ZIP_SHA = "48d95b2449b649999f867d2970d36d35fb8229e3116c44aaa5b22b09fe0883db";
+    const SHOTS = [{"src": "assets/shot-stats.jpg", "en": "Stats Dashboard", "de": "Stats-Dashboard"}, {"src": "assets/shot-analytics.jpg", "en": "Session Analytics", "de": "Session-Analytics"}, {"src": "assets/shot-gallery.jpg", "en": "Screenshot Gallery", "de": "Screenshot-Galerie"}, {"src": "assets/shot-settings.jpg", "en": "Settings & Glass UI", "de": "Einstellungen & Glas-UI"}];
+
     const i18n = {
       en: {
         btn: "DE",
-        sub: "v8.3.1 · Local Windows Desktop App",
-        desc: "Local-first Windows desktop app for PC and console games with automatic tracking, screenshots, stats, analytics, Backlog Casino, and a safe Demo Mode.",
-        exe: "⬇ Download GameTracker.exe",
-        zip: "📦 Download gametracker-pc-v8.3.1.zip",
-        shotsH: "Screenshots",
+        sub: "Latest Release · Open-Source Windows Desktop App",
+        desc: "Local-first Windows desktop app for PC and console games with automatic tracking, screenshots, stats, analytics, Backlog Casino, and a write-protected Demo Mode.",
+        p1: "100% Local JSON", p2: "Zero Telemetry", p3: "Auditable Source", p4: "MIT License",
+        exeTitle: "Download EXE", exeBadge: "Portable · Ready to Go", exeSubBase: "no install, no compile needed",
+        zipTitle: "Download ZIP", zipBadge: "Source · Compile Yourself", zipSubBase: "audit & build with build_exe.bat",
+        shotsH: "Screenshots", notesH: "Latest Release Notes",
+        hashLbl: "SHA-256 Verification (Beginner Guide)",
+        sumsText: "Download SHA256SUMS.txt directly from release",
+        hs1: "Press <code>Win + R</code>, type <code>cmd</code>, and hit Enter.",
+        hs2: "Paste <code>certutil -hashfile &quot;%USERPROFILE%\\Downloads\\GameTracker.exe&quot; SHA256</code> (or the ZIP name) and press Enter.",
+        hs3: "Compare the output letter-for-letter with the matching line above. Even a 1-character difference means stop and do not open.",
         runH: "How to Run",
-        run1: "<strong>EXE:</strong> Download <code>GameTracker.exe</code> and launch it.",
-        run2: "<strong>Source:</strong> Extract the ZIP and run <code>setup_and_run.bat</code> (Python 3.10+).",
+        run1: "<strong>EXE (portable):</strong> Download <code>GameTracker.exe</code> and double-click to start.",
+        run2: "<strong>ZIP (compile yourself):</strong> Extract the ZIP, inspect the code, and build with <code>build_exe.bat</code> (or run <code>setup_and_run.bat</code>).",
         run3: "<strong>Demo:</strong> Click <code>🧪 Demo</code> in the bottom-right bar to test safely.",
-        safeH: "Safety Check",
-        safe1: "100% local JSON & image files, zero telemetry.",
-        safe2: "Unsigned EXE may trigger SmartScreen; verify with <code>certutil -hashfile GameTracker.exe SHA256</code>.",
-        safe3: "Or compile your own EXE locally with <code>build_exe.bat</code>.",
-        foot: "Direct links point to GitHub Releases assets (mineralwasse-cpu/GameTrackerPC).",
-        rel: "GitHub Release →"
+        safeH: "Why It’s Safe & How to Verify",
+        safe1: "Built automatically from GitHub Actions when a version tag is published.",
+        safe2: "Unsigned PyInstaller EXEs can trigger SmartScreen; verify the hash first.",
+        safe3: "Prefer zero trust? Download the ZIP, read the code, and compile it yourself.",
+        paraH: "Zero-Trust Corner",
+        paraLead: "If you’re a total beginner and nervous about downloads, pick your comfort level below:",
+        b1Tag: "1. If you’re a noob & don’t want to trust an EXE",
+        b1_1: "Don’t click the EXE. Click <strong>Download ZIP</strong> and click <strong>Source Code</strong> to read the files in your browser first.",
+        b1_2: "You have to compile the ZIP yourself using <code>build_exe.bat</code> — that way you built your own app from plain text.",
+        b2Tag: "2. Plain-English FAQ (viruses, keyloggers, spying)",
+        b2_1: "<strong>Keylogger?</strong> No. It doesn’t record what you type.",
+        b2_2: "<strong>Account / login?</strong> No. Everything stays in a local JSON file on your PC.",
+        b2_3: "<strong>Game tracking?</strong> It only checks running game names (like <code>psutil</code>) to count playtime.",
+        b3Tag: "3. Extra-safe test checklist",
+        b3_1: "Check the SHA-256 hash in <code>cmd</code> and scan on <strong>VirusTotal</strong> before opening.",
+        b3_2: "Test inside <strong>Windows Sandbox</strong> or a VM first.",
+        b3_3: "Turn on <code>🧪 Demo</code> at the bottom right so sample data stays isolated.",
+        foot: "Independent hobby project by mineralwasse-cpu · Auto-synced with GitHub Releases.",
+        repo: "Source Code", rel: "Release Notes →",
+        copy: "Copy", copied: "Copied",
+        metaFallback: "Direct links point to /releases/latest/download/."
       },
       de: {
         btn: "EN",
-        sub: "v8.3.1 · Lokale Windows-Desktop-App",
-        desc: "Lokale Windows-Desktop-App für PC- und Konsolenspiele mit automatischem Tracking, Screenshots, Stats, Analytics, Backlog-Casino und sicherem Demo-Modus.",
-        exe: "⬇ GameTracker.exe herunterladen",
-        zip: "📦 gametracker-pc-v8.3.1.zip herunterladen",
-        shotsH: "Screenshots",
+        sub: "Aktuelles Release · Open-Source-Windows-App",
+        desc: "Lokale Windows-Desktop-App für PC- und Konsolenspiele mit automatischem Tracking, Screenshots, Stats, Analytics, Backlog-Casino und schreibgeschütztem Demo-Modus.",
+        p1: "100 % lokales JSON", p2: "Keine Telemetrie", p3: "Prüfbarer Quellcode", p4: "MIT-Lizenz",
+        exeTitle: "EXE herunterladen", exeBadge: "Portabel · Sofort startklar", exeSubBase: "ohne Installation, kein Kompilieren nötig",
+        zipTitle: "ZIP herunterladen", zipBadge: "Quellcode · Selbst kompilieren", zipSubBase: "prüfen & selbst bauen mit build_exe.bat",
+        shotsH: "Screenshots", notesH: "Aktuelle Release-Notes",
+        hashLbl: "SHA-256-Prüfsumme (Anfänger-Anleitung)",
+        sumsText: "SHA256SUMS.txt direkt vom Release herunterladen",
+        hs1: "Drücke <code>Win + R</code>, tippe <code>cmd</code> ein und bestätige mit Enter.",
+        hs2: "Füge <code>certutil -hashfile &quot;%USERPROFILE%\\Downloads\\GameTracker.exe&quot; SHA256</code> (oder den ZIP-Namen) ein und drücke Enter.",
+        hs3: "Vergleiche die Ausgabe Zeichen für Zeichen mit der passenden Zeile oben. Schon ein einziges abweichendes Zeichen: nicht öffnen.",
         runH: "So startest du",
-        run1: "<strong>EXE:</strong> <code>GameTracker.exe</code> herunterladen und starten.",
-        run2: "<strong>Quellcode:</strong> ZIP entpacken und <code>setup_and_run.bat</code> starten (Python 3.10+).",
+        run1: "<strong>EXE (portabel):</strong> <code>GameTracker.exe</code> laden und direkt doppelklicken.",
+        run2: "<strong>ZIP (selbst kompilieren):</strong> ZIP entpacken, Code prüfen und mit <code>build_exe.bat</code> selbst bauen (oder <code>setup_and_run.bat</code>).",
         run3: "<strong>Demo:</strong> Unten rechts <code>🧪 Demo</code> klicken und sicher testen.",
-        safeH: "Sicherheitscheck",
-        safe1: "100 % lokale JSON- & Bilddateien, keine Telemetrie.",
-        safe2: "Nicht signierte EXE kann SmartScreen auslösen; prüfen mit <code>certutil -hashfile GameTracker.exe SHA256</code>.",
-        safe3: "Alternativ eigene EXE lokal mit <code>build_exe.bat</code> bauen.",
-        foot: "Direktlinks verweisen auf die GitHub-Release-Dateien (mineralwasse-cpu/GameTrackerPC).",
-        rel: "GitHub Release →"
+        safeH: "Warum sicher & wie prüfen",
+        safe1: "Wird bei jedem Release automatisch über GitHub Actions gebaut.",
+        safe2: "Nicht signierte EXEs können SmartScreen auslösen; zuerst den Hash prüfen.",
+        safe3: "Null Vertrauen? ZIP laden, Code lesen und selbst kompilieren.",
+        paraH: "Zero-Trust-Ecke für Einsteiger",
+        paraLead: "Du bist kompletter Noob und hast Bauchschmerzen bei Downloads? Folge einfach diesem Plan:",
+        b1Tag: "1. Wenn du der EXE nicht traust",
+        b1_1: "Lass die EXE liegen. Klick auf <strong>ZIP herunterladen</strong> und schau dir vorher über <strong>Quellcode</strong> die Dateien im Browser an.",
+        b1_2: "Die ZIP musst du selbst kompilieren (<code>build_exe.bat</code>) – so baust du deine App aus Klartext selbst.",
+        b2Tag: "2. Klartext-Check (Viren, Keylogger, Spionage)",
+        b2_1: "<strong>Keylogger?</strong> Nein. Tastatureingaben werden nicht mitgeschnitten.",
+        b2_2: "<strong>Konto / Login?</strong> Nein. Alles bleibt lokal in einer JSON-Datei auf deinem PC.",
+        b2_3: "<strong>Spielzeit-Tracking?</strong> Liest nur laufende Prozessnamen (<code>psutil</code>), kein Uploader.",
+        b3Tag: "3. Extra-sichere Test-Checkliste",
+        b3_1: "SHA-256 in <code>cmd</code> prüfen und vor dem Start bei <strong>VirusTotal</strong> scannen.",
+        b3_2: "Erst in der <strong>Windows Sandbox</strong> oder einer VM testen.",
+        b3_3: "Unten rechts <code>🧪 Demo</code> aktivieren, damit alles abgekapselt bleibt.",
+        foot: "Privates Hobby-Projekt von mineralwasse-cpu · Automatisch synchron mit GitHub Releases.",
+        repo: "Quellcode", rel: "Release-Notes →",
+        copy: "Kopieren", copied: "Kopiert",
+        metaFallback: "Direktlinks verweisen auf /releases/latest/download/."
       }
     };
 
     let lang = "en";
+    let exeInfo = "GameTracker.exe";
+    let zipInfo = "gametracker-pc-v8.3.1.zip";
+
     const lb = document.getElementById("lightbox");
     const lbImg = document.getElementById("lbImg");
-
     document.getElementById("shotsGrid").addEventListener("click", (e) => {
       const btn = e.target.closest(".shot");
       if (!btn) return;
@@ -264,16 +487,87 @@
     lb.addEventListener("click", () => lb.classList.remove("open"));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
 
-    document.getElementById("langToggle").addEventListener("click", () => {
-      lang = lang === "en" ? "de" : "en";
+    document.getElementById("hashList").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".copy-btn");
+      if (!btn) return;
+      const codeEl = document.getElementById(btn.dataset.copyTarget);
+      if (!codeEl) return;
+      const txt = codeEl.textContent.trim();
+      try { await navigator.clipboard.writeText(txt); } catch (_) {}
+      btn.textContent = i18n[lang].copied;
+      setTimeout(() => { btn.textContent = i18n[lang].copy; }, 1400);
+    });
+
+    function renderHashRows(entries) {
+      const list = document.getElementById("hashList");
+      list.innerHTML = "";
+      entries.forEach((item, i) => {
+        const id = "hashRow_" + i;
+        const li = document.createElement("li");
+        li.className = "hash-item";
+        const code = document.createElement("code");
+        code.id = id;
+        code.textContent = item.label ? `${item.label}: ${item.hash}` : item.hash;
+        const btn = document.createElement("button");
+        btn.className = "copy-btn";
+        btn.type = "button";
+        btn.dataset.copyTarget = id;
+        btn.textContent = i18n[lang].copy;
+        li.appendChild(code);
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    }
+
+    function parseSumsText(txt) {
+      const rows = [];
+      txt.split(/\r?\n/).forEach((line) => {
+        const m = line.trim().match(/^([a-f0-9]{64})\s+\*?(.+)$/i);
+        if (m) rows.push({ hash: m[1].toLowerCase(), label: m[2].trim() });
+      });
+      return rows;
+    }
+
+    function extractHashesFromBody(body) {
+      const rows = [];
+      const seen = new Set();
+      const lines = String(body || "").split(/\r?\n/);
+      lines.forEach((line) => {
+        const m = line.match(/\b([a-f0-9]{64})\b/i);
+        if (!m) return;
+        const h = m[1].toLowerCase();
+        if (seen.has(h)) return;
+        seen.add(h);
+        const fileMatch = line.match(/(GameTracker\.exe|gametracker-pc-[^\s`]+\.zip)/i);
+        rows.push({ hash: h, label: fileMatch ? fileMatch[1] : "SHA-256" });
+      });
+      return rows;
+    }
+
+    function applyLang() {
       const t = i18n[lang];
       document.documentElement.lang = lang;
       document.getElementById("langToggle").textContent = t.btn;
       document.getElementById("t-sub").textContent = t.sub;
       document.getElementById("t-desc").textContent = t.desc;
-      document.getElementById("dlExe").textContent = t.exe;
-      document.getElementById("dlZip").textContent = t.zip;
+      document.getElementById("pill-1").textContent = t.p1;
+      document.getElementById("pill-2").textContent = t.p2;
+      document.getElementById("pill-3").textContent = t.p3;
+      document.getElementById("pill-4").textContent = t.p4;
+      document.getElementById("exeTitle").textContent = t.exeTitle;
+      document.getElementById("exeBadge").textContent = t.exeBadge;
+      document.getElementById("exeSub").textContent = `${exeInfo} — ${t.exeSubBase}`;
+      document.getElementById("zipTitle").textContent = t.zipTitle;
+      document.getElementById("zipBadge").textContent = t.zipBadge;
+      document.getElementById("zipSub").textContent = `${zipInfo} — ${t.zipSubBase}`;
       document.getElementById("t-shots-h").textContent = t.shotsH;
+      document.getElementById("t-notes-h").textContent = t.notesH;
+      document.getElementById("t-hash-lbl").textContent = t.hashLbl;
+      document.getElementById("sumsLink").textContent = t.sumsText;
+      document.getElementById("hs-1").innerHTML = t.hs1;
+      document.getElementById("hs-2").innerHTML = t.hs2;
+      document.getElementById("hs-3").innerHTML = t.hs3;
+      document.querySelectorAll("#hashList .copy-btn").forEach((b) => { b.textContent = t.copy; });
       document.getElementById("t-run-h").textContent = t.runH;
       document.getElementById("t-run-1").innerHTML = t.run1;
       document.getElementById("t-run-2").innerHTML = t.run2;
@@ -282,13 +576,99 @@
       document.getElementById("t-safe-1").textContent = t.safe1;
       document.getElementById("t-safe-2").innerHTML = t.safe2;
       document.getElementById("t-safe-3").innerHTML = t.safe3;
+      document.getElementById("t-para-h").textContent = t.paraH;
+      document.getElementById("t-para-lead").innerHTML = t.paraLead;
+      document.getElementById("t-b1-tag").innerHTML = t.b1Tag;
+      document.getElementById("t-b1-1").innerHTML = t.b1_1;
+      document.getElementById("t-b1-2").innerHTML = t.b1_2;
+      document.getElementById("t-b2-tag").innerHTML = t.b2Tag;
+      document.getElementById("t-b2-1").innerHTML = t.b2_1;
+      document.getElementById("t-b2-2").innerHTML = t.b2_2;
+      document.getElementById("t-b2-3").innerHTML = t.b2_3;
+      document.getElementById("t-b3-tag").innerHTML = t.b3Tag;
+      document.getElementById("t-b3-1").innerHTML = t.b3_1;
+      document.getElementById("t-b3-2").innerHTML = t.b3_2;
+      document.getElementById("t-b3-3").innerHTML = t.b3_3;
       document.getElementById("t-foot").textContent = t.foot;
+      document.getElementById("t-repo").textContent = t.repo;
       document.getElementById("t-rel").textContent = t.rel;
       document.querySelectorAll(".shot-cap strong, .shot-cap small").forEach((el) => {
         const val = el.getAttribute("data-" + lang);
         if (val) el.textContent = val;
       });
+    }
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      lang = lang === "en" ? "de" : "en";
+      applyLang();
     });
+
+    function fmtMB(bytes) {
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json" }
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+      .then((rel) => {
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        const exe = assets.find((a) => /\.exe$/i.test(a.name));
+        const zip = assets.find((a) => /\.zip$/i.test(a.name));
+        const sums = assets.find((a) => /sha256sums\.txt$/i.test(a.name));
+
+        if (exe) {
+          document.getElementById("dlExe").href = exe.browser_download_url;
+          exeInfo = `${exe.name} (${fmtMB(exe.size)})`;
+        }
+        if (zip) {
+          document.getElementById("dlZip").href = zip.browser_download_url;
+          zipInfo = `${zip.name} (${fmtMB(zip.size)})`;
+        }
+        if (sums) {
+          document.getElementById("sumsLink").href = sums.browser_download_url;
+        }
+        if (rel.html_url) {
+          document.getElementById("t-rel").href = rel.html_url;
+        }
+
+        const tag = rel.tag_name || rel.name || "latest";
+        const date = rel.published_at ? rel.published_at.slice(0, 10) : "";
+        document.getElementById("releaseMeta").textContent =
+          `Tag: ${tag}${date ? " · Published: " + date : ""}`;
+        const body = (rel.body || "").trim() || "No release notes provided.";
+        document.getElementById("releaseNotes").textContent = body;
+
+        const applyFallback = () => {
+          const fromBody = extractHashesFromBody(body);
+          if (fromBody.length) {
+            renderHashRows(fromBody);
+          } else if (tag === "v8.3.1" && FALLBACK_ZIP_SHA) {
+            renderHashRows([{ hash: FALLBACK_ZIP_SHA, label: "gametracker-pc-v8.3.1.zip" }]);
+          }
+          applyLang();
+        };
+
+        if (sums) {
+          fetch(sums.browser_download_url)
+            .then((r) => (r.ok ? r.text() : ""))
+            .then((txt) => {
+              const rows = parseSumsText(txt);
+              if (rows.length) {
+                renderHashRows(rows);
+                applyLang();
+              } else {
+                applyFallback();
+              }
+            })
+            .catch(applyFallback);
+        } else {
+          applyFallback();
+        }
+      })
+      .catch(() => {
+        document.getElementById("releaseMeta").textContent = i18n[lang].metaFallback;
+      });
   </script>
 </body>
 </html>
