@@ -28,29 +28,44 @@ jobs:
           if (Test-Path "requirements.txt") {
             pip install -r requirements.txt
           }
-          pip install pyinstaller
+          pip install pyinstaller pillow
 
       - name: Build GameTracker.exe
         shell: pwsh
         run: |
-          $spec = Get-ChildItem -Filter "*.spec" | Select-Object -First 1
-          if ($spec) {
-            pyinstaller --noconfirm --clean $spec.FullName
-          } else {
-            $entry = @("main.py", "app.py", "gametracker.py") | Where-Object { Test-Path $_ } | Select-Object -First 1
-            if (-not $entry) { throw "Kein Entry-Script (.spec, main.py, app.py) gefunden." }
-            $argsList = @("--noconfirm", "--onefile", "--clean", "--name", "GameTracker")
-            if (Test-Path "assets\icon.ico") {
-              $argsList += @("--icon", "assets\icon.ico")
+          if (-not (Test-Path "main.py")) { throw "main.py wurde nicht gefunden." }
+          if (-not (Test-Path "web\app.html")) { throw "web\app.html wurde nicht gefunden." }
+
+          $iconArgs = @()
+          if (Test-Path "web\icon.png") {
+            python -c "from PIL import Image; Image.open('web/icon.png').save('web/icon.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+            if (Test-Path "web\icon.ico") {
+              $iconArgs = @("--icon=web\icon.ico")
             }
-            $argsList += $entry
-            pyinstaller @argsList
+          } elseif (Test-Path "web\icon.ico") {
+            $iconArgs = @("--icon=web\icon.ico")
           }
 
-          $exe = Get-ChildItem -Path "dist" -Filter "GameTracker.exe" -Recurse | Select-Object -First 1
-          if (-not $exe) { throw "GameTracker.exe wurde nicht erzeugt." }
+          $pyArgs = @(
+            "--noconfirm",
+            "--clean",
+            "--onefile",
+            "--windowed",
+            "--name", "GameTracker",
+            "--collect-all", "webview",
+            "--collect-all", "howlongtobeatpy",
+            "--hidden-import=pystray._win32",
+            "--hidden-import=qrcode.image.svg",
+            "--hidden-import=howlongtobeatpy",
+            "--add-data", "web;web"
+          ) + $iconArgs + @("main.py")
+
+          python -m PyInstaller @pyArgs
+
+          $exe = "dist\GameTracker.exe"
+          if (-not (Test-Path $exe)) { throw "GameTracker.exe wurde nicht erzeugt." }
           New-Item -ItemType Directory -Force -Path "release_assets" | Out-Null
-          Copy-Item $exe.FullName -Destination "release_assets\GameTracker.exe" -Force
+          Copy-Item $exe -Destination "release_assets\GameTracker.exe" -Force
 
       - name: Create clean Source ZIP
         shell: pwsh
@@ -62,7 +77,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $staging | Out-Null
 
           Get-ChildItem -Force | Where-Object {
-            $_.Name -notin @(".git", ".github", "build", "dist", "__pycache__", "release_assets", "zip_stage")
+            $_.Name -notin @(".git", ".github", "build", "dist", "__pycache__", "release_assets", "zip_stage", ".venv")
           } | Copy-Item -Destination $staging -Recurse -Force
 
           Compress-Archive -Path "$staging\*" -DestinationPath "release_assets\$zipName" -Force
