@@ -62,7 +62,8 @@ jobs:
 
           Compress-Archive -Path "$staging\*" -DestinationPath "release_assets\$zipName" -Force
 
-      - name: Generate SHA256SUMS.txt & Release Notes
+      - name: Compute SHA-256 checksums
+        id: sums
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -75,29 +76,22 @@ jobs:
             "$zipHash  $zipName"
           ) | Set-Content -Path "release_assets\SHA256SUMS.txt" -Encoding ASCII
 
-          @"
-GameTracker PC $tag (Re-Release)
+          "exe_hash=$exeHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip_hash=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-- Portable Windows EXE (built automatically via GitHub Actions)
-- Auditable source ZIP (compile yourself via build_exe.bat)
-- 100% local JSON storage, zero telemetry, safe Demo Mode
-
-### SHA-256 Checksums
-- GameTracker.exe: ``$exeHash``
-- $zipName: ``$zipHash``
-
-### Beginner Verification (Windows cmd)
-certutil -hashfile "%USERPROFILE%\Downloads\GameTracker.exe" SHA256
-certutil -hashfile "%USERPROFILE%\Downloads\$zipName" SHA256
-"@ | Set-Content -Path "release_assets\NOTES.md" -Encoding UTF8
-
-      - name: Create or update GitHub Release
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: GameTracker PC ${{ github.ref_name }}
-          body_path: release_assets\NOTES.md
+          body: |
+            Local Windows desktop app for PC and console games.
+            - Portable EXE: GameTracker.exe
+            - Source ZIP: ${{ steps.sums.outputs.zip_name }} (compile yourself via build_exe.bat)
+            - SHA-256 GameTracker.exe: ${{ steps.sums.outputs.exe_hash }}
+            - SHA-256 ${{ steps.sums.outputs.zip_name }}: ${{ steps.sums.outputs.zip_hash }}
           files: |
-            release_assets\GameTracker.exe
-            release_assets\gametracker-pc-*.zip
-            release_assets\SHA256SUMS.txt
+            release_assets/GameTracker.exe
+            release_assets/gametracker-pc-*.zip
+            release_assets/SHA256SUMS.txt
