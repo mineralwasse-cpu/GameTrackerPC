@@ -118,6 +118,14 @@
       line-height: 1.42;
     }
     .safety-mini strong { display: block; color: var(--accent-2); font-size: 0.8rem; margin-bottom: 2px; }
+    .compare-line {
+      margin-top: 8px;
+      font-size: 0.79rem;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
     .meta-line { margin-top: 8px; font-size: 0.82rem; color: var(--muted); }
     .section-title { margin: 18px 0 10px; font-size: 1rem; color: var(--accent-2); }
     .shots {
@@ -237,6 +245,10 @@
             <span class="dl-sub" id="zipSub">gametracker-pc-v8.3.1.zip — audit &amp; build with build_exe.bat</span>
           </a>
         </div>
+        <div class="compare-line">
+          <span id="cmp-exe"><strong>EXE:</strong> 5s test, portable, no installer.</span>
+          <span id="cmp-zip"><strong>ZIP:</strong> audit plain code &amp; compile yourself.</span>
+        </div>
         <div class="meta-line" id="releaseMeta">Loading latest GitHub release info…</div>
         <div class="safety-strip">
           <div class="safety-mini">
@@ -259,7 +271,7 @@
           <img src="assets/shot-stats.jpg" alt="Stats Dashboard" loading="lazy" />
           <span class="shot-cap">
             <strong data-en="Stats Dashboard" data-de="Stats-Dashboard">Stats Dashboard</strong>
-            <small data-en="Spending, ratings, HLTB & backlog" data-de="Ausgaben, Ratings, HLTB & Backlog">Spending, ratings, HLTB & backlog</small>
+            <small data-en="Demo captures & banner filters" data-de="Demo-Shots & Banner-Filter">Demo captures & banner filters</small>
           </span>
         </button>
         <button class="shot" type="button" data-idx="1">
@@ -273,7 +285,7 @@
           <img src="assets/shot-gallery.jpg" alt="Screenshot Gallery" loading="lazy" />
           <span class="shot-cap">
             <strong data-en="Screenshot Gallery" data-de="Screenshot-Galerie">Screenshot Gallery</strong>
-            <small data-en="Demo captures & banner filters" data-de="Demo-Shots & Banner-Filter">Demo captures & banner filters</small>
+            <small data-en="Spending, ratings, HLTB & backlog" data-de="Ausgaben, Ratings, HLTB & Backlog">Spending, ratings, HLTB & backlog</small>
           </span>
         </button>
         <button class="shot" type="button" data-idx="3">
@@ -362,6 +374,7 @@
 
   <div class="lightbox" id="lightbox" aria-hidden="true">
     <img id="lbImg" alt="" />
+    <div id="lbHint" style="position:fixed;bottom:16px;color:#8cb2b0;font-size:0.82rem;">ESC or click to close</div>
   </div>
 
   <script>
@@ -377,6 +390,8 @@
         req: "Windows 10/11 · Python 3.10+ only needed if compiling the ZIP yourself.",
         p1: "100% Local JSON", p2: "Zero Telemetry", p3: "MIT License",
         exeTitle: "Download EXE", exeBadge: "Portable · Ready to Go", exeSubBase: "no install, no compile needed",
+        cmpExe: "<strong>EXE:</strong> 5s test, portable, no installer.",
+        cmpZip: "<strong>ZIP:</strong> audit plain code &amp; compile yourself.",
         zipTitle: "Download ZIP", zipBadge: "Source · Compile Yourself", zipSubBase: "audit & build with build_exe.bat",
         shotsH: "Screenshots", notesH: "Latest Release Notes",
         hashLbl: "SHA-256 Verification & Beginner Check",
@@ -389,7 +404,7 @@
         paraH: "Zero-Trust Corner", paraLead: "Nervous about downloads? Pick your comfort level:",
         b1Tag: "1. Noob · Don’t trust the EXE",
         b1_1: "Read <strong>Source Code</strong> in your browser first, then grab <strong>ZIP</strong>.",
-        b1_2: "Compile it yourself with <code>build_exe.bat</code>.",
+        b1_2: "Compile it yourself with <code>build_exe.bat</code>. EXE is portable — no installer, no Registry writes.",
         b2Tag: "2. Plain FAQ",
         b2_1: "<strong>Keylogger?</strong> No.",
         b2_2: "<strong>Login / cloud?</strong> No, local JSON only.",
@@ -403,8 +418,8 @@
         smBackupH: "JSON Backup Tip",
         smBackupB: "Your data lives in local JSON files — copy them whenever you move folders or reinstall.",
         foot: "Independent hobby project by mineralwasse-cpu · Built via GitHub Actions.",
-        repo: "Source Code", sec: "Security", rel: "Release Notes →", copy: "Copy", copied: "Copied",
-        metaFallback: "Direct links point to /releases/latest/download/."
+        repo: "Source Code", sec: "Security", rel: "Release Notes →", copy: "Copy", copied: "Copied", lbHint: "ESC or click to close",
+        metaFallback: "GitHub API unreachable (rate limit/offline) — direct links to /releases/latest/download/ still work."
       },
       de: {
         btn: "EN", sub: "Aktuelles Release · Open-Source-Windows-App",
@@ -412,6 +427,8 @@
         req: "Windows 10/11 · Python 3.10+ wird nur gebraucht, wenn du die ZIP selbst kompilierst.",
         p1: "100 % lokales JSON", p2: "Keine Telemetrie", p3: "MIT-Lizenz",
         exeTitle: "EXE herunterladen", exeBadge: "Portabel · Sofort startklar", exeSubBase: "ohne Installation, kein Kompilieren nötig",
+        cmpExe: "<strong>EXE:</strong> 5-Sek.-Test, portabel, kein Installer.",
+        cmpZip: "<strong>ZIP:</strong> Klartext prüfen &amp; selbst bauen.",
         zipTitle: "ZIP herunterladen", zipBadge: "Quellcode · Selbst kompilieren", zipSubBase: "prüfen & selbst bauen mit build_exe.bat",
         shotsH: "Screenshots", notesH: "Aktuelle Release-Notes",
         hashLbl: "SHA-256-Prüfsumme & Anfänger-Check",
@@ -424,7 +441,7 @@
         paraH: "Zero-Trust-Ecke", paraLead: "Bauchschmerzen bei Downloads? Wähle deinen Weg:",
         b1Tag: "1. Noob · EXE nicht trauen",
         b1_1: "Erst <strong>Quellcode</strong> im Browser lesen, dann <strong>ZIP</strong> laden.",
-        b1_2: "Selbst kompilieren mit <code>build_exe.bat</code>.",
+        b1_2: "Selbst kompilieren mit <code>build_exe.bat</code>. EXE ist portabel – kein Installer, kein Registry-Eintrag.",
         b2Tag: "2. Klartext-FAQ",
         b2_1: "<strong>Keylogger?</strong> Nein.",
         b2_2: "<strong>Login / Cloud?</strong> Nein, nur lokales JSON.",
@@ -438,8 +455,8 @@
         smBackupH: "JSON-Backup-Tipp",
         smBackupB: "Deine Daten liegen in lokalen JSON-Dateien – bei Ordnerwechsel oder Neuinstallation einfach mitkopieren.",
         foot: "Privates Hobby-Projekt von mineralwasse-cpu · Gebaut über GitHub Actions.",
-        repo: "Quellcode", sec: "Sicherheit (SECURITY.md)", rel: "Release-Notes →", copy: "Kopieren", copied: "Kopiert",
-        metaFallback: "Direktlinks verweisen auf /releases/latest/download/."
+        repo: "Quellcode", sec: "Sicherheit (SECURITY.md)", rel: "Release-Notes →", copy: "Kopieren", copied: "Kopiert", lbHint: "ESC oder Klick zum Schließen",
+        metaFallback: "GitHub-API gerade nicht erreichbar (Rate-Limit/Offline) – Direktlinks unter /releases/latest/download/ gehen trotzdem."
       }
     };
 
@@ -531,6 +548,8 @@
       document.getElementById("t-sub").textContent = t.sub;
       document.getElementById("t-desc").textContent = t.desc;
       document.getElementById("t-req").textContent = t.req;
+      document.getElementById("cmp-exe").innerHTML = t.cmpExe;
+      document.getElementById("cmp-zip").innerHTML = t.cmpZip;
       document.getElementById("pill-1").textContent = t.p1;
       document.getElementById("pill-2").textContent = t.p2;
       document.getElementById("pill-3").textContent = t.p3;
@@ -573,6 +592,7 @@
       document.getElementById("t-repo").textContent = t.repo;
       document.getElementById("t-sec").textContent = t.sec;
       document.getElementById("t-rel").textContent = t.rel;
+      document.getElementById("lbHint").textContent = t.lbHint;
       document.querySelectorAll(".shot-cap strong, .shot-cap small").forEach((el) => {
         const val = el.getAttribute("data-" + lang);
         if (val) el.textContent = val;
@@ -629,6 +649,7 @@
       })
       .catch(() => {
         document.getElementById("releaseMeta").textContent = i18n[lang].metaFallback;
+        applyLang();
       });
   </script>
 </body>
