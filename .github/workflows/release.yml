@@ -39,7 +39,12 @@ jobs:
           } else {
             $entry = @("main.py", "app.py", "gametracker.py") | Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $entry) { throw "Kein Entry-Script (.spec, main.py, app.py) gefunden." }
-            pyinstaller --noconfirm --onefile --clean --name "GameTracker" $entry
+            $argsList = @("--noconfirm", "--onefile", "--clean", "--name", "GameTracker")
+            if (Test-Path "assets\icon.ico") {
+              $argsList += @("--icon", "assets\icon.ico")
+            }
+            $argsList += $entry
+            pyinstaller @argsList
           }
 
           $exe = Get-ChildItem -Path "dist" -Filter "GameTracker.exe" -Recurse | Select-Object -First 1
