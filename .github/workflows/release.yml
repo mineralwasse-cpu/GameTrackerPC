@@ -1,45 +1,49 @@
-name: Build & Publish Release
-
-on:
-  push:
-    tags:
-      - "v*"
-
-permissions:
-  contents: write
-
-jobs:
-  release:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: "pip"
-
-      - name: Install dependencies & PyInstaller
-        shell: pwsh
-        run: |
-          python -m pip install --upgrade pip
-          if (Test-Path "requirements.txt") {
-            pip install -r requirements.txt
-          }
-          pip install "pyinstaller>=6.0,<7.0"
-
-      - name: Run verification test suite
-        shell: pwsh
-        run: |
-          python -m unittest discover -s tests -v
-
-      - name: Build GameTracker.exe
+- name: Build GameTracker.exe
         shell: pwsh
         run: |
           if (-not (Test-Path "main.py")) { throw "main.py wurde nicht gefunden." }
           if (-not (Test-Path "web\app.html")) { throw "web\app.html wurde nicht gefunden." }
+
+          $tag = "${{ github.ref_name }}"
+          $verClean = ($tag -replace '^v', '') -replace '[^0-9.]', ''
+          $parts = @($verClean.Split('.') | Where-Object { $_ -ne '' } | ForEach-Object { [int]$_ })
+          while ($parts.Count -lt 4) { $parts += 0 }
+          $vTuple = "$($parts[0]), $($parts[1]), $($parts[2]), $($parts[3])"
+          $vStr   = "$($parts[0]).$($parts[1]).$($parts[2]).$($parts[3])"
+
+          New-Item -ItemType Directory -Force -Path "build" | Out-Null
+          @"
+          VSVersionInfo(
+            ffi=FixedFileInfo(
+              filevers=($vTuple),
+              prodvers=($vTuple),
+              mask=0x3f,
+              flags=0x0,
+              OS=0x40004,
+              fileType=0x1,
+              subtype=0x0,
+              date=(0, 0)
+            ),
+            kids=[
+              StringFileInfo([
+                StringTable(
+                  '040904B0',
+                  [
+                    StringStruct('CompanyName', 'GameTracker PC (Open Source)'),
+                    StringStruct('FileDescription', 'GameTracker PC - Local Game Library & Playtime Tracker'),
+                    StringStruct('FileVersion', '$vStr'),
+                    StringStruct('InternalName', 'GameTracker'),
+                    StringStruct('LegalCopyright', 'MIT License'),
+                    StringStruct('OriginalFilename', 'GameTracker.exe'),
+                    StringStruct('ProductName', 'GameTracker PC'),
+                    StringStruct('ProductVersion', '$vStr')
+                  ]
+                )
+              ]),
+              VarFileInfo([VarStruct('Translation', [1033, 1200])])
+            ]
+          )
+          "@ | Set-Content -Path "build\version_info.txt" -Encoding UTF8
 
           $iconArgs = @()
           if (Test-Path "web\icon.png") {
@@ -56,7 +60,9 @@ jobs:
             "--clean",
             "--onefile",
             "--windowed",
+            "--noupx",
             "--name", "GameTracker",
+            "--version-file", "build\version_info.txt",
             "--collect-all", "webview",
             "--collect-all", "howlongtobeatpy",
             "--hidden-import=pystray._win32",
@@ -71,55 +77,3 @@ jobs:
           if (-not (Test-Path $exe)) { throw "GameTracker.exe wurde nicht erzeugt." }
           New-Item -ItemType Directory -Force -Path "release_assets" | Out-Null
           Copy-Item $exe -Destination "release_assets\GameTracker.exe" -Force
-
-      - name: Create clean Source ZIP
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}"
-          $zipName = "gametracker-pc-$tag.zip"
-          $staging = "zip_stage"
-          if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
-          New-Item -ItemType Directory -Force -Path $staging | Out-Null
-
-          Get-ChildItem -Force | Where-Object {
-            $_.Name -notin @(".git", ".github", "build", "dist", "__pycache__", "release_assets", "zip_stage", ".venv")
-          } | Copy-Item -Destination $staging -Recurse -Force
-
-          Get-ChildItem -Path $staging -Directory -Recurse -Filter "__pycache__" | Remove-Item -Recurse -Force
-          Get-ChildItem -Path $staging -File -Recurse -Include "*.pyc","*.pyo" | Remove-Item -Force
-
-          Compress-Archive -Path "$staging\*" -DestinationPath "release_assets\$zipName" -Force
-
-      - name: Compute SHA-256 checksums
-        id: sums
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}"
-          $zipName = "gametracker-pc-$tag.zip"
-          $exeHash = (Get-FileHash "release_assets\GameTracker.exe" -Algorithm SHA256).Hash.ToLower()
-          $zipHash = (Get-FileHash "release_assets\$zipName" -Algorithm SHA256).Hash.ToLower()
-
-          @(
-            "$exeHash  GameTracker.exe"
-            "$zipHash  $zipName"
-          ) | Set-Content -Path "release_assets\SHA256SUMS.txt" -Encoding ASCII
-
-          "exe_hash=$exeHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "zip_hash=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: GameTracker PC ${{ github.ref_name }}
-          body: |
-            Local Windows desktop app for PC and console games.
-            - Portable EXE: GameTracker.exe
-            - Source ZIP: ${{ steps.sums.outputs.zip_name }} (compile yourself via build_exe.bat)
-            - SHA-256 GameTracker.exe: ${{ steps.sums.outputs.exe_hash }}
-            - SHA-256 ${{ steps.sums.outputs.zip_name }}: ${{ steps.sums.outputs.zip_hash }}
-          files: |
-            release_assets/GameTracker.exe
-            release_assets/gametracker-pc-*.zip
-            release_assets/SHA256SUMS.txt
