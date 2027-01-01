@@ -24,7 +24,7 @@
     "isAccessibleForFree": true,
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://mineralwasse-cpu.github.io/GameTrackerPC/",
-    "downloadUrl": "https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest",
+    "downloadUrl": "https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/GameTracker.exe",
     "codeRepository": "https://github.com/mineralwasse-cpu/GameTrackerPC",
     "author": {
       "@type": "Person",
@@ -289,21 +289,21 @@
         <p class="desc" id="t-desc">
           Local-first Windows desktop app for PC and console games with auto-tracking, screenshots, stats, analytics, and a write-protected Demo Mode.
         </p>
-        <p class="req-line" id="t-req">Windows 10/11 · Python 3.10+ only needed if compiling the Source ZIP yourself.</p>
+        <p class="req-line" id="t-req">Windows 10/11 · Python 3.10+ only needed if compiling the ZIP yourself.</p>
 
         <div class="actions">
-          <a class="dl-card dl-exe" id="dlExe" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest">
-            <span class="dl-title">⬇ <span id="exeTitle">Download Portable ZIP</span> <span class="dl-badge" id="exeBadge">Portable · Extract &amp; Run</span></span>
-            <span class="dl-sub" id="exeSub">GameTracker-PC-win64-portable.zip — extract &amp; run GameTracker\GameTracker.exe</span>
+          <a class="dl-card dl-exe" id="dlExe" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest/download/GameTracker.exe" download>
+            <span class="dl-title">⬇ <span id="exeTitle">Download EXE</span> <span class="dl-badge" id="exeBadge">Portable · Ready to Go</span></span>
+            <span class="dl-sub" id="exeSub">GameTracker.exe — no install, no compile needed</span>
           </a>
           <a class="dl-card dl-zip" id="dlZip" href="https://github.com/mineralwasse-cpu/GameTrackerPC/releases/latest">
-            <span class="dl-title">📦 <span id="zipTitle">Download Source ZIP</span> <span class="dl-badge" id="zipBadge">Source · Compile Yourself</span></span>
+            <span class="dl-title">📦 <span id="zipTitle">Download ZIP</span> <span class="dl-badge" id="zipBadge">Source · Compile Yourself</span></span>
             <span class="dl-sub" id="zipSub">gametracker-pc-source.zip — audit &amp; build with build_exe.bat</span>
           </a>
         </div>
         <div class="compare-line">
-          <span id="cmp-exe"><strong>Portable ZIP:</strong> extract &amp; run <code>GameTracker\GameTracker.exe</code> (keep <code>_internal</code> next to it).</span>
-          <span id="cmp-zip"><strong>Source ZIP:</strong> audit plain code &amp; compile yourself.</span>
+          <span id="cmp-exe"><strong>EXE:</strong> 5s test, portable, no installer.</span>
+          <span id="cmp-zip"><strong>ZIP:</strong> audit plain code &amp; compile yourself.</span>
         </div>
         <div class="meta-line" id="releaseMeta">Loading latest GitHub release info…</div>
         <div class="safety-strip">
@@ -313,7 +313,7 @@
           </div>
           <div class="safety-mini">
             <strong id="sm-screen-h">SmartScreen Note</strong>
-            <span id="sm-screen-b">Ships as a standard --onedir folder (no self-extracting packer). Unsigned hobby EXEs can still show a blue Windows prompt — “unknown publisher”, not a virus alert.</span>
+            <span id="sm-screen-b">Unsigned hobby EXEs can trigger a blue Windows prompt — that’s “unknown publisher”, not a virus alert.</span>
           </div>
           <div class="safety-mini">
             <strong id="sm-backup-h">JSON Backup Tip</strong>
@@ -362,7 +362,7 @@
               </li>
             </ul>
             <div class="cmd-box">
-              <code id="cmdText">certutil -hashfile "%USERPROFILE%\Downloads\GameTracker-PC-v8.3.4-win64-portable.zip" SHA256</code>
+              <code id="cmdText">certutil -hashfile "%USERPROFILE%\Downloads\GameTracker.exe" SHA256</code>
               <button class="copy-btn" id="copyCmdBtn" type="button">Copy cmd</button>
             </div>
             <div class="sums-row">
@@ -400,10 +400,10 @@
         <p id="t-para-lead">Nervous about downloads? Pick your comfort level:</p>
 
         <div class="noob-block">
-          <span class="noob-tag" id="t-b1-tag">1. Noob · Don’t trust prebuilt binaries</span>
+          <span class="noob-tag" id="t-b1-tag">1. Noob · Don’t trust the EXE</span>
           <ul>
-            <li id="t-b1-1">Read <strong>Source Code</strong> in your browser first, then grab <strong>Source ZIP</strong>.</li>
-            <li id="t-b1-2">Compile it yourself with <code>build_exe.bat</code>. The Portable ZIP needs no installer and writes no Registry entries.</li>
+            <li id="t-b1-1">Read <strong>Source Code</strong> in your browser first, then grab <strong>ZIP</strong>.</li>
+            <li id="t-b1-2">Compile it yourself with <code>build_exe.bat</code>. EXE is portable — no installer, no Registry writes.</li>
           </ul>
         </div>
 
@@ -419,7 +419,7 @@
         <div class="noob-block">
           <span class="noob-tag" id="t-b3-tag">3. Safe test</span>
           <ul>
-            <li id="t-b3-1">Check hash &amp; scan the extracted <code>GameTracker.exe</code> on <strong>VirusTotal</strong>.</li>
+            <li id="t-b3-1">Check hash &amp; scan on <strong>VirusTotal</strong>.</li>
             <li id="t-b3-2">Try <strong>Windows Sandbox</strong> or a VM + <code>🧪 Demo</code>.</li>
             <li id="t-b3-3">Portable &amp; offline: no registry install; works offline after launch (except optional lookups).</li>
           </ul>
@@ -448,12 +448,12 @@
       en: {
         btn: "DE", sub: "Latest Release · Open-Source Windows App",
         desc: "Local-first Windows desktop app for PC and console games with auto-tracking, screenshots, stats, analytics, and a write-protected Demo Mode.",
-        req: "Windows 10/11 · Python 3.10+ only needed if compiling the Source ZIP yourself.",
+        req: "Windows 10/11 · Python 3.10+ only needed if compiling the ZIP yourself.",
         p1: "100% Local JSON", p2: "Zero Telemetry", p3: "MIT License",
-        exeTitle: "Download Portable ZIP", exeBadge: "Portable · Extract & Run", exeSubBase: "extract & run GameTracker\\GameTracker.exe (no install)",
-        cmpExe: "<strong>Portable ZIP:</strong> extract &amp; run <code>GameTracker\\GameTracker.exe</code> (keep <code>_internal</code> next to it).",
-        cmpZip: "<strong>Source ZIP:</strong> audit plain code &amp; compile yourself.",
-        zipTitle: "Download Source ZIP", zipBadge: "Source · Compile Yourself", zipSubBase: "audit & build with build_exe.bat",
+        exeTitle: "Download EXE", exeBadge: "Portable · Ready to Go", exeSubBase: "no install, no compile needed",
+        cmpExe: "<strong>EXE:</strong> 5s test, portable, no installer.",
+        cmpZip: "<strong>ZIP:</strong> audit plain code &amp; compile yourself.",
+        zipTitle: "Download ZIP", zipBadge: "Source · Compile Yourself", zipSubBase: "audit & build with build_exe.bat",
         shotsH: "Screenshots", notesH: "Latest Release Notes",
         hashLbl: "SHA-256 Verification & Beginner Check",
         hashFallback: "Open SHA256SUMS.txt below to view the checksums for the latest release.",
@@ -464,36 +464,36 @@
         hs2: "Click <strong>Copy cmd</strong> above, paste into <code>cmd</code>, press Enter.",
         hs3: "Compare letter-for-letter with the matching hash above. Any mismatch = do not open.",
         paraH: "Zero-Trust Corner", paraLead: "Nervous about downloads? Pick your comfort level:",
-        b1Tag: "1. Noob · Don’t trust prebuilt binaries",
-        b1_1: "Read <strong>Source Code</strong> in your browser first, then grab <strong>Source ZIP</strong>.",
-        b1_2: "Compile it yourself with <code>build_exe.bat</code>. The Portable ZIP needs no installer and writes no Registry entries.",
+        b1Tag: "1. Noob · Don’t trust the EXE",
+        b1_1: "Read <strong>Source Code</strong> in your browser first, then grab <strong>ZIP</strong>.",
+        b1_2: "Compile it yourself with <code>build_exe.bat</code>. EXE is portable — no installer, no Registry writes.",
         b2Tag: "2. Plain FAQ",
         b2_1: "<strong>Keylogger?</strong> No.",
         b2_2: "<strong>Login / cloud?</strong> No, local JSON only.",
         b2_3: "<strong>Playtime tracking?</strong> Uses a standard local process-list reader (like <code>psutil</code>) to see if a game’s <code>.exe</code> is open — no keystrokes, no screenshots without your trigger, no uploads.",
-        b3Tag: "3. Safe test", b3_1: "Check hash &amp; scan the extracted <code>GameTracker.exe</code> on <strong>VirusTotal</strong>.", b3_2: "Try <strong>Windows Sandbox</strong> or a VM + <code>🧪 Demo</code>.",
+        b3Tag: "3. Safe test", b3_1: "Check hash &amp; scan on <strong>VirusTotal</strong>.", b3_2: "Try <strong>Windows Sandbox</strong> or a VM + <code>🧪 Demo</code>.",
         b3_3: "Portable &amp; offline: no registry install; works offline after launch (except optional lookups).",
         smTouchH: "What It Does NOT Touch",
         smTouchB: "No browser cookies, no passwords, no game-save tampering, no background uploads.",
         smScreenH: "SmartScreen Note",
-        smScreenB: "Ships as a standard --onedir folder (no self-extracting packer). Unsigned hobby EXEs can still show a blue Windows prompt — “unknown publisher”, not a virus alert.",
+        smScreenB: "Unsigned hobby EXEs can trigger a blue Windows prompt — that’s “unknown publisher”, not a virus alert.",
         smBackupH: "JSON Backup Tip",
         smBackupB: "Your data lives in local JSON files — copy them whenever you move folders or reinstall.",
         foot: "Independent hobby project by mineralwasse-cpu · Built via GitHub Actions.",
         repo: "Source Code", sec: "Security", rel: "Release Notes →", copy: "Copy", copied: "Copied", lbHint: "ESC or click to close",
-        metaFallback: "GitHub API unreachable (rate limit/offline) — buttons open the latest GitHub Release page.",
+        metaFallback: "GitHub API unreachable (rate limit/offline) — direct links to /releases/latest still work.",
         seoLine: "Keywords: Windows game backlog tracker · local JSON playtime tracker · psutil process detection · SHA-256 verified open-source release.",
         toastCopied: "Copied to clipboard."
       },
       de: {
         btn: "EN", sub: "Aktuelles Release · Open-Source-Windows-App",
         desc: "Lokale Windows-Desktop-App für PC- und Konsolenspiele mit Auto-Tracking, Screenshots, Stats, Analytics und schreibgeschütztem Demo-Modus.",
-        req: "Windows 10/11 · Python 3.10+ wird nur gebraucht, wenn du die Quellcode-ZIP selbst kompilierst.",
+        req: "Windows 10/11 · Python 3.10+ wird nur gebraucht, wenn du die ZIP selbst kompilierst.",
         p1: "100 % lokales JSON", p2: "Keine Telemetrie", p3: "MIT-Lizenz",
-        exeTitle: "Portable-ZIP herunterladen", exeBadge: "Portabel · Entpacken & starten", exeSubBase: "entpacken & GameTracker\\GameTracker.exe starten (ohne Installation)",
-        cmpExe: "<strong>Portable-ZIP:</strong> entpacken &amp; <code>GameTracker\\GameTracker.exe</code> starten (<code>_internal</code> daneben lassen).",
-        cmpZip: "<strong>Quellcode-ZIP:</strong> Klartext prüfen &amp; selbst bauen.",
-        zipTitle: "Quellcode-ZIP herunterladen", zipBadge: "Quellcode · Selbst kompilieren", zipSubBase: "prüfen & selbst bauen mit build_exe.bat",
+        exeTitle: "EXE herunterladen", exeBadge: "Portabel · Sofort startklar", exeSubBase: "ohne Installation, kein Kompilieren nötig",
+        cmpExe: "<strong>EXE:</strong> 5-Sek.-Test, portabel, kein Installer.",
+        cmpZip: "<strong>ZIP:</strong> Klartext prüfen &amp; selbst bauen.",
+        zipTitle: "ZIP herunterladen", zipBadge: "Quellcode · Selbst kompilieren", zipSubBase: "prüfen & selbst bauen mit build_exe.bat",
         shotsH: "Screenshots", notesH: "Aktuelle Release-Notes",
         hashLbl: "SHA-256-Prüfsumme & Anfänger-Check",
         hashFallback: "Öffne unten SHA256SUMS.txt, um die Prüfsummen des aktuellen Releases anzuzeigen.",
@@ -504,31 +504,31 @@
         hs2: "Oben <strong>Befehl kopieren</strong> klicken, in <code>cmd</code> einfügen, Enter.",
         hs3: "Zeichen für Zeichen mit dem passenden Hash oben abgleichen. Abweichung = nicht öffnen.",
         paraH: "Zero-Trust-Ecke", paraLead: "Bauchschmerzen bei Downloads? Wähle deinen Weg:",
-        b1Tag: "1. Noob · Fertiger EXE nicht trauen",
-        b1_1: "Erst <strong>Quellcode</strong> im Browser lesen, dann <strong>Quellcode-ZIP</strong> laden.",
-        b1_2: "Selbst kompilieren mit <code>build_exe.bat</code>. Die Portable-ZIP braucht keinen Installer und keinen Registry-Eintrag.",
+        b1Tag: "1. Noob · EXE nicht trauen",
+        b1_1: "Erst <strong>Quellcode</strong> im Browser lesen, dann <strong>ZIP</strong> laden.",
+        b1_2: "Selbst kompilieren mit <code>build_exe.bat</code>. EXE ist portabel – kein Installer, kein Registry-Eintrag.",
         b2Tag: "2. Klartext-FAQ",
         b2_1: "<strong>Keylogger?</strong> Nein.",
         b2_2: "<strong>Login / Cloud?</strong> Nein, nur lokales JSON.",
         b2_3: "<strong>Spielzeit-Tracking?</strong> Nutzt einen üblichen lokalen Prozess-Checker (wie <code>psutil</code>), um zu sehen, ob eine Spiele-<code>.exe</code> läuft – keine Tastenmitschnitte, keine Uploads.",
-        b3Tag: "3. Sicher testen", b3_1: "Hash prüfen &amp; die entpackte <code>GameTracker.exe</code> bei <strong>VirusTotal</strong> scannen.", b3_2: "<strong>Windows Sandbox</strong>/VM + <code>🧪 Demo</code> nutzen.",
+        b3Tag: "3. Sicher testen", b3_1: "Hash prüfen &amp; bei <strong>VirusTotal</strong> scannen.", b3_2: "<strong>Windows Sandbox</strong>/VM + <code>🧪 Demo</code> nutzen.",
         b3_3: "Portabel &amp; offline: kein Registry-Installer; läuft nach Start auch ohne Netz.",
         smTouchH: "Was NICHT angefasst wird",
         smTouchB: "Keine Browser-Cookies, keine Passwörter, keine Savegame-Manipulation, kein Upload.",
         smScreenH: "SmartScreen-Hinweis",
-        smScreenB: "Kommt als normaler --onedir-Ordner (ohne selbstentpackenden Packer). Unsignierte Hobby-EXEs können trotzdem eine blaue Windows-Warnung zeigen – das heißt nur „unbekannt“, nicht „Virus“.",
+        smScreenB: "Unsignierte Hobby-EXEs können eine blaue Windows-Warnung zeigen – das heißt nur „unbekannt“, nicht „Virus“.",
         smBackupH: "JSON-Backup-Tipp",
         smBackupB: "Deine Daten liegen in lokalen JSON-Dateien – bei Ordnerwechsel oder Neuinstallation einfach mitkopieren.",
         foot: "Privates Hobby-Projekt von mineralwasse-cpu · Gebaut über GitHub Actions.",
         repo: "Quellcode", sec: "Sicherheit (SECURITY.md)", rel: "Release-Notes →", copy: "Kopieren", copied: "Kopiert", lbHint: "ESC oder Klick zum Schließen",
-        metaFallback: "GitHub-API gerade nicht erreichbar (Rate-Limit/Offline) – die Buttons führen direkt zur aktuellen Release-Seite.",
+        metaFallback: "GitHub-API gerade nicht erreichbar (Rate-Limit/Offline) – die Links unter /releases/latest funktionieren trotzdem.",
         seoLine: "Suchbegriffe: Windows Backlog-Tracker · lokaler JSON Playtime-Tracker · psutil Prozess-Erkennung · SHA-256-verifiziertes Open-Source-Release.",
         toastCopied: "In die Zwischenablage kopiert."
       }
     };
 
     let lang = "en";
-    let exeInfo = "GameTracker-PC-win64-portable.zip";
+    let exeInfo = "GameTracker.exe";
     let zipInfo = "gametracker-pc-source.zip";
     let hasHashesLoaded = false;
 
@@ -614,7 +614,7 @@
         const h = m[1].toLowerCase();
         if (seen.has(h)) return;
         seen.add(h);
-        const fileMatch = line.match(/(GameTracker-PC-[^\s`]+\.zip|gametracker-pc-[^\s`]+\.zip|GameTracker\.exe)/i);
+        const fileMatch = line.match(/(GameTracker\.exe|gametracker-pc-[^\s`]+\.zip)/i);
         rows.push({ hash: h, label: fileMatch ? fileMatch[1] : "SHA-256" });
       });
       return rows;
@@ -696,24 +696,22 @@
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
       .then((rel) => {
         const assets = Array.isArray(rel.assets) ? rel.assets : [];
-        const portable = assets.find((a) => /-win64-portable\.zip$/i.test(a.name))
-          || assets.find((a) => /\.exe$/i.test(a.name));
-        const source = assets.find((a) => /-source\.zip$/i.test(a.name))
-          || assets.find((a) => /\.zip$/i.test(a.name) && a !== portable);
+        const exe = assets.find((a) => /\.exe$/i.test(a.name));
+        const zip = assets.find((a) => /\.zip$/i.test(a.name));
         const sums = assets.find((a) => /sha256sums\.txt$/i.test(a.name));
 
-        if (portable) {
+        if (exe) {
           const dlExeEl = document.getElementById("dlExe");
-          dlExeEl.href = portable.browser_download_url;
+          dlExeEl.href = exe.browser_download_url;
           dlExeEl.setAttribute("download", "");
-          exeInfo = `${portable.name} (${fmtMB(portable.size)})`;
-          document.getElementById("cmdText").textContent = `certutil -hashfile "%USERPROFILE%\\Downloads\\${portable.name}" SHA256`;
+          exeInfo = `${exe.name} (${fmtMB(exe.size)})`;
+          document.getElementById("cmdText").textContent = `certutil -hashfile "%USERPROFILE%\\Downloads\\${exe.name}" SHA256`;
         }
-        if (source) {
+        if (zip) {
           const dlZipEl = document.getElementById("dlZip");
-          dlZipEl.href = source.browser_download_url;
+          dlZipEl.href = zip.browser_download_url;
           dlZipEl.setAttribute("download", "");
-          zipInfo = `${source.name} (${fmtMB(source.size)})`;
+          zipInfo = `${zip.name} (${fmtMB(zip.size)})`;
         }
         if (sums) { document.getElementById("sumsLink").href = sums.browser_download_url; }
         if (rel.html_url) { document.getElementById("t-rel").href = rel.html_url; }
