@@ -359,6 +359,8 @@
       set_tracker_poll_desc: 'Read-only check frequency. Standby/sleep jumps are clamped automatically.',
       set_tracker_autosave_lbl: 'Auto-Save Interval (min)',
       set_tracker_autosave_desc: 'Writes active session progress to disk periodically for crash safety.',
+      set_tracker_grace_lbl: 'Crash Grace Period (min)',
+      set_tracker_grace_desc: 'Holds a session briefly after a crash/close so quick restarts continue the same session without counting downtime (0 = Off, 1–5 min).',
       set_scanner_title: '🔍 Multi-Launcher PC Game Scanner',
       set_scanner_desc: 'Runs on demand only (0% background usage). Scans Steam, Epic Games, Battle.net, EA App, Ubisoft Connect, GOG, or a custom folder to link .exe files.',
       btn_scan_pc_now: '🔍 Scan PC Games Now',
@@ -897,6 +899,8 @@
       set_tracker_poll_desc: 'Reines Auslesen der Prozessliste. Windows-Standby-Sprünge werden gekappt.',
       set_tracker_autosave_lbl: 'Auto-Save-Intervall (Min.)',
       set_tracker_autosave_desc: 'Sichert laufende Sessions regelmäßig auf die Festplatte.',
+      set_tracker_grace_lbl: 'Crash-Puffer / Grace Period (Min.)',
+      set_tracker_grace_desc: 'Hält eine Session nach Absturz/Beenden kurz offen, damit ein Neustart nahtlos weiterläuft – ohne die Pause als Spielzeit zu zählen (0 = Aus, 1–5 Min.).',
       set_scanner_title: '🔍 Multi-Launcher PC-Spiele-Scanner',
       set_scanner_desc: 'Läuft nur auf Knopfdruck (0 % Hintergrundlast). Scannt Steam, Epic, Battle.net, EA, Ubisoft, GOG oder eigene Ordner für .exe-Verknüpfungen.',
       btn_scan_pc_now: '🔍 PC-Spiele jetzt scannen',
@@ -1180,6 +1184,23 @@
     en: `
       <div class="readme-doc">
         <div class="changelog-entry">
+          <h4>v8.5.1 — Comprehensive Audit Fixes, Chunked-List Polish &amp; Demo Isolation</h4>
+          <ul>
+            <li><strong>Chunked Library Navigation &amp; Selection Preservation:</strong> Arrow-key navigation now traverses the entire sorted library beyond card #150 by auto-loading chunks on demand, and editing or reloading a game past card #150 keeps it visible in the DOM instead of resetting to 150 cards.</li>
+            <li><strong>Crash Grace Period Polish:</strong> Clicking the amber grace pill now reports accurately whether the session was saved (<code>+X min</code>) or discarded for being shorter than <code>minSessionMinutes</code>; midnight rollovers during the grace window now record the true pre-crash date in <code>lastPlayed</code>.</li>
+            <li><strong>Scanner, Storage &amp; Stats Accuracy:</strong> Epic/GOG scanner entries now filter out non-<code>.exe</code> / helper binaries, Registry paths strip surrounding quotes, custom folder scans skip symlinks, <code>completedAt</code> &amp; <code>purchaseDate</code> enforce strict calendar validation, and the Launcher Deep Comparison <code>Avg €/h</code> now uses paid hours only (matching the Library KPI).</li>
+            <li><strong>Demo Mode, Casino Blind Mode &amp; Full EN/DE Polish:</strong> Stopped in-flight HLTB/Metadata batches cleanly when entering Demo Mode, hid real backup/storage/cover-cache info in Settings during Demo Mode, guarded <code>.exe</code> modal edits and <em>+ Add new launcher</em> before prompting, extended Casino Blind Mode (<code>???</code>) to Slot Machine and 3D Dice, removed legacy duplicate <code>#appWatermark</code> CSS, and localized all remaining Backup/Scanner/Modal strings in German.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.5.0 — Crash Grace Period, Performance Boost &amp; Polish</h4>
+          <ul>
+            <li><strong>Crash Grace Period (0–5 min Slider):</strong> New configurable buffer under <em>Settings → Tracking &amp; Launchers</em> (default: 3 min, 0 = Off). If a tracked game crashes and you relaunch it within the grace window, GameTracker resumes the exact same session without counting downtime or splitting logs. Desktop screenshots are paused during grace, launching a different game finalizes the previous session immediately, and clicking the amber topbar grace pill finalizes on demand.</li>
+            <li><strong>Rendering &amp; UI Performance Engine:</strong> Restored <code>content-visibility: auto</code> on library cards in Glass mode by moving heavy GPU <code>backdrop-filter</code> blur to main panels/chrome while keeping crisp translucent cards, added seamless chunked rendering (150 cards/chunk with scroll auto-load) for Library &amp; Backlog, skipped unnecessary Python RPCs on game click when no screenshots/local covers exist, removed unused <code>recentSessions</code> deep-copies from the 2-second status poll, added an in-flight poll guard, and optimized <code>logo.png</code> &amp; <code>icon.png</code> (~1.2 MB leaner).</li>
+            <li><strong>Bug &amp; Demo Mode Fixes:</strong> Fixed a critical <code>cmd.exe</code> parenthesis syntax bug in <code>build_exe.bat</code> and switched its Windows metadata writer to a robust Python snippet; prevented Demo Mode from mutating GOTY state, firing false “Saved” toasts, or opening confirm/file-read dialogs before blocking; fixed Frosted Glass on <code>#batchBar</code>; completed remaining German labels in System Info &amp; Health Check; fixed double currency escaping; and cleaned up unused <code>sidebarCollapsed</code> &amp; temp-migration cleanup.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v8.4.0 — UI, Casino, Export Atomicity, Full EN/DE Analytics &amp; AV-Heuristic Hardening</h4>
           <ul>
             <li><strong>UI &amp; Demo Mode Fixes:</strong> Fixed the bottom/top status bar staying stuck on Demo Sandbox after leaving Demo Mode (<code>_lastStatusBarSig</code> reset), fixed the Library <code>#Tags</code> bar not highlighting active tags or refreshing on note edits, added a sequence guard to Gallery filtering to prevent rapid-switch races, synced the left Help rail highlight across Settings tab switches, cleared <code>dpNotesDirty</code> when deleting a game, guarded Settings folder pickers in Demo Mode, and added live Demo Mode HLTB metric switching.</li>
@@ -1404,6 +1425,23 @@
     `,
     de: `
       <div class="readme-doc">
+        <div class="changelog-entry">
+          <h4>v8.5.1 — Komplett-Audit-Fixes, Chunked-Listen-Feinschliff &amp; Demo-Isolation</h4>
+          <ul>
+            <li><strong>Chunked-Listen &amp; Tastaturnavigation hinter Karte 150:</strong> Pfeiltasten blättern jetzt über die gesamte Bibliothek und laden fehlende 150er-Blöcke automatisch nach; beim Bearbeiten eines Spiels hinter Karte 150 bleibt es sauber im DOM sichtbar statt zurückzuspringen.</li>
+            <li><strong>Crash-Puffer-Feinschliff:</strong> Ein Klick auf die goldene Puffer-Pill meldet jetzt präzise, ob die Session gespeichert (<code>+X Min.</code>) oder als zu kurz verworfen wurde; bei einem Mitternachtswechsel während des Puffers landet das echte Vor-Crash-Datum in <code>lastPlayed</code>.</li>
+            <li><strong>Scanner-, Speicher- &amp; Stats-Genauigkeit:</strong> Epic-/GOG-Manifeste übernehmen nur echte <code>.exe</code>-Spieledateien, Registry-Pfade entfernen Anführungszeichen, der Custom-Ordner überspringt Symlinks, <code>completedAt</code> &amp; <code>purchaseDate</code> prüfen auf gültige Kalenderdaten und <code>Ø €/h</code> im Launcher-Tiefenvergleich rechnet jetzt konsistent nur mit Stunden bezahlter Spiele.</li>
+            <li><strong>Demo-Isolation, Casino-Blind-Modus &amp; EN/DE-Feinschliff:</strong> Laufende HLTB-/Metadaten-Batches stoppen beim Wechsel in den Demo-Modus sauber vor jedem DB-Schreibzugriff, Einstellungen blenden im Demo-Modus echte Backup-/Speicher-/Cache-Daten aus, <code>.exe</code>-Modal und <em>+ Neuen Launcher</em> sperren sofort vor dem Dialog, der Casino-Blind-Modus (<code>???</code>) greift jetzt auch bei Slot-Machine &amp; 3D-Würfel, das doppelte Legacy-<code>#appWatermark</code>-CSS wurde entfernt und letzte englische Backup-/Scanner-/Modal-Strings auf Deutsch ergänzt.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.5.0 — Crash-Puffer (Grace Period), Performance-Boost &amp; Feinschliff</h4>
+          <ul>
+            <li><strong>Crash-Puffer / Grace Period (0–5 Min. Schieberegler):</strong> Neues Setting unter <em>Einstellungen → Tracking &amp; Launcher</em> (Standard: 3 Min., 0 = Aus). Stürzt ein Spiel ab und du startest es im Zeitfenster neu, läuft exakt dieselbe Session weiter – ohne dass die Absturzpause als Spielzeit zählt. Desktop-Screenshots werden im Puffer nicht falsch zugeordnet, ein anderes Spiel schließt die vorherige Session sofort sauber ab, und ein Klick auf die goldene Puffer-Pill oben beendet sie auf Wunsch sofort.</li>
+            <li><strong>Performance-Upgrade für große Bibliotheken:</strong> <code>content-visibility: auto</code> im Glas-Modus wieder aktiviert (GPU-Blur nur noch auf großen Flächen/Panels statt auf hunderten Einzelkarten), automatisches häppchenweises Nachladen (150er-Blöcke beim Scrollen) für Bibliothek &amp; Backlog, unnötige Python-Abfragen beim Klicken auf Spiele ohne Screenshots/lokales Cover übersprungen, ungenutztes <code>recentSessions</code>-Deepcopy aus dem 2-Sek.-Polling entfernt, In-Flight-Guard ergänzt sowie <code>logo.png</code> &amp; <code>icon.png</code> um ~1,2 MB verschlankt.</li>
+            <li><strong>Bug- &amp; Demo-Modus-Fixes:</strong> Kritischen Klammer-Syntaxfehler in <code>build_exe.bat</code> behoben und Metadaten-Generator auf robustes Python umgestellt; Demo-Modus gegen GOTY-Änderungen, falsche „Gespeichert“-Toasts und vorzeitige Dialoge/Dateilesevorgänge abgedichtet; Glas-Look für <code>#batchBar</code> korrigiert; letzte englische System-Info-/Health-Check-Labels auf Deutsch ergänzt; doppeltes Währungs-Escaping entfernt sowie <code>sidebarCollapsed</code> &amp; Migrations-Temp-Aufräumen bereinigt.</li>
+          </ul>
+        </div>
         <div class="changelog-entry">
           <h4>v8.4.0 — UI-, Casino- &amp; Export-Härtung, volle EN/DE-Analytics &amp; AV-Feinschliff</h4>
           <ul>

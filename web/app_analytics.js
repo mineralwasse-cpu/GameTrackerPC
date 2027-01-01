@@ -42,6 +42,7 @@
   let activeSettingsTab = 'appearance';
   let lastLiveGameId = null;
   let _lastStatusBarSig = '';
+  let _statusPollBusy = false;
 
   const fmtHours = (min) => { if (GT.state.desktopSettings?.playtimeFormat === 'hm') return GT.fmtHours((min || 0) / 60); const h = (min || 0) / 60; return h >= 10 ? `${h.toFixed(1)} h` : `${h.toFixed(2)} h`; };
   const fmtDur = (min) => { const m = Math.round(min); if (m < 60) return `${m} ${GT.isDe() ? 'Min.' : 'min'}`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} m` : `${h} h`; };
@@ -510,7 +511,7 @@
       }
     } catch (_) {}
     ctx.fillStyle = '#64748b'; ctx.font = '600 15px "Segoe UI", sans-serif';
-    ctx.fillText('Created with GameTracker PC v8.4.0 · Rado Glass Edition', 64, 672);
+    ctx.fillText('Created with GameTracker PC v8.5.1 · Rado Glass Edition', 64, 672);
 
     let dataUrl = '';
     try {
@@ -588,7 +589,7 @@
 
   function openSessionEditor(existing = null, defaultGameId = null) {
     const games = [...(GT.state.games || [])].sort((a, b) => a.title.localeCompare(b.title));
-    if (!games.length) { GT.showToast('Please add a game first.'); return; }
+    if (!games.length) { GT.showToast(GT.isDe() ? 'Bitte zuerst ein Spiel hinzufügen.' : 'Please add a game first.'); return; }
     const sel = document.getElementById('seGame');
     sel.innerHTML = games.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('');
 
@@ -867,6 +868,7 @@
     await GT.reloadState();
   }
   async function addExeToModalGame(rawVal) {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const v = cleanExeInput(rawVal);
     if (!v) return;
     if (exeModalList.some((x) => x.toLowerCase() === v.toLowerCase())) return;
@@ -901,7 +903,7 @@
     const sel = document.getElementById('exeGameSelect');
     sel.innerHTML = exeModalGames.length
       ? exeModalGames.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}${g.exeNames?.length ? ' ✓' : ''}</option>`).join('')
-      : `<option value="">No games in library</option>`;
+      : `<option value="">${GT.isDe() ? 'Keine Spiele in der Bibliothek' : 'No games in library'}</option>`;
     if (preselectGameId && exeModalGames.some((g) => g.id === preselectGameId)) sel.value = preselectGameId;
     GT.syncCombo && GT.syncCombo(sel);
     const cur = exeModalGames.find((g) => g.id === sel.value);
@@ -920,6 +922,7 @@
   document.getElementById('exeChips').addEventListener('click', (e) => {
     const rm = e.target.closest('[data-rm-exe]');
     if (!rm) return;
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     exeModalList.splice(Number(rm.getAttribute('data-rm-exe')), 1);
     saveExeModalList();
   });
@@ -962,14 +965,14 @@
       if (scanBtn) scanBtn.disabled = false;
     }
     if (!scannerItems.length) {
-      listEl.innerHTML = `<div class="muted small-text" style="padding:16px;text-align:center;">No local games found.</div>`;
+      listEl.innerHTML = `<div class="muted small-text" style="padding:16px;text-align:center;">${de ? 'Keine lokalen Spiele gefunden.' : 'No local games found.'}</div>`;
       return;
     }
     listEl.innerHTML = scannerItems.map((it, idx) => {
       const checked = Boolean(it.matchedGameId && !it.alreadyLinked);
       const badge = it.alreadyLinked
-        ? `<span class="pill" style="color:#86efac;">✓ Linked</span>`
-        : (it.matchedGameId ? `<span class="pill" style="color:var(--accent);">🔗 Matches: ${esc(it.matchedGameTitle)}</span>` : `<span class="pill">➕ Add as new</span>`);
+        ? `<span class="pill" style="color:#86efac;">${de ? '✓ Verknüpft' : '✓ Linked'}</span>`
+        : (it.matchedGameId ? `<span class="pill" style="color:var(--accent);">${de ? '🔗 Passt zu:' : '🔗 Matches:'} ${esc(it.matchedGameTitle)}</span>` : `<span class="pill">${de ? '➕ Neu hinzufügen' : '➕ Add as new'}</span>`);
       return `
         <div class="rank-row" style="gap:10px;align-items:center;">
           <input type="checkbox" data-scan-chk="${idx}" ${checked ? 'checked' : ''} ${it.alreadyLinked ? 'disabled' : ''} />
@@ -985,6 +988,7 @@
   }
 
   document.getElementById('btnPickScannerFolder').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const res = await window.pywebview.api.pick_folder_dialog(document.getElementById('scannerCustomFolder').value);
     if (res?.ok && res.path) document.getElementById('scannerCustomFolder').value = res.path;
   };
@@ -1044,38 +1048,55 @@
     urlBox.textContent = res.url;
     qrBox.innerHTML = res.qrDataUri
       ? `<img src="${res.qrDataUri}" alt="QR Code" style="width:210px;height:210px;display:block;" />`
-      : `<div style="padding:14px;font-size:.82rem;">QR library unavailable.<br>Open the URL below directly in Safari on your iPhone.</div>`;
+      : `<div style="padding:14px;font-size:.82rem;">${GT.isDe() ? 'QR-Bibliothek nicht verfügbar.<br>Öffne die URL unten direkt in Safari auf deinem iPhone.' : 'QR library unavailable.<br>Open the URL below directly in Safari on your iPhone.'}</div>`;
   }
   document.getElementById('btnCloseLanSync').onclick = () => GT.closeModal('lanSyncModal');
   document.getElementById('btnStopLanSync').onclick = () => GT.closeModal('lanSyncModal');
 
   /* ---------- Settings View ---------- */
   function updateStoragePreviewUI() {
+    const de = GT.isDe();
     const mode = document.querySelector('input[name="dsStorageMode"]:checked')?.value || 'standard';
     document.querySelectorAll('.storage-opt').forEach((c) => c.classList.toggle('active', c.getAttribute('data-smode') === mode));
     document.getElementById('dsCustomStorageRow').style.display = mode === 'custom' ? '' : 'none';
+    if (GT.demoMode) {
+      document.getElementById('dsStoragePathPreview').textContent = de
+        ? '🧪 Demo-Sandbox aktiv — Speicherort-Wechsel ist geschützt.'
+        : '🧪 Demo Sandbox active — storage location switching is protected.';
+      return;
+    }
     if (lastStorageInfo) {
       let target = lastStorageInfo.standardDir;
       if (mode === 'portable') target = lastStorageInfo.portableDir;
-      else if (mode === 'custom') target = document.getElementById('dsCustomStorageDir').value.trim() || '(please choose a folder)';
-      document.getElementById('dsStoragePathPreview').textContent = `Active: ${lastStorageInfo.activeDir}\nTarget: ${target}`;
+      else if (mode === 'custom') target = document.getElementById('dsCustomStorageDir').value.trim() || (de ? '(bitte Ordner wählen)' : '(please choose a folder)');
+      document.getElementById('dsStoragePathPreview').textContent = `${de ? 'Aktiv' : 'Active'}: ${lastStorageInfo.activeDir}\n${de ? 'Ziel' : 'Target'}: ${target}`;
     }
   }
 
   function renderBackupListUI(binfo) {
     const stEl = document.getElementById('dsBackupLiveStats');
     const listEl = document.getElementById('dsBackupList');
+    const de = GT.isDe();
+    if (GT.demoMode) {
+      if (stEl) stEl.textContent = de ? '🧪 Demo-Modus: Echte Backups geschützt' : '🧪 Demo Mode: Real backups protected';
+      if (listEl) listEl.innerHTML = `<span class="small-text muted">${de ? 'Im Demo-Modus werden keine echten Backup-Dateien angezeigt oder verändert.' : 'Real backup files are hidden and protected while Demo Mode is active.'}</span>`;
+      return;
+    }
     if (!binfo) return;
-    stEl.textContent = `Current: ${binfo.count} backups · ${Number(binfo.totalMB || 0).toFixed(2)} MB`;
+    stEl.textContent = de
+      ? `Aktuell: ${binfo.count} Backups · ${Number(binfo.totalMB || 0).toFixed(2)} MB`
+      : `Current: ${binfo.count} backups · ${Number(binfo.totalMB || 0).toFixed(2)} MB`;
     const files = binfo.files || [];
-    if (!files.length) { listEl.innerHTML = `<span class="small-text muted">No backups yet.</span>`; return; }
-    const labels = { exit: 'Exit', manual: 'Manual', session: 'Session', pre_restore: 'Pre-Restore', pre_import: 'Pre-Import', pre_reset: 'Pre-Reset', pre_backfill_dates: 'Pre-Dates' };
+    if (!files.length) { listEl.innerHTML = `<span class="small-text muted">${de ? 'Noch keine Backups vorhanden.' : 'No backups yet.'}</span>`; return; }
+    const labels = de
+      ? { exit: 'Beenden', manual: 'Manuell', session: 'Session', pre_restore: 'Vor Restore', pre_import: 'Vor Import', pre_reset: 'Vor Reset', pre_backfill_dates: 'Vor Daten' }
+      : { exit: 'Exit', manual: 'Manual', session: 'Session', pre_restore: 'Pre-Restore', pre_import: 'Pre-Import', pre_reset: 'Pre-Reset', pre_backfill_dates: 'Pre-Dates' };
     listEl.innerHTML = files.map((f) => `
       <div class="backup-row">
-        <span style="font-weight:600;">${esc(f.createdAt)}${f.isWeeklyMilestone ? `<span class="bk-weekly-badge" title="${GT.isDe() ? 'Geschütztes Wochen-Backup' : 'Protected weekly milestone'}">🛡️ Weekly</span>` : ''}</span>
+        <span style="font-weight:600;">${esc(f.createdAt)}${f.isWeeklyMilestone ? `<span class="bk-weekly-badge" title="${de ? 'Geschütztes Wochen-Backup' : 'Protected weekly milestone'}">🛡️ ${de ? 'Woche' : 'Weekly'}</span>` : ''}</span>
         <span class="pill">${esc(labels[f.reason] || f.reason)}</span>
         <span class="muted">${esc(f.sizeKB)} KB</span>
-        <button class="small ghost" data-restore-bk="${esc(f.file)}" type="button">↩️ Restore</button>
+        <button class="small ghost" data-restore-bk="${esc(f.file)}" type="button">↩️ ${de ? 'Wiederherstellen' : 'Restore'}</button>
       </div>`).join('');
   }
 
@@ -1160,7 +1181,12 @@
 
   function renderCoverCacheInfo(cinfo) {
     const pill = document.getElementById('coverCacheStatsPill');
-    if (!pill || !cinfo) return;
+    if (!pill) return;
+    if (GT.demoMode) {
+      pill.textContent = GT.isDe() ? '🧪 Demo (geschützt)' : '🧪 Demo (protected)';
+      return;
+    }
+    if (!cinfo) return;
     const lbl = GT.isDe() ? 'Dateien' : 'files';
     pill.textContent = `${cinfo.count} ${lbl} · ${Number(cinfo.totalMB || 0).toFixed(2)} MB`;
   }
@@ -1221,6 +1247,11 @@
     document.getElementById('dsMinSess').value = ds.minSessionMinutes ?? 2;
     document.getElementById('dsPollSec').value = ds.pollIntervalSec ?? 5;
     document.getElementById('dsAutoSave').value = ds.autoSaveMinutes ?? 5;
+    const graceVal = Math.max(0, Math.min(5, Math.round(Number(ds.crashGraceMinutes ?? 3))));
+    const graceEl = document.getElementById('dsCrashGrace');
+    if (graceEl) graceEl.value = graceVal;
+    const graceLbl = document.getElementById('dsCrashGraceVal');
+    if (graceLbl) graceLbl.textContent = graceVal === 0 ? (GT.isDe() ? 'Aus' : 'Off') : `${graceVal} ${GT.isDe() ? 'Min.' : 'min'}`;
     document.getElementById('dsAutoStatus').checked = ds.autoStatusOnTrack !== false;
     ignoredProcsArr = Array.isArray(ds.ignoredProcesses) ? [...ds.ignoredProcesses] : [];
     renderIgnoredProcChips();
@@ -1279,10 +1310,16 @@
     document.getElementById('dsBackupLimitMode').value = ds.autoBackupLimitMode || 'both';
     document.getElementById('dsBackupRet').value = ds.autoBackupRetention ?? 15;
     document.getElementById('dsBackupMaxMB').value = ds.autoBackupMaxMB ?? 50;
-    document.getElementById('dsDefaultBackupHint').textContent = `Default: ${ds.defaultBackupDir || ''}`;
+    document.getElementById('dsDefaultBackupHint').textContent = GT.demoMode
+      ? (GT.isDe() ? '🧪 Demo-Sandbox (echter Backup-Ordner geschützt)' : '🧪 Demo Sandbox (real backup folder protected)')
+      : `${GT.isDe() ? 'Standard' : 'Default'}: ${ds.defaultBackupDir || ''}`;
 
-    lastStorageInfo = ds.storageInfo;
-    if (lastStorageInfo) {
+    lastStorageInfo = GT.demoMode ? null : ds.storageInfo;
+    if (GT.demoMode) {
+      const w = document.getElementById('dsStorageWarning');
+      if (w) w.style.display = 'none';
+      updateStoragePreviewUI();
+    } else if (lastStorageInfo) {
       const r = document.querySelector(`input[name="dsStorageMode"][value="${lastStorageInfo.mode}"]`);
       if (r) r.checked = true;
       document.getElementById('dsCustomStorageDir').value = lastStorageInfo.customDir || '';
@@ -1292,7 +1329,7 @@
       updateStoragePreviewUI();
     }
     renderSidebarIconPicker();
-    renderBackupListUI(ds.backupInfo);
+    renderBackupListUI(GT.demoMode ? null : ds.backupInfo);
     settingsLoaded = true;
   }
   GT.renderSettingsView = renderSettingsView;
@@ -1319,6 +1356,7 @@
       minSessionMinutes: Number(document.getElementById('dsMinSess').value) || 2,
       pollIntervalSec: Number(document.getElementById('dsPollSec').value) || 5,
       autoSaveMinutes: Number(document.getElementById('dsAutoSave').value) || 5,
+      crashGraceMinutes: Math.max(0, Math.min(5, Math.round(Number(document.getElementById('dsCrashGrace')?.value ?? 3)))),
       autoStatusOnTrack: document.getElementById('dsAutoStatus').checked,
       ignoredProcesses: [...ignoredProcsArr],
       screenshotWatchEnabled: document.getElementById('dsShotWatch').checked,
@@ -1479,6 +1517,7 @@
 
   // Retroactive 1-Click HLTB Hybrid Batch Runner
   let hltbPollTimer = null;
+  GT.stopHltbPolling = () => { if (hltbPollTimer) { clearInterval(hltbPollTimer); hltbPollTimer = null; } };
   function updateHltbBatchUI(st) {
     const startBtn = document.getElementById('btnStartHltbBatch');
     const stopBtn = document.getElementById('btnStopHltbBatch');
@@ -1552,7 +1591,7 @@
     if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     await window.pywebview.api.update_app_prefs({ rawgKey: document.getElementById('setRawgKey').value.trim() });
     await GT.reloadState();
-    GT.showToast('RAWG API key saved');
+    GT.showToast(GT.isDe() ? 'RAWG API-Key gespeichert' : 'RAWG API key saved');
   };
   document.querySelectorAll('[data-autosave-ds]').forEach((el) => {
     el.addEventListener('change', () => saveDesktopSettingsFromUI(true));
@@ -1740,7 +1779,7 @@
     if (GT.batchRunning) return;
     if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const targets = (GT.state.games || []).filter((g) => !g.cover || !g.genres?.length || !g.releaseDate);
-    if (!targets.length) { GT.showToast('All games already have complete metadata!'); return; }
+    if (!targets.length) { GT.showToast(GT.isDe() ? 'Alle Spiele haben bereits vollständige Metadaten!' : 'All games already have complete metadata!'); return; }
     GT.batchRunning = true;
     document.getElementById('btnStartBatchFetch').disabled = true;
     document.getElementById('btnStopBatchFetch').style.display = '';
@@ -1749,7 +1788,7 @@
     let consecNetErr = 0;
     let abortedOffline = false;
     try {
-      for (let i = 0; i < targets.length && GT.batchRunning; i++) {
+      for (let i = 0; i < targets.length && GT.batchRunning && !GT.demoMode; i++) {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           abortedOffline = true;
           break;
@@ -1798,7 +1837,7 @@
             await sleep(260);
           } catch (e) { if (e && (e.message === 'TIMEOUT' || e.name === 'TypeError')) hadNetErr = true; }
         }
-        if (GT.batchRunning && Object.keys(patch).length > 0) {
+        if (GT.batchRunning && !GT.demoMode && Object.keys(patch).length > 0) {
           hadSuccess = true;
           const pres = await window.pywebview.api.patch_game(g.id, { ...patch, updatedAt: Date.now() });
           if (pres?.ok) updated++;
@@ -1836,11 +1875,12 @@
         <div class="insight-box"><div class="lbl">${GT.isDe() ? 'Kaputte Cover-Links' : 'Broken Cover Cache Refs'}</div><div class="val">${h.brokenCoverCacheCount}</div></div>
         <div class="insight-box"><div class="lbl">${GT.isDe() ? 'Verwaiste Sessions' : 'Orphaned Sessions'}</div><div class="val">${h.orphanedSessionsCount || 0}</div></div>
       </div>
-      ${h.duplicates.length ? `<div class="small-text" style="margin-bottom:6px;"><strong>Duplicates:</strong> ${h.duplicates.map((grp) => esc(grp[0].title) + ` (${grp.length}×)`).join(', ')}</div>` : ''}
-      ${h.pcWithoutExe.length ? `<div class="small-text muted"><strong>PC games without .exe (sample):</strong> ${h.pcWithoutExe.slice(0, 12).map((g) => esc(g.title)).join(', ')}</div>` : ''}
+      ${h.duplicates.length ? `<div class="small-text" style="margin-bottom:6px;"><strong>${GT.isDe() ? 'Duplikate:' : 'Duplicates:'}</strong> ${h.duplicates.map((grp) => esc(grp[0].title) + ` (${grp.length}×)`).join(', ')}</div>` : ''}
+      ${h.pcWithoutExe.length ? `<div class="small-text muted"><strong>${GT.isDe() ? 'PC-Spiele ohne .exe (Auszug):' : 'PC games without .exe (sample):'}</strong> ${h.pcWithoutExe.slice(0, 12).map((g) => esc(g.title)).join(', ')}</div>` : ''}
     `;
   }
   document.getElementById('btnRunHealthCheck').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const h = await window.pywebview.api.run_health_check();
     if (h) renderHealthBox(h);
   };
@@ -1870,16 +1910,17 @@
     const info = await window.pywebview.api.get_app_info();
     const vEl = document.getElementById('helpVersionLine');
     if (vEl) vEl.textContent = info.version;
+    const de = GT.isDe();
     document.getElementById('helpInfoBox').innerHTML = `
       <div class="small-text"><strong>Version:</strong> ${esc(info.version)}</div>
-      <div class="small-text"><strong>${GT.isDe() ? 'Speichermodus:' : 'Storage Mode:'}</strong> ${esc(getStorageLabel(info.storage?.mode))}</div>
-      <div class="small-text"><strong>Data Folder:</strong> <code>${esc(info.storage?.activeDir)}</code></div>
-      <div class="small-text"><strong>Backup Folder:</strong> <code>${esc(info.backupDir)}</code></div>
-      <div class="small-text"><strong>Screenshots:</strong> <code>${esc(info.screenshotDir || 'Not detected')}</code> (${info.screenshotActive ? 'active' : 'inactive'})</div>
-      <div class="small-text"><strong>Database:</strong> ${info.gamesCount} games · ${info.sessionsCount} sessions</div>
+      <div class="small-text"><strong>${de ? 'Speichermodus:' : 'Storage Mode:'}</strong> ${esc(getStorageLabel(info.storage?.mode))}</div>
+      <div class="small-text"><strong>${de ? 'Datenordner:' : 'Data Folder:'}</strong> <code>${esc(info.storage?.activeDir)}</code></div>
+      <div class="small-text"><strong>${de ? 'Backup-Ordner:' : 'Backup Folder:'}</strong> <code>${esc(info.backupDir)}</code></div>
+      <div class="small-text"><strong>Screenshots:</strong> <code>${esc(info.screenshotDir || (de ? 'Nicht erkannt' : 'Not detected'))}</code> (${info.screenshotActive ? (de ? 'aktiv' : 'active') : (de ? 'inaktiv' : 'inactive')})</div>
+      <div class="small-text"><strong>${de ? 'Datenbank:' : 'Database:'}</strong> ${info.gamesCount} ${de ? 'Spiele' : 'games'} · ${info.sessionsCount} Sessions</div>
     `;
     const lb = document.getElementById('helpLogBox');
-    lb.textContent = (info.logs || []).join('\n') || 'No log entries yet.';
+    lb.textContent = (info.logs || []).join('\n') || (de ? 'Noch keine Log-Einträge.' : 'No log entries yet.');
     lb.scrollTop = lb.scrollHeight;
   }
   function switchHelpTab(tab = 'info') {
@@ -1897,6 +1938,7 @@
   async function refreshStatusBar() {
     if (GT.demoMode) {
       _lastStatusBarSig = '';
+      lastLiveGameId = null;
       const de = GT.isDe();
       const topPill = document.getElementById('topLivePill');
       const topDot = document.getElementById('topLiveDot');
@@ -1924,17 +1966,26 @@
       if (GT.syncDemoPillUI) GT.syncDemoPillUI();
       return;
     }
-    if (!window.pywebview?.api?.get_tracker_status) return;
+    if (!window.pywebview?.api?.get_tracker_status || _statusPollBusy) return;
+    _statusPollBusy = true;
     try {
       const st = await window.pywebview.api.get_tracker_status();
+      if (GT.demoMode) return;
       GT.trackerStatus = st;
       const sig = JSON.stringify([
         GT.state.lang,
         Boolean(st.paused),
         st.trackedGamesCount,
         st.minSessionMinutes,
-        st.manualTimer ? [st.manualTimer.gameId, Math.floor(st.manualTimer.elapsedSec || 0)] : null,
-        st.activeSession ? [st.activeSession.gameId, Math.floor(st.activeSession.elapsedSec || 0)] : null,
+        st.manualTimer ? [st.manualTimer.gameId, st.manualTimer.gameTitle, Math.floor(st.manualTimer.elapsedSec || 0)] : null,
+        st.activeSession ? [
+          st.activeSession.gameId,
+          st.activeSession.gameTitle,
+          st.activeSession.exeName,
+          Math.floor(st.activeSession.elapsedSec || 0),
+          Boolean(st.activeSession.inGrace),
+          Math.floor(st.activeSession.graceRemainingSec || 0),
+        ] : null,
         st.screenshots?.enabled,
         st.screenshots?.active,
         st.backups?.count,
@@ -1955,33 +2006,50 @@
       const sbSess = document.getElementById('sbSessionTimer');
 
       const minM = st.minSessionMinutes ?? 2;
+      const de = GT.isDe();
       if (st.manualTimer) {
         const dStr = GT.fmtDurationHMS(st.manualTimer.elapsedSec);
         topPill.className = 'timer'; topDot.className = 'dot timer';
+        topPill.title = de ? 'Klicken zum Stoppen & Speichern der Stoppuhr' : 'Click to stop & save console stopwatch';
         topTxt.textContent = `⏱️ Timer: ${st.manualTimer.gameTitle} · ${dStr}`;
         sbSess.textContent = `⏱️ ${dStr}`; sbSess.style.display = 'inline-flex';
       } else if (st.paused) {
-        const de = GT.isDe();
         topPill.className = 'paused'; topDot.className = 'dot paused';
+        topPill.title = de ? 'Klicken zum Fortsetzen des Auto-Trackers' : 'Click to resume Auto-Tracker';
         topTxt.textContent = de ? 'Auto-Tracker pausiert' : 'Auto-Tracker paused';
         if (menuLbl) menuLbl.textContent = GT.t('dd_resume_tracking');
         sbSess.style.display = 'none';
+      } else if (st.activeSession && st.activeSession.inGrace) {
+        const s = st.activeSession;
+        const dStr = GT.fmtDurationHMS(s.elapsedSec);
+        const rem = Math.max(0, Math.floor(s.graceRemainingSec || 0));
+        const remStr = `${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
+        topPill.className = 'grace'; topDot.className = 'dot grace';
+        topPill.title = de
+          ? 'Crash-Puffer aktiv: Spielzeit pausiert. Startet das Spiel neu, läuft die Session weiter — Klicken beendet sie sofort.'
+          : 'Crash grace buffer active: playtime paused. Restarting the game resumes the session — click to finalize now.';
+        topTxt.textContent = de
+          ? `⏸️ ${s.gameTitle} · Puffer ${remStr}`
+          : `⏸️ ${s.gameTitle} · Grace ${remStr}`;
+        if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
+        sbSess.textContent = `⏸️ ${dStr}`; sbSess.style.display = 'inline-flex';
       } else if (st.activeSession) {
         const s = st.activeSession, dStr = GT.fmtDurationHMS(s.elapsedSec);
         topPill.className = 'live'; topDot.className = 'dot live';
+        topPill.title = de ? 'Klicken zum Pausieren des Auto-Trackers' : 'Click to pause Auto-Tracker';
         topTxt.textContent = `LIVE: ${s.gameTitle} · ${dStr} · ${s.exeName}`;
         if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
         sbSess.textContent = `⏱️ Session: ${dStr}`; sbSess.style.display = 'inline-flex';
       } else {
-        const de = GT.isDe();
         topPill.className = ''; topDot.className = 'dot';
+        topPill.title = de ? 'Klicken zum Pausieren/Fortsetzen des Auto-Trackers' : 'Click to pause/resume Auto-Tracker';
         topTxt.textContent = de ? `Tracker bereit · ${st.trackedGamesCount} Spiele (≥ ${minM} Min.)` : `Tracker ready · ${st.trackedGamesCount} games (≥ ${minM} min)`;
         if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
         sbSess.style.display = 'none';
       }
 
       const shEn = st.screenshots?.enabled !== false;
-      const hasLiveSess = Boolean(st.manualTimer || st.activeSession);
+      const hasLiveSess = Boolean(st.manualTimer || (st.activeSession && !st.activeSession.inGrace));
       if (topShotsPill && topShotsTxt) {
         topShotsPill.classList.remove('shots-off', 'shots-on', 'shots-live');
         if (!shEn) {
@@ -2017,14 +2085,38 @@
         if (GT.activeView === 'library') GT.renderLibrary();
         else if (GT.activeView === 'backlog') GT.renderBacklog();
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _statusPollBusy = false;
+    }
   }
   GT.refreshStatusBar = refreshStatusBar;
 
-  document.getElementById('topLivePill').onclick = () => {
+  document.getElementById('topLivePill').onclick = async () => {
     if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
-    if (GT.trackerStatus?.manualTimer) GT.stopConsoleTimerWithPrompt();
-    else GT.runAction('toggle-tracking');
+    if (GT.trackerStatus?.manualTimer) {
+      GT.stopConsoleTimerWithPrompt();
+    } else if (GT.trackerStatus?.activeSession?.inGrace && window.pywebview?.api?.finalize_grace_session) {
+      const res = await window.pywebview.api.finalize_grace_session();
+      if (res?.ok) {
+        _lastStatusBarSig = '';
+        await GT.reloadState();
+        refreshStatusBar();
+        const de = GT.isDe();
+        if (res.saved) {
+          GT.showToast(de
+            ? `Session gespeichert: ${res.gameTitle} (+${res.durationMin || 1} Min.)`
+            : `Session saved: ${res.gameTitle} (+${res.durationMin || 1} min)`);
+        } else {
+          const minM = res.minMinutes || GT.state.desktopSettings?.minSessionMinutes || 2;
+          GT.showToast(de
+            ? `Kurz-Session verworfen (< ${minM} Min.): ${res.gameTitle}`
+            : `Short session discarded (< ${minM} min): ${res.gameTitle}`);
+        }
+      }
+    } else {
+      GT.runAction('toggle-tracking');
+    }
   };
   document.getElementById('topShotsPill').onclick = async () => {
     if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
@@ -2166,7 +2258,15 @@
     const barEl = document.getElementById('storageBreakdownBar');
     const legEl = document.getElementById('storageBreakdownLegend');
     const totEl = document.getElementById('storageBreakdownTotal');
-    if (!barEl || !legEl || !window.pywebview?.api?.get_storage_breakdown) return;
+    if (!barEl || !legEl) return;
+    if (GT.demoMode) {
+      const de = GT.isDe();
+      if (totEl) totEl.textContent = 'Demo';
+      barEl.innerHTML = '';
+      legEl.innerHTML = `<div class="small-text muted">${de ? '🧪 Demo-Modus: Echte Speicherbelegung ist ausgeblendet.' : '🧪 Demo Mode: Real disk usage is hidden.'}</div>`;
+      return;
+    }
+    if (!window.pywebview?.api?.get_storage_breakdown) return;
     const res = await window.pywebview.api.get_storage_breakdown();
     if (!res?.ok) return;
     const tot = Math.max(1, Number(res.totalBytes) || 0);
@@ -2212,6 +2312,14 @@
   _bindLogoSlider('dsBgLogoSize', 'dsBgLogoSizeVal', 'bgLogoSize', 40, 140, false);
   _bindLogoSlider('dsBgLogoSpread', 'dsBgLogoSpreadVal', 'bgLogoSpread', 0, 100, true);
   _bindLogoSlider('dsBgLogoGlow', 'dsBgLogoGlowVal', 'bgLogoGlow', 0, 100, true);
+  const graceSliderEl = document.getElementById('dsCrashGrace');
+  if (graceSliderEl) {
+    graceSliderEl.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(5, Math.round(Number(graceSliderEl.value) || 0)));
+      const lbl = document.getElementById('dsCrashGraceVal');
+      if (lbl) lbl.textContent = v === 0 ? (GT.isDe() ? 'Aus' : 'Off') : `${v} ${GT.isDe() ? 'Min.' : 'min'}`;
+    });
+  }
 
   // Multi-Launcher Scanner quick-select buttons
   const btnScanMatches = document.getElementById('btnScanSelectMatches');

@@ -7,6 +7,7 @@ Run locally or in GitHub Actions with:
 import ast
 import hashlib
 import json
+from datetime import datetime
 import math
 import os
 import re
@@ -490,7 +491,7 @@ class RuntimeAndMultiExeTests(unittest.TestCase):
         self.assertIn("Metadata batch stopped (offline)", an_js)
         self.assertNotIn("getElementById('sbDot')", an_js)
         self.assertNotIn("(0 % – 20 %)", i18n_js)
-        self.assertIn("v8.4.0", (ROOT / "web" / "app.html").read_text(encoding="utf-8"))
+        self.assertIn("v8.5.1", (ROOT / "web" / "app.html").read_text(encoding="utf-8"))
 
     def test_v840_atomic_exports_backup_reason_ms_and_session_sanitization(self):
         self.storage.upsert_game({"id": "g_v840", "title": "V840 Game", "hours": 3.5, "copies": [{"platform": "Steam", "price": 15.0}]})
@@ -537,12 +538,12 @@ class RuntimeAndMultiExeTests(unittest.TestCase):
         self.assertIn("pyinstaller>=6.0,<7.0", bat_src)
 
         api_src = (ROOT / "core" / "api.py").read_text(encoding="utf-8")
-        self.assertIn('APP_VERSION = "8.4.0', api_src)
+        self.assertIn('APP_VERSION = "8.5.1', api_src)
 
         an_js = (ROOT / "web" / "app_analytics.js").read_text(encoding="utf-8")
         self.assertIn("let galleryLoadSeq = 0;", an_js)
         self.assertIn("_lastStatusBarSig = '';", an_js)
-        self.assertIn("Created with GameTracker PC v8.4.0", an_js)
+        self.assertIn("Created with GameTracker PC v8.5.1", an_js)
 
         cas_js = (ROOT / "web" / "app_casino.js").read_text(encoding="utf-8")
         self.assertIn("GT.resetCasinoSession = resetCasinoSession;", cas_js)
@@ -550,6 +551,205 @@ class RuntimeAndMultiExeTests(unittest.TestCase):
         core_js = (ROOT / "web" / "app_core.js").read_text(encoding="utf-8")
         self.assertIn("GT.resetCasinoSession()", core_js)
         self.assertIn("if (GT.activeTagFilter && !allTags.includes(GT.activeTagFilter))", core_js)
+
+    def test_v850_crash_grace_period_resume_expiry_screenshots_and_game_switch(self):
+        self.assertEqual(self.storage.state["desktopSettings"]["crashGraceMinutes"], 3)
+        self.assertNotIn("sidebarCollapsed", self.storage.state["desktopSettings"])
+        ds_hi = self.storage.update_desktop_settings({"crashGraceMinutes": 99})
+        self.assertEqual(ds_hi["crashGraceMinutes"], 5)
+        ds_lo = self.storage.update_desktop_settings({"crashGraceMinutes": -5})
+        self.assertEqual(ds_lo["crashGraceMinutes"], 0)
+        ds_ok = self.storage.update_desktop_settings({"crashGraceMinutes": 3, "minSessionMinutes": 1})
+        self.assertEqual(ds_ok["crashGraceMinutes"], 3)
+
+        g_a = self.storage.upsert_game({"id": "g_grace_a", "title": "Game A", "hours": 0.0, "exeNames": ["game_a.exe"]})["game"]
+        g_b = self.storage.upsert_game({"id": "g_grace_b", "title": "Game B", "hours": 0.0, "exeNames": ["game_b.exe"]})["game"]
+
+        with self.tracker._lock:
+            self.tracker._process_poll_locked({"game_a.exe"}, ds_ok, 5, 300)
+            self.assertIsNotNone(self.tracker.active_session)
+            orig_sid = self.tracker.active_session["sessionId"]
+            self.tracker.active_session["elapsedSec"] = 120.0
+            self.tracker.active_session["lastTickMono"] = time.monotonic()
+
+            self.tracker._process_poll_locked(set(), ds_ok, 5, 300)
+            self.assertIsNotNone(self.tracker.active_session)
+            self.assertIsNotNone(self.tracker.active_session["graceStartedMono"])
+
+        self.assertIsNone(self.tracker.get_active_session_snapshot())
+        snap_g = self.tracker.get_active_session_snapshot(include_grace=True)
+        self.assertIsNotNone(snap_g)
+        self.assertTrue(snap_g["inGrace"])
+        self.assertIsNone(self.tracker.get_active_game_id())
+
+        st = self.tracker.get_status()
+        self.assertNotIn("recentSessions", st)
+        self.assertTrue(st["activeSession"]["inGrace"])
+        self.assertGreater(st["activeSession"]["graceRemainingSec"], 100)
+        frozen_elapsed = st["activeSession"]["elapsedSec"]
+
+        with self.tracker._lock:
+            self.tracker.active_session["graceStartedMono"] = time.monotonic() - 45.0
+            self.tracker._process_poll_locked({"game_a.exe"}, ds_ok, 5, 300)
+            self.assertEqual(self.tracker.active_session["sessionId"], orig_sid)
+            self.assertIsNone(self.tracker.active_session["graceStartedMono"])
+            self.assertAlmostEqual(self.tracker.active_session["elapsedSec"], frozen_elapsed, delta=1.5)
+
+        with self.tracker._lock:
+            self.tracker._process_poll_locked(set(), ds_ok, 5, 300)
+            self.assertIsNotNone(self.tracker.active_session["graceStartedWall"])
+            pre_crash_end = self.tracker.active_session["graceStartedWall"]
+            self.tracker.active_session["graceStartedMono"] = time.monotonic() - 60.0
+            self.tracker._process_poll_locked({"game_b.exe"}, ds_ok, 5, 300)
+            self.assertIsNotNone(self.tracker.active_session)
+            self.assertEqual(self.tracker.active_session["gameId"], g_b["id"])
+
+        a_sessions = [s for s in self.storage.state["sessions"] if s["gameId"] == g_a["id"]]
+        self.assertEqual(len(a_sessions), 1)
+        self.assertEqual(a_sessions[0]["id"], orig_sid)
+        self.assertEqual(a_sessions[0]["durationMin"], 2)
+        expected_end = datetime.fromtimestamp(pre_crash_end).isoformat(timespec="seconds")
+        self.assertEqual(a_sessions[0]["end"], expected_end)
+
+        with self.tracker._lock:
+            self.tracker.active_session["elapsedSec"] = 180.0
+            self.tracker._process_poll_locked(set(), ds_ok, 5, 300)
+            self.assertIsNotNone(self.tracker.active_session["graceStartedMono"])
+        res_fin = self.tracker.finalize_grace_now()
+        self.assertTrue(res_fin["ok"])
+        self.assertIsNone(self.tracker.active_session)
+        b_sessions = [s for s in self.storage.state["sessions"] if s["gameId"] == g_b["id"]]
+        self.assertEqual(len(b_sessions), 1)
+        self.assertEqual(b_sessions[0]["durationMin"], 3)
+
+        ds_off = self.storage.update_desktop_settings({"crashGraceMinutes": 0})
+        with self.tracker._lock:
+            self.tracker._process_poll_locked({"game_a.exe"}, ds_off, 5, 300)
+            self.tracker.active_session["elapsedSec"] = 65.0
+            self.tracker._process_poll_locked(set(), ds_off, 5, 300)
+            self.assertIsNone(self.tracker.active_session)
+
+    def test_v850_fixes_and_performance_static_checks(self):
+        bat_lines = (ROOT / "build_exe.bat").read_text(encoding="utf-8").splitlines()
+        for ln in bat_lines:
+            if ln.strip().lower().startswith("echo "):
+                self.assertNotIn("(", ln)
+                self.assertNotIn(")", ln)
+
+        css_src = (ROOT / "web" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn("#batchBar", css_src)
+        self.assertNotIn(".batch-bar", css_src)
+        self.assertNotIn(".cmd-box", css_src)
+        self.assertIn("#topLivePill.grace", css_src)
+        self.assertNotIn("content-visibility: visible;", css_src)
+
+        core_js = (ROOT / "web" / "app_core.js").read_text(encoding="utf-8")
+        self.assertIn("const LIST_CHUNK_SIZE = 150;", core_js)
+        self.assertIn("Array.isArray(g.media) && g.media.length > 0", core_js)
+        self.assertNotIn("${esc(cur)}", core_js)
+
+        an_js = (ROOT / "web" / "app_analytics.js").read_text(encoding="utf-8")
+        self.assertIn("let _statusPollBusy = false;", an_js)
+        self.assertIn("dsCrashGrace", an_js)
+        self.assertIn("finalize_grace_session", an_js)
+        self.assertIn("Speichermodus:", an_js)
+        self.assertIn("Datenordner:", an_js)
+
+        html_src = (ROOT / "web" / "app.html").read_text(encoding="utf-8")
+        self.assertIn('id="dsCrashGrace"', html_src)
+        self.assertIn("v8.5.1", html_src)
+
+    def test_v851_grace_discard_vs_save_midnight_date_and_completed_at_validation(self):
+        # 1) completedAt & purchaseDate strict calendar validation
+        norm_bad = self.storage.normalize_game_dict({
+            "id": "g_v851_dates_norm",
+            "title": "Date Validation Game",
+            "status": "Completed",
+            "completedAt": "2026-02-30",
+            "copies": [{"platform": "Steam", "price": 19.99, "purchaseDate": "not-a-date"}],
+        })
+        self.assertEqual(norm_bad["completedAt"], "")
+        self.assertNotIn("purchaseDate", norm_bad["copies"][0])
+
+        g_bad = self.storage.upsert_game({
+            "id": "g_v851_dates",
+            "title": "Date Validation Game",
+            "status": "Completed",
+            "completedAt": "2026-02-30",
+            "copies": [{"platform": "Steam", "price": 19.99, "purchaseDate": "2026-02-31"}],
+        })["game"]
+        self.assertNotEqual(g_bad["completedAt"], "2026-02-30")
+        self.assertNotIn("purchaseDate", g_bad["copies"][0])
+
+        g_ok = self.storage.upsert_game({
+            "id": "g_v851_dates_ok",
+            "title": "Valid Date Game",
+            "status": "Completed",
+            "completedAt": "2026-12-31",
+            "copies": [{"platform": "Steam", "price": 19.99, "purchaseDate": "2026-11-15"}],
+        })["game"]
+        self.assertEqual(g_ok["completedAt"], "2026-12-31")
+        self.assertEqual(g_ok["copies"][0]["purchaseDate"], "2026-11-15")
+
+        # 2) Short session finalized via finalize_grace_now reports saved=False, discarded=True
+        ds = self.storage.update_desktop_settings({"crashGraceMinutes": 3, "minSessionMinutes": 2})
+        g_tr = self.storage.upsert_game({"id": "g_v851_tr", "title": "Grace Short", "hours": 0.0, "exeNames": ["grace_short.exe"]})["game"]
+        with self.tracker._lock:
+            self.tracker._process_poll_locked({"grace_short.exe"}, ds, 5, 300)
+            self.tracker.active_session["elapsedSec"] = 35.0
+            self.tracker._process_poll_locked(set(), ds, 5, 300)
+        res_short = self.tracker.finalize_grace_now()
+        self.assertTrue(res_short["ok"])
+        self.assertFalse(res_short["saved"])
+        self.assertTrue(res_short["discarded"])
+        self.assertEqual(res_short["minMinutes"], 2)
+
+        # 3) Midnight rollover during grace records pre-crash end date in lastPlayed
+        with self.tracker._lock:
+            self.tracker._process_poll_locked({"grace_short.exe"}, ds, 5, 300)
+            pre_midnight_ts = datetime(2026, 12, 31, 23, 58, 0).timestamp()
+            self.tracker.active_session["startedAt"] = pre_midnight_ts - 180.0
+            self.tracker.active_session["elapsedSec"] = 180.0
+            self.tracker._process_poll_locked(set(), ds, 5, 300)
+            self.tracker.active_session["graceStartedWall"] = pre_midnight_ts
+        res_saved = self.tracker.finalize_grace_now()
+        self.assertTrue(res_saved["ok"])
+        self.assertTrue(res_saved["saved"])
+        self.assertEqual(res_saved["durationMin"], 3)
+        g_after = next(g for g in self.storage.state["games"] if g["id"] == g_tr["id"])
+        self.assertEqual(g_after["lastPlayed"], "2026-12-31")
+
+    def test_v851_scanner_sanitization_and_frontend_static_checks(self):
+        from core.scanner import _clean_reg_path, _is_valid_game_exe
+        self.assertEqual(_clean_reg_path('  "D:\\Games\\MyGame\\"  '), "D:\\Games\\MyGame\\")
+        self.assertTrue(_is_valid_game_exe("EldenRing.exe"))
+        self.assertFalse(_is_valid_game_exe("launch.bat"))
+        self.assertFalse(_is_valid_game_exe("EasyAntiCheat_EOS_Setup.exe"))
+        self.assertFalse(_is_valid_game_exe("UnityCrashHandler64.exe"))
+
+        hltb_src = (ROOT / "core" / "hltb.py").read_text(encoding="utf-8")
+        self.assertIn("if self._stop_event.is_set():", hltb_src)
+
+        core_js = (ROOT / "web" / "app_core.js").read_text(encoding="utf-8")
+        self.assertIn("if (nextIdx >= _libRenderedCount) appendLibraryChunk(nextIdx + 1);", core_js)
+        self.assertIn("selIdx >= 0 ? selIdx + 1 : 0", core_js)
+        self.assertIn("GT.batchRunning = false;", core_js)
+
+        stats_js = (ROOT / "web" / "app_stats.js").read_text(encoding="utf-8")
+        self.assertIn("if (paidLaunchers.has(l)) lStatsMap[l].paidHours += h;", stats_js)
+        self.assertIn("x.paidHours > 0 && x.spend > 0", stats_js)
+
+        cas_js = (ROOT / "web" / "app_casino.js").read_text(encoding="utf-8")
+        self.assertIn("if (tk) tk.textContent = casino.blind ? '???'", cas_js)
+        self.assertIn("if (casino.blind) {", cas_js)
+
+        css_src = (ROOT / "web" / "styles.css").read_text(encoding="utf-8")
+        self.assertEqual(css_src.count("#appWatermark"), 2)
+
+        an_js = (ROOT / "web" / "app_analytics.js").read_text(encoding="utf-8")
+        self.assertIn("GT.stopHltbPolling =", an_js)
+        self.assertIn("if (res.saved)", an_js)
+        self.assertIn("Demo-Modus: Echte Backups geschützt", an_js)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

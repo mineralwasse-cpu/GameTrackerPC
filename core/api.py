@@ -25,7 +25,7 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "8.4.0 (Rado Glass Edition)"
+APP_VERSION = "8.5.1 (Rado Glass Edition)"
 
 
 def _wv_dialog(kind: str) -> Any:
@@ -262,6 +262,14 @@ class DesktopAPI:
         if self._on_tray_refresh:
             self._on_tray_refresh()
         return {"paused": paused}
+
+    def finalize_grace_session(self) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
+        res = self.tracker.finalize_grace_now()
+        if self._on_tray_refresh:
+            self._on_tray_refresh()
+        return res
 
     def start_manual_timer(self, game_id: str) -> Dict[str, Any]:
         if self._demo_mode:

@@ -82,7 +82,7 @@ def _query_rawg_playtime(title: str, rawg_key: str, timeout: float = 6.0) -> Opt
             "https://api.rawg.io/api/games?"
             + urllib.parse.urlencode({"key": key, "search": q, "page_size": 5})
         )
-        req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.4"})
+        req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.5"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read(2 * 1024 * 1024).decode("utf-8", errors="ignore"))
         hits = data.get("results") or []
@@ -234,6 +234,8 @@ class HltbBatchRunner:
                     self._status["currentTitle"] = title
 
                 res = fetch_estimated_hours(title, rawg_key=rawg_key, metric=metric)
+                if self._stop_event.is_set():
+                    break
                 if res.get("ok") and res.get("hours"):
                     consec_net_err = 0
                     src = str(res.get("source") or "")

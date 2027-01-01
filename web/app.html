@@ -670,6 +670,13 @@
                   <div class="set-row-info"><span class="set-row-title" data-i18n="set_tracker_autosave_lbl">Auto-Save Interval (min)</span><span class="set-row-desc" data-i18n="set_tracker_autosave_desc">Writes active session progress to disk periodically for crash safety.</span></div>
                   <div class="set-row-ctrl"><input type="number" id="dsAutoSave" min="1" max="60" style="width:82px;" data-autosave-ds /></div>
                 </div>
+                <div class="set-row">
+                  <div class="set-row-info"><span class="set-row-title" data-i18n="set_tracker_grace_lbl">Crash Grace Period (min)</span><span class="set-row-desc" data-i18n="set_tracker_grace_desc">Holds a session briefly after a crash/close so quick restarts continue the same session without counting downtime (0 = Off, 1–5 min).</span></div>
+                  <div class="set-row-ctrl" style="min-width:195px;">
+                    <input type="range" id="dsCrashGrace" min="0" max="5" step="1" value="3" data-autosave-ds style="flex:1;accent-color:var(--accent);" />
+                    <span class="pill" id="dsCrashGraceVal" style="min-width:56px;text-align:center;">3 min</span>
+                  </div>
+                </div>
               </div>
 
               <div class="set-card">
@@ -982,7 +989,7 @@
                   <img src="logo.png" alt="Rado GameTracker Logo" />
                   <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
                     <div style="font-size:1.15rem;font-weight:800;">GameTracker PC — Rado Edition</div>
-                    <div class="small-text muted" id="helpVersionLine">v8.4.0</div>
+                    <div class="small-text muted" id="helpVersionLine">v8.5.1</div>
                     <div class="inline-row" style="margin-top:4px;">
                       <button class="small ghost" data-action="open-data-dir" type="button" data-i18n="btn_open_data_short">📁 Data</button>
                       <button class="small ghost" data-action="open-backup-dir" type="button" data-i18n="btn_open_backups_short">🗂️ Backups</button>

@@ -266,17 +266,21 @@
       const h = Number(g.hours) || 0;
       const r = g.rating !== null && g.rating !== undefined ? Number(g.rating) : null;
       const gLaunchers = activeLauncher === 'all' ? GT.gameLaunchersUnique(g) : [activeLauncher];
-      gLaunchers.forEach((l) => {
-        if (!lStatsMap[l]) lStatsMap[l] = { name: l, cnt: 0, hours: 0, spend: 0, rSum: 0, rCnt: 0, comp: 0, fin: 0 };
-        lStatsMap[l].cnt += 1;
-        lStatsMap[l].hours += h;
-        if (r !== null) { lStatsMap[l].rSum += r; lStatsMap[l].rCnt += 1; }
-        if (!g.isEndless) { lStatsMap[l].fin += 1; if (g.status === 'Completed') lStatsMap[l].comp += 1; }
-      });
+      const paidLaunchers = new Set();
       scopedCopies(g).forEach((c) => {
         const l = c.platform || 'Unknown';
-        if (!lStatsMap[l]) lStatsMap[l] = { name: l, cnt: 0, hours: 0, spend: 0, rSum: 0, rCnt: 0, comp: 0, fin: 0 };
-        lStatsMap[l].spend += Number(c.price) || 0;
+        const cp = Math.max(0, Number(c.price) || 0);
+        if (!lStatsMap[l]) lStatsMap[l] = { name: l, cnt: 0, hours: 0, paidHours: 0, spend: 0, rSum: 0, rCnt: 0, comp: 0, fin: 0 };
+        lStatsMap[l].spend += cp;
+        if (cp > 0) paidLaunchers.add(l);
+      });
+      gLaunchers.forEach((l) => {
+        if (!lStatsMap[l]) lStatsMap[l] = { name: l, cnt: 0, hours: 0, paidHours: 0, spend: 0, rSum: 0, rCnt: 0, comp: 0, fin: 0 };
+        lStatsMap[l].cnt += 1;
+        lStatsMap[l].hours += h;
+        if (paidLaunchers.has(l)) lStatsMap[l].paidHours += h;
+        if (r !== null) { lStatsMap[l].rSum += r; lStatsMap[l].rCnt += 1; }
+        if (!g.isEndless) { lStatsMap[l].fin += 1; if (g.status === 'Completed') lStatsMap[l].comp += 1; }
       });
     });
     const lRows = Object.values(lStatsMap).sort((a, b) => b.hours - a.hours);
@@ -290,7 +294,7 @@
           </tr></thead>
           <tbody>${rows.map((x) => {
             const avgR = x.rCnt ? (x.rSum / x.rCnt).toFixed(1) : '—';
-            const eph = x.hours > 0 && x.spend > 0 ? `${(x.spend / x.hours).toFixed(2)}` : '—';
+            const eph = x.paidHours > 0 && x.spend > 0 ? `${(x.spend / x.paidHours).toFixed(2)}` : '—';
             const cr = x.fin > 0 ? `${Math.round((x.comp / x.fin) * 100)}%` : '—';
             return `<tr>
               <td style="font-weight:700;">${esc(x.name)}</td>

@@ -64,6 +64,20 @@ def _norm_title(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
 
 
+def _clean_reg_path(val: Any) -> str:
+    return str(val or "").strip().strip('"').strip("'").strip()
+
+
+def _is_valid_game_exe(name: str) -> bool:
+    clean = Path(str(name or "").strip().strip('"').strip("'")).name
+    low = clean.lower()
+    if not low.endswith(".exe"):
+        return False
+    if low == "server.exe" or any(k in low for k in HELPER_EXE_KEYWORDS):
+        return False
+    return True
+
+
 def _pick_best_exes_in_dir(game_dir: Path, game_title: str, max_depth: int = 3) -> List[str]:
     if not game_dir.exists() or not game_dir.is_dir():
         return []
@@ -135,8 +149,9 @@ def _scan_steam() -> List[Dict[str, Any]]:
                         for vname in ("SteamPath", "InstallPath"):
                             try:
                                 val, _ = winreg.QueryValueEx(key, vname)
-                                if val and Path(val).exists():
-                                    steam_paths.append(Path(val))
+                                val_clean = _clean_reg_path(val)
+                                if val_clean and Path(val_clean).exists():
+                                    steam_paths.append(Path(val_clean))
                             except FileNotFoundError:
                                 pass
                 except OSError:
@@ -221,7 +236,7 @@ def _scan_epic() -> List[Dict[str, Any]]:
             if not gdir.exists() or not gdir.is_dir():
                 continue
             exes: List[str] = []
-            if launch_exe:
+            if launch_exe and _is_valid_game_exe(launch_exe):
                 exes.append(Path(launch_exe).name)
             for cand in _pick_best_exes_in_dir(gdir, title):
                 if cand.lower() not in {e.lower() for e in exes}:
@@ -257,22 +272,23 @@ def _scan_registry_launchers() -> List[Dict[str, Any]]:
                         with winreg.OpenKey(root, sk_name) as sk:
                             title, _ = winreg.QueryValueEx(sk, "gameName")
                             path_val, _ = winreg.QueryValueEx(sk, "path")
-                            if not path_val or not Path(path_val).exists():
+                            path_clean = _clean_reg_path(path_val)
+                            if not path_clean or not Path(path_clean).exists():
                                 continue
                             exe_val = ""
                             try:
                                 exe_val, _ = winreg.QueryValueEx(sk, "exeFile")
                             except OSError:
                                 pass
-                            exes = [Path(exe_val).name] if exe_val else []
-                            for c in _pick_best_exes_in_dir(Path(path_val), str(title)):
+                            exes = [Path(exe_val).name] if (exe_val and _is_valid_game_exe(exe_val)) else []
+                            for c in _pick_best_exes_in_dir(Path(path_clean), str(title)):
                                 if c.lower() not in {e.lower() for e in exes}:
                                     exes.append(c)
                             if exes:
                                 results.append({
                                     "title": str(title).strip(),
                                     "launcher": "GOG",
-                                    "installDir": str(path_val),
+                                    "installDir": path_clean,
                                     "exes": exes[:3],
                                 })
                     except OSError:
@@ -312,6 +328,7 @@ def _scan_registry_launchers() -> List[Dict[str, Any]]:
                                 loc, _ = winreg.QueryValueEx(sk, "InstallLocation")
                             except OSError:
                                 pass
+                            loc = _clean_reg_path(loc)
                             if not loc or not Path(loc).exists():
                                 continue
 
@@ -438,7 +455,7 @@ def _scan_custom_folder(custom_folder: str) -> List[Dict[str, Any]]:
         return results
     try:
         for sub in p.iterdir():
-            if not sub.is_dir():
+            if sub.is_symlink() or not sub.is_dir():
                 continue
             exes = _pick_best_exes_in_dir(sub, sub.name)
             if exes:

@@ -42,7 +42,7 @@
     }
     return `${val.toFixed(1)} h`;
   };
-  GT.getLiveGameId = () => GT.trackerStatus?.manualTimer?.gameId || GT.trackerStatus?.activeSession?.gameId || null;
+  GT.getLiveGameId = () => GT.trackerStatus?.manualTimer?.gameId || (GT.trackerStatus?.activeSession && !GT.trackerStatus.activeSession.inGrace ? GT.trackerStatus.activeSession.gameId : null) || null;
   GT.pendingHltbData = null;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
@@ -869,7 +869,7 @@
       }
       rebuildGotyIndex();
       const bgReason = opts?.backgroundReason || null;
-      const isQuietBg = bgReason === 'autosave' || bgReason === 'hltb_auto' || bgReason === 'cover_cached' || bgReason === 'session_start' || bgReason === 'tracker_paused' || bgReason === 'media_updated';
+      const isQuietBg = bgReason === 'autosave' || bgReason === 'hltb_auto' || bgReason === 'cover_cached' || bgReason === 'session_start' || bgReason === 'tracker_paused' || bgReason === 'tracker_grace' || bgReason === 'media_updated';
       if (isQuietBg) {
         updateSidebarCounters();
         if (GT.activeView === 'settings' || GT.activeView === 'stats' || GT.activeView === 'analytics') return;
@@ -1118,8 +1118,8 @@
     const statusBadge = `<span class="badge-status status-${esc(g.status)}">${esc(statusLabel(g.status))}</span>`;
     const ratingStr = g.rating !== null && g.rating !== undefined ? `<span class="val-strong">${g.rating}/10</span>` : `<span>${esc(t('lbl_unrated'))}</span>`;
     const cur = esc(GT.currency());
-    const priceStr = price > 0 ? `<span class="val-strong">${price.toFixed(2)} ${esc(cur)}</span>` : `<span class="val-free">${esc(t('lbl_free'))}</span>`;
-    const ephStr = price <= 0 ? `<span class="val-free card-meta-eph">${esc(t('lbl_free'))}</span>` : (eph === Infinity ? `<span class="card-meta-eph">∞ ${esc(cur)}/h</span>` : `<span class="card-meta-eph">${eph.toFixed(2)} ${esc(cur)}/h</span>`);
+    const priceStr = price > 0 ? `<span class="val-strong">${price.toFixed(2)} ${cur}</span>` : `<span class="val-free">${esc(t('lbl_free'))}</span>`;
+    const ephStr = price <= 0 ? `<span class="val-free card-meta-eph">${esc(t('lbl_free'))}</span>` : (eph === Infinity ? `<span class="card-meta-eph">∞ ${cur}/h</span>` : `<span class="card-meta-eph">${eph.toFixed(2)} ${cur}/h</span>`);
     const relDiscHTML = relYr ? `<span class="card-meta-year" title="${esc(g.releaseDate || relYr)}">📀 ${esc(relYr)}</span>` : '';
 
     let hltbBarHTML = '';
@@ -1206,6 +1206,49 @@
     document.getElementById('btnMultiSelectToggle').classList.toggle('active-chip', GT.multiSelectMode);
   }
 
+  const LIST_CHUNK_SIZE = 150;
+  let _libRenderedItems = [];
+  let _libRenderedCount = 0;
+  let _libRenderIsGrid = false;
+  let _blRenderedItems = [];
+  let _blRenderedCount = 0;
+
+  function _buildLoadMoreRow(btnId, shown, total) {
+    const lbl = GT.isDe() ? `Mehr Spiele laden (${shown} / ${total})` : `Load more games (${shown} / ${total})`;
+    return `<div class="list-load-more-wrap" style="grid-column:1/-1;display:flex;justify-content:center;padding:10px 0;"><button class="small" id="${btnId}" type="button">${esc(lbl)}</button></div>`;
+  }
+
+  function appendLibraryChunk(targetMinCount = 0) {
+    const listEl = document.getElementById('libraryList');
+    if (!listEl || _libRenderedCount >= _libRenderedItems.length) return;
+    const nextEnd = Math.min(
+      _libRenderedItems.length,
+      Math.max(_libRenderedCount + LIST_CHUNK_SIZE, targetMinCount)
+    );
+    const oldMore = listEl.querySelector('.list-load-more-wrap');
+    if (oldMore) oldMore.remove();
+    const htmlChunk = _libRenderedItems.slice(_libRenderedCount, nextEnd).map((g) => renderGameCardHTML(g, _libRenderIsGrid)).join('');
+    if (htmlChunk) listEl.insertAdjacentHTML('beforeend', htmlChunk);
+    _libRenderedCount = nextEnd;
+    if (_libRenderedCount < _libRenderedItems.length) {
+      listEl.insertAdjacentHTML('beforeend', _buildLoadMoreRow('btnLibLoadMore', _libRenderedCount, _libRenderedItems.length));
+    }
+  }
+
+  function appendBacklogChunk() {
+    const listEl = document.getElementById('backlogList');
+    if (!listEl || _blRenderedCount >= _blRenderedItems.length) return;
+    const nextEnd = Math.min(_blRenderedItems.length, _blRenderedCount + LIST_CHUNK_SIZE);
+    const oldMore = listEl.querySelector('.list-load-more-wrap');
+    if (oldMore) oldMore.remove();
+    const htmlChunk = _blRenderedItems.slice(_blRenderedCount, nextEnd).map((g) => renderGameCardHTML(g, false)).join('');
+    if (htmlChunk) listEl.insertAdjacentHTML('beforeend', htmlChunk);
+    _blRenderedCount = nextEnd;
+    if (_blRenderedCount < _blRenderedItems.length) {
+      listEl.insertAdjacentHTML('beforeend', _buildLoadMoreRow('btnBlLoadMore', _blRenderedCount, _blRenderedItems.length));
+    }
+  }
+
   function renderLibrary(opts = {}) {
     updateSidebarCounters();
     if (!opts.skipDropdowns) populateLibraryDropdowns();
@@ -1223,10 +1266,21 @@
     const isGrid = (GT.state.desktopSettings?.viewMode || 'list') === 'grid';
     const listEl = document.getElementById('libraryList');
     listEl.classList.toggle('grid-mode', isGrid);
+    _libRenderedItems = sorted;
+    _libRenderIsGrid = isGrid;
+    _libRenderedCount = 0;
     if (!sorted.length) {
       listEl.innerHTML = `<div class="panel muted" style="text-align:center;padding:28px;grid-column:1/-1;">${esc(t('msg_no_games_filter'))}</div>`;
     } else {
-      listEl.innerHTML = sorted.map((g) => renderGameCardHTML(g, isGrid)).join('');
+      const selIdx = GT.selectedGameId ? sorted.findIndex((g) => g.id === GT.selectedGameId) : -1;
+      const initialLimit = Math.min(
+        sorted.length,
+        Math.max(LIST_CHUNK_SIZE, Number(opts.minRenderCount) || 0, selIdx >= 0 ? selIdx + 1 : 0)
+      );
+      const sliceHTML = sorted.slice(0, initialLimit).map((g) => renderGameCardHTML(g, isGrid)).join('');
+      const moreHTML = sorted.length > initialLimit ? _buildLoadMoreRow('btnLibLoadMore', initialLimit, sorted.length) : '';
+      listEl.innerHTML = sliceHTML + moreHTML;
+      _libRenderedCount = initialLimit;
     }
     if (!opts.skipDetail) renderDetailPanel();
   }
@@ -1258,11 +1312,40 @@
       : `${filtered.length} / ${blAll.length}`;
     const totalVal = filtered.reduce((s, g) => s + gameTotalPrice(g), 0);
     document.getElementById('backlogValueSummary').textContent = `${GT.isDe() ? 'Backlog-Wert:' : 'Backlog Value:'} ${totalVal.toFixed(2)} ${GT.currency()}`;
-    document.getElementById('backlogList').innerHTML = sorted.length
-      ? sorted.map((g) => renderGameCardHTML(g, false)).join('')
-      : `<div class="panel muted" style="text-align:center;padding:28px;">${esc(t('msg_no_backlog'))}</div>`;
+    const blEl = document.getElementById('backlogList');
+    _blRenderedItems = sorted;
+    _blRenderedCount = 0;
+    if (!sorted.length) {
+      blEl.innerHTML = `<div class="panel muted" style="text-align:center;padding:28px;">${esc(t('msg_no_backlog'))}</div>`;
+    } else {
+      const initialLimit = Math.min(sorted.length, LIST_CHUNK_SIZE);
+      const sliceHTML = sorted.slice(0, initialLimit).map((g) => renderGameCardHTML(g, false)).join('');
+      const moreHTML = sorted.length > initialLimit ? _buildLoadMoreRow('btnBlLoadMore', initialLimit, sorted.length) : '';
+      blEl.innerHTML = sliceHTML + moreHTML;
+      _blRenderedCount = initialLimit;
+    }
   }
   GT.renderBacklog = renderBacklog;
+
+  (() => {
+    const mc = document.getElementById('mainContent');
+    if (!mc) return;
+    let scrollTicking = false;
+    mc.addEventListener('scroll', () => {
+      if (scrollTicking) return;
+      scrollTicking = true;
+      requestAnimationFrame(() => {
+        scrollTicking = false;
+        const nearBottom = (mc.scrollHeight - mc.scrollTop - mc.clientHeight) < 380;
+        if (!nearBottom) return;
+        if (GT.activeView === 'library' && _libRenderedCount < _libRenderedItems.length) {
+          appendLibraryChunk();
+        } else if (GT.activeView === 'backlog' && _blRenderedCount < _blRenderedItems.length) {
+          appendBacklogChunk();
+        }
+      });
+    }, { passive: true });
+  })();
 
   /* ---------- Right Integrated Detail Panel (with Golden Disc Release Date!) ---------- */
   let dpRenderSeq = 0;
@@ -1306,7 +1389,7 @@
         gameTitle: g.title,
         isBanner: g.bannerMediaId === m.id,
       }));
-    } else if (window.pywebview?.api?.get_media_list) {
+    } else if (Array.isArray(g.media) && g.media.length > 0 && window.pywebview?.api?.get_media_list) {
       try { mediaItems = await window.pywebview.api.get_media_list(g.id); } catch (_) {}
     }
     if (renderSeq !== dpRenderSeq || GT.selectedGameId !== g.id) return;
@@ -1515,11 +1598,18 @@
       if (cleanPatch.status && cleanPatch.status !== 'Completed') {
         cleanPatch.completedAt = '';
       }
-      if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
+      if (GT.guardDemoWrite && GT.guardDemoWrite()) {
+        renderDetailPanel();
+        return false;
+      }
       const res = window.pywebview?.api?.patch_game
         ? await window.pywebview.api.patch_game(g.id, { ...cleanPatch, updatedAt: Date.now() })
         : await window.pywebview.api.upsert_game({ ...((GT.state.games || []).find((x) => x.id === g.id) || g), ...cleanPatch, updatedAt: Date.now() });
-      if (res?.ok) await reloadState();
+      if (res?.ok) {
+        await reloadState();
+        return true;
+      }
+      return false;
     };
 
     const notesEl = document.getElementById('dpNotesArea');
@@ -1582,9 +1672,10 @@
       }
     };
     document.getElementById('btnDpSaveNotes').onclick = async () => {
+      if (GT.guardDemoWrite()) return;
       dpNotesDirty = false;
-      await quickSave({ notes: document.getElementById('dpNotesArea').value });
-      showToast(t('toast_note_saved'));
+      const ok = await quickSave({ notes: document.getElementById('dpNotesArea').value });
+      if (ok) showToast(t('toast_note_saved'));
     };
     const openGotyTabBtn = document.getElementById('btnDpOpenGotyTab');
     if (openGotyTabBtn) openGotyTabBtn.onclick = () => switchView('goty');
@@ -1600,6 +1691,7 @@
     };
     box.querySelectorAll('[data-dp-goty-rm-y]').forEach((rb) => {
       rb.onclick = async () => {
+        if (GT.guardDemoWrite()) return;
         const yr = rb.getAttribute('data-dp-goty-rm-y');
         const idx = Number(rb.getAttribute('data-dp-goty-rm-i'));
         if (GT.state.goty?.[yr]) {
@@ -1660,6 +1752,7 @@
     });
     box.querySelectorAll('[data-dp-chk-line]').forEach((chk) => {
       chk.onchange = async () => {
+        if (GT.guardDemoWrite()) { chk.checked = !chk.checked; return; }
         const idx = Number(chk.getAttribute('data-dp-chk-line'));
         const liveNotesEl = document.getElementById('dpNotesArea');
         const baseNotes = liveNotesEl ? liveNotesEl.value : String(g.notes || '');
@@ -1685,7 +1778,11 @@
           dpAside.classList.remove('has-dyn-color');
           dpAside.style.removeProperty('--dp-dyn-color');
         }
-      } else if (GT.state.desktopSettings?.dynamicCoverColor !== false && window.pywebview?.api?.get_cover_dominant_color) {
+      } else if (
+        GT.state.desktopSettings?.dynamicCoverColor !== false
+        && (g.localCover || g.localCoverUri || (typeof g.cover === 'string' && g.cover.startsWith('local://')))
+        && window.pywebview?.api?.get_cover_dominant_color
+      ) {
         const reqGid = g.id;
         window.pywebview.api.get_cover_dominant_color(reqGid).then((res) => {
           if (GT.selectedGameId !== reqGid) return;
@@ -1706,6 +1803,7 @@
   GT.renderDetailPanel = renderDetailPanel;
 
   async function stopConsoleTimerWithPrompt() {
+    if (GT.guardDemoWrite()) return;
     const mt = GT.trackerStatus?.manualTimer;
     if (!mt) return;
     const msg = GT.isDe()
@@ -1724,6 +1822,7 @@
   GT.stopConsoleTimerWithPrompt = stopConsoleTimerWithPrompt;
 
   async function deleteGameIdsWithUndo(ids, label = '') {
+    if (GT.guardDemoWrite()) return;
     const msg = GT.isDe()
       ? (ids.length === 1 ? `Spiel „${label}“ wirklich entfernen? (5 Sekunden lang rückgängig machbar.)` : `${ids.length} ausgewählte Spiele wirklich entfernen?`)
       : (ids.length === 1 ? `Delete "${label}"? (You can undo this for 5 seconds.)` : `Delete ${ids.length} selected games?`);
@@ -1792,9 +1891,10 @@
     if (!g) return;
     const act = btn.getAttribute('data-ctx');
     const doPatch = async (patch) => {
-      if (GT.guardDemoWrite()) return;
+      if (GT.guardDemoWrite()) return false;
       const res = await window.pywebview.api.patch_game(gid, { ...patch, updatedAt: Date.now() });
-      if (res?.ok) await reloadState();
+      if (res?.ok) { await reloadState(); return true; }
+      return false;
     };
     if (act.startsWith('status:')) {
       const st = act.split(':')[1];
@@ -1803,7 +1903,7 @@
     else if (act.startsWith('rating:')) { await doPatch({ rating: Number(act.split(':')[1]) }); }
     else if (act === 'toggle100') { await doPatch({ is100Percent: !g.is100Percent }); }
     else if (act === 'toggleEndless') { await doPatch({ isEndless: !g.isEndless }); }
-    else if (act === 'today') { await doPatch({ lastPlayed: todayISO() }); showToast(`${g.title}: ${t('btn_today')}`); }
+    else if (act === 'today') { if (await doPatch({ lastPlayed: todayISO() })) showToast(`${g.title}: ${t('btn_today')}`); }
     else if (act === 'exe') GT.openExeModal && GT.openExeModal(g.id);
     else if (act === 'edit') openEditModal(g);
     else if (act === 'delete') deleteGameIdsWithUndo([g.id], g.title);
@@ -1839,6 +1939,7 @@
     let prev = platform;
     sel.addEventListener('change', async () => {
       if (sel.value === '__ADD_NEW__') {
+        if (GT.guardDemoWrite()) { sel.value = prev; return; }
         const name = await GT.prompt(
           GT.isDe() ? 'Name des neuen Launchers eingeben:' : 'Enter the name of the new launcher:',
           '',
@@ -2165,6 +2266,7 @@
   }
   async function saveGoty() { if (GT.guardDemoWrite()) { renderGotyView(); return; } await window.pywebview.api.update_app_prefs({ goty: GT.state.goty }); await reloadState(); }
   async function setGotySlot(year, rankIdx, gameId) {
+    if (GT.guardDemoWrite()) return false;
     ensureGotyYear(year);
     const arr = GT.state.goty[year];
     const existingId = arr[rankIdx];
@@ -2338,6 +2440,8 @@
     if (GT.activeView !== 'library') await switchView('library');
     else renderLibrary();
     if (resetFilters) showToast(GT.isDe() ? 'Filter zurückgesetzt, um das Spiel anzuzeigen' : 'Cleared filters to show selected game');
+    const targetIdx = _libRenderedItems.findIndex((g) => g.id === gameId);
+    if (targetIdx >= _libRenderedCount) appendLibraryChunk(targetIdx + 1);
     requestAnimationFrame(() => {
       const card = document.querySelector(`#libraryList [data-game-card="${CSS.escape(gameId)}"]`);
       if (card) card.scrollIntoView({ block: 'center', behavior: GT.state.desktopSettings?.reduceAnimations ? 'auto' : 'smooth' });
@@ -2447,6 +2551,9 @@
       return;
     }
 
+    if (tEl.closest('#btnLibLoadMore')) { appendLibraryChunk(); return; }
+    if (tEl.closest('#btnBlLoadMore')) { appendBacklogChunk(); return; }
+
     const tagEl = tEl.closest('[data-tag-filter]');
     if (tagEl) {
       const tg = tagEl.getAttribute('data-tag-filter');
@@ -2537,13 +2644,14 @@
       const inInteractive = inInput || ['BUTTON', 'A', 'SUMMARY'].includes(tag) || activeEl?.getAttribute?.('role') === 'button';
       if (!anyModalOpen && !inInput) {
         const listEl = document.getElementById('libraryList');
+        const totalItems = _libRenderedItems.length;
         const cards = [...document.querySelectorAll('#libraryList [data-game-card]')];
-        if (cards.length) {
+        if (totalItems > 0 && cards.length) {
           const isGrid = Boolean(listEl && listEl.classList.contains('grid-mode'));
           const isArrow = e.key === 'ArrowDown' || e.key === 'ArrowUp' || (isGrid && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'));
           if (isArrow) {
             e.preventDefault();
-            const curIdx = cards.findIndex((c) => c.getAttribute('data-game-card') === GT.selectedGameId);
+            const curIdx = _libRenderedItems.findIndex((g) => g.id === GT.selectedGameId);
             let step = 1;
             if (isGrid && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
               const firstTop = cards[0].offsetTop;
@@ -2553,14 +2661,14 @@
             }
             let nextIdx = curIdx;
             if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-              nextIdx = curIdx < 0 ? 0 : Math.min(cards.length - 1, curIdx + step);
+              nextIdx = curIdx < 0 ? 0 : Math.min(totalItems - 1, curIdx + step);
             } else {
-              nextIdx = curIdx < 0 ? cards.length - 1 : Math.max(0, curIdx - step);
+              nextIdx = curIdx < 0 ? totalItems - 1 : Math.max(0, curIdx - step);
             }
-            const nextCard = cards[nextIdx];
-            const nextId = nextCard.getAttribute('data-game-card');
+            const nextId = _libRenderedItems[nextIdx]?.id;
             if (nextId && nextId !== GT.selectedGameId) {
               confirmDiscardOrSaveDirtyNotes(nextId).then(() => {
+                if (nextIdx >= _libRenderedCount) appendLibraryChunk(nextIdx + 1);
                 GT.selectedGameId = nextId;
                 document.querySelectorAll('#libraryList [data-game-card]').forEach((c) => c.classList.toggle('selected', c.getAttribute('data-game-card') === nextId));
                 const liveCard = document.querySelector(`#libraryList [data-game-card="${CSS.escape(nextId)}"]`);
@@ -2617,7 +2725,7 @@
     if (!btn) return;
     GT.statusFilter = btn.getAttribute('data-status-filter');
     document.querySelectorAll('#libStatusPills button').forEach((b) => b.classList.toggle('active-chip', b === btn));
-    renderLibrary();
+    renderLibrary({ skipDetail: true, skipDropdowns: true });
   });
 
   document.getElementById('btnResetLibFilters').onclick = () => {
@@ -2631,7 +2739,7 @@
     document.querySelectorAll('#libStatusPills button').forEach((b) => b.classList.toggle('active-chip', b.getAttribute('data-status-filter') === 'all'));
     syncCombo(document.getElementById('libFilterLauncher'));
     syncCombo(document.getElementById('libFilterGenre'));
-    renderLibrary();
+    renderLibrary({ skipDetail: true });
   };
 
   document.getElementById('btnViewModeToggle').onclick = async () => {
@@ -2758,6 +2866,7 @@
 
   // GOTY Events
   document.getElementById('btnGotyAddYear').onclick = async () => {
+    if (GT.guardDemoWrite()) return;
     const yNum = parseInt(document.getElementById('gotyAddYearInput').value, 10);
     if (!Number.isFinite(yNum) || yNum < 1970 || yNum > 2100) {
       showToast(GT.isDe() ? 'Bitte ein gültiges Jahr (1970–2100) eingeben.' : 'Please enter a valid year (1970–2100).');
@@ -2779,12 +2888,14 @@
     }
     const cBtn = e.target.closest('[data-goty-clr-y]');
     if (cBtn) {
+      if (GT.guardDemoWrite()) return;
       const yr = cBtn.getAttribute('data-goty-clr-y'), i = Number(cBtn.getAttribute('data-goty-clr-i'));
       if (GT.state.goty[yr]) { GT.state.goty[yr][i] = null; await saveGoty(); }
       return;
     }
     const dBtn = e.target.closest('[data-goty-del-y]');
     if (dBtn) {
+      if (GT.guardDemoWrite()) return;
       const yr = dBtn.getAttribute('data-goty-del-y');
       const msg = GT.isDe() ? `Jahr ${yr} aus der GOTY Hall of Fame entfernen?` : `Remove year ${yr} from the GOTY Hall of Fame?`;
       if (await GT.confirm(msg, GT.isDe() ? 'GOTY-Jahr löschen' : 'Delete GOTY Year', true)) {
@@ -2848,6 +2959,7 @@
       const dstYr = targetSlot.getAttribute('data-goty-slot-y');
       const dstIdx = Number(targetSlot.getAttribute('data-goty-slot-i'));
       if (src.year === dstYr && src.idx === dstIdx) return;
+      if (GT.guardDemoWrite()) return;
       ensureGotyYear(src.year);
       ensureGotyYear(dstYr);
       const srcId = GT.state.goty[src.year][src.idx];
@@ -3003,6 +3115,7 @@
       dpEl.classList.remove('drag-over');
       const gid = GT.selectedGameId;
       if (!gid) return;
+      if (GT.guardDemoWrite()) return;
       const rawFiles = [...(e.dataTransfer?.files || [])].filter((f) => f.type && f.type.startsWith('image/'));
       const files = rawFiles.filter((f) => f.size <= 25 * 1024 * 1024);
       if (rawFiles.length > files.length) {
@@ -3568,6 +3681,8 @@
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => {
           if (m.id !== 'nativeDialogBackdrop') closeModal(m.id);
         });
+        GT.batchRunning = false;
+        if (GT.stopHltbPolling) GT.stopHltbPolling();
         GT.multiSelectMode = false;
         GT.selectedIds.clear();
         activeUndoToken = null;

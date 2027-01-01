@@ -89,11 +89,15 @@ class ProcessTracker:
         self._thread.start()
         logger.log("Tracker", "Background process tracker started")
 
+    def _is_in_grace_locked(self) -> bool:
+        return bool(self.active_session and self.active_session.get("graceStartedMono") is not None)
+
     def stop(self, shutting_down: bool = False) -> None:
         self._stop_event.set()
         with self._lock:
             if self.active_session:
-                self._tick_active_only_locked()
+                if not self._is_in_grace_locked():
+                    self._tick_active_only_locked()
                 self._finalize_active_session_locked(
                     create_backup=not shutting_down,
                     notify=not shutting_down,
@@ -141,10 +145,20 @@ class ProcessTracker:
         with self._lock:
             self.paused = not self.paused
             if self.paused and self.active_session:
-                self._tick_active_only_locked()
+                if not self._is_in_grace_locked():
+                    self._tick_active_only_locked()
                 self._finalize_active_session_locked()
             logger.log("Tracker", f"Tracking {'paused' if self.paused else 'resumed'}")
             return self.paused
+
+    def finalize_grace_now(self) -> Dict[str, Any]:
+        """Immediately finalizes a session waiting in the crash grace buffer."""
+        with self._lock:
+            if not self._is_in_grace_locked():
+                return {"ok": False, "error": "No session is currently in the crash grace period."}
+            title = self.active_session.get("gameTitle", "Unknown")
+            outcome = self._finalize_active_session_locked(create_backup=True, notify=True)
+            return {"ok": True, "gameTitle": title, **outcome}
 
     # -------- Manual Console Stopwatch Timer --------
     def start_manual_timer(self, game_id: str) -> Dict[str, Any]:
@@ -223,22 +237,29 @@ class ProcessTracker:
 
     def get_active_game_id(self) -> Optional[str]:
         with self._lock:
-            if self.active_session:
+            if self.active_session and not self._is_in_grace_locked():
                 return self.active_session["gameId"]
             if self.manual_timer:
                 return self.manual_timer["gameId"]
             return None
 
-    def get_active_session_snapshot(self) -> Optional[Dict[str, Any]]:
+    def get_active_session_snapshot(self, include_grace: bool = False) -> Optional[Dict[str, Any]]:
+        """Returns active session snapshot. Excludes crash-grace sessions by default so desktop screenshots aren't misattributed."""
         with self._lock:
             if self.active_session:
-                return dict(self.active_session)
+                in_grace = self._is_in_grace_locked()
+                if in_grace and not include_grace:
+                    return None
+                snap = dict(self.active_session)
+                snap["inGrace"] = in_grace
+                return snap
             if self.manual_timer:
                 return {
                     "sessionId": f"s_timer_{int(self.manual_timer['startedAt'])}",
                     "gameId": self.manual_timer["gameId"],
                     "gameTitle": self.manual_timer["gameTitle"],
                     "exeName": "Stopwatch",
+                    "inGrace": False,
                 }
             return None
 
@@ -250,29 +271,40 @@ class ProcessTracker:
                 tracked_games_count = sum(
                     1 for g in state.get("games", []) if g.get("exeNames")
                 )
-                recent_sessions = copy.deepcopy(state.get("sessions", [])[-10:][::-1])
+            grace_min = max(0, min(5, int(ds.get("crashGraceMinutes", 3))))
             active = None
             if self.active_session:
                 now_m = time.monotonic()
-                step = max(0.0, now_m - self.active_session["lastTickMono"])
-                poll_sec = max(2, int(ds.get("pollIntervalSec", 5)))
-                max_step = max(poll_sec * 3, 45)
-                extra = min(step, float(poll_sec)) if step > max_step else step
-                elapsed_sec = int(self.active_session["elapsedSec"] + extra)
+                in_grace = self._is_in_grace_locked()
+                if in_grace:
+                    elapsed_sec = int(self.active_session["elapsedSec"])
+                    grace_rem = max(
+                        0,
+                        int(round(grace_min * 60.0 - max(0.0, now_m - self.active_session["graceStartedMono"]))),
+                    )
+                else:
+                    step = max(0.0, now_m - self.active_session["lastTickMono"])
+                    poll_sec = max(2, int(ds.get("pollIntervalSec", 5)))
+                    max_step = max(poll_sec * 3, 45)
+                    extra = min(step, float(poll_sec)) if step > max_step else step
+                    elapsed_sec = int(self.active_session["elapsedSec"] + extra)
+                    grace_rem = 0
                 active = {
                     "gameId": self.active_session["gameId"],
                     "gameTitle": self.active_session["gameTitle"],
                     "exeName": self.active_session["exeName"],
                     "startedAt": self.active_session["startedAt"],
                     "elapsedSec": max(0, elapsed_sec),
+                    "inGrace": in_grace,
+                    "graceRemainingSec": grace_rem,
                 }
             return {
                 "paused": self.paused,
                 "trackedGamesCount": tracked_games_count,
                 "minSessionMinutes": int(ds.get("minSessionMinutes", 2)),
+                "crashGraceMinutes": grace_min,
                 "activeSession": active,
                 "manualTimer": self._manual_timer_public_locked(),
-                "recentSessions": recent_sessions,
             }
 
     def list_running_processes_detailed(self) -> Dict[str, Any]:
@@ -428,13 +460,16 @@ class ProcessTracker:
         if self.on_state_changed:
             self.on_state_changed("autosave")
 
-    def _finalize_active_session_locked(self, create_backup: bool = True, notify: bool = True) -> None:
+    def _finalize_active_session_locked(self, create_backup: bool = True, notify: bool = True) -> Dict[str, Any]:
         sess = self.active_session
         self.active_session = None
         if not sess:
-            return
+            return {"saved": False, "discarded": False}
 
-        now_w = time.time()
+        raw_end_w = sess.get("graceStartedWall")
+        now_w = max(float(sess["startedAt"]), float(raw_end_w)) if raw_end_w is not None else time.time()
+        end_dt = datetime.fromtimestamp(now_w)
+        end_day_iso = end_dt.strftime("%Y-%m-%d")
         total_min = max(0.0, sess["elapsedSec"] / 60.0)
         with self.storage._lock:
             ds = dict(self.storage.state.get("desktopSettings", {}))
@@ -445,19 +480,24 @@ class ProcessTracker:
 
         if total_min < min_minutes:
             logger.log("Tracker", f"Discarded short session ({total_min:.1f}m < {min_minutes:.0f}m): {sess['gameTitle']}")
-            return
+            return {
+                "saved": False,
+                "discarded": True,
+                "minMinutes": int(round(min_minutes)),
+                "totalMin": round(total_min, 1),
+            }
 
         remaining_min = max(0.0, total_min - sess["savedMinutes"])
         auto_status = bool(ds.get("autoStatusOnTrack", True))
         new_hours = self.storage.apply_tracker_minutes(
             sess["gameId"],
             remaining_min,
-            _today_local_iso(),
+            end_day_iso,
             auto_activate_backlog=auto_status,
         )
         if new_hours is None:
             logger.log("Tracker", f"Skipped recording session for deleted game: {sess['gameTitle']}", "WARN")
-            return
+            return {"saved": False, "discarded": True, "deleted": True}
 
         duration_min = max(1, int(round(total_min)))
         session_entry = {
@@ -466,7 +506,7 @@ class ProcessTracker:
             "gameTitle": sess["gameTitle"],
             "exeName": sess["exeName"],
             "start": datetime.fromtimestamp(sess["startedAt"]).isoformat(timespec="seconds"),
-            "end": datetime.fromtimestamp(now_w).isoformat(timespec="seconds"),
+            "end": end_dt.isoformat(timespec="seconds"),
             "durationMin": duration_min,
             "note": "",
         }
@@ -480,6 +520,107 @@ class ProcessTracker:
             self.on_state_changed("session_end")
         if notify and self.on_session_saved and new_hours is not None:
             self.on_session_saved(sess["gameTitle"], duration_min, new_hours)
+        return {"saved": True, "discarded": False, "durationMin": duration_min}
+
+    def _start_session_locked(self, match: Dict[str, Any], ds: Dict[str, Any]) -> None:
+        now_w = time.time()
+        now_m = time.monotonic()
+        g = match["game"]
+        self.active_session = {
+            "sessionId": f"s_{int(now_w)}_{g['id']}",
+            "gameId": g["id"],
+            "gameTitle": g.get("title", "Unknown"),
+            "exeName": match["exeName"],
+            "startedAt": now_w,
+            "lastTickMono": now_m,
+            "lastSavedMono": now_m,
+            "elapsedSec": 0.0,
+            "savedMinutes": 0.0,
+            "graceStartedMono": None,
+            "graceStartedWall": None,
+        }
+        logger.log("Tracker", f"Started tracking: {g.get('title')} ({match['exeName']})")
+        if ds.get("autoStatusOnTrack", True):
+            self.storage.set_game_status_active_if_backlog(g["id"])
+        if self.on_state_changed:
+            self.on_state_changed("session_start")
+
+    def _process_poll_locked(self, running: set, ds: Dict[str, Any], poll_sec: int, autosave_sec: int) -> None:
+        if self._stop_event.is_set() or self.paused:
+            return
+        grace_min = max(0, min(5, int(ds.get("crashGraceMinutes", 3))))
+        grace_sec = grace_min * 60.0
+
+        if self.active_session:
+            next_exe, latest_title = self._resolve_active_game_exe(
+                self.active_session["gameId"],
+                self.active_session["exeName"],
+                running,
+            )
+            if latest_title:
+                self.active_session["gameTitle"] = latest_title
+            if next_exe:
+                was_grace = self._is_in_grace_locked()
+                if was_grace:
+                    downtime = max(0.0, time.monotonic() - float(self.active_session["graceStartedMono"]))
+                    self.active_session["graceStartedMono"] = None
+                    self.active_session["graceStartedWall"] = None
+                    self.active_session["lastTickMono"] = time.monotonic()
+                    logger.log(
+                        "Tracker",
+                        f"Resumed session after crash/restart ({downtime:.0f}s downtime ignored): "
+                        f"{self.active_session['gameTitle']} ({next_exe})",
+                    )
+                if next_exe.lower() != self.active_session["exeName"].lower():
+                    logger.log(
+                        "Tracker",
+                        f"Seamless EXE handoff for {self.active_session['gameTitle']}: "
+                        f"{self.active_session['exeName']} -> {next_exe}",
+                    )
+                    self.active_session["exeName"] = next_exe
+                if not was_grace:
+                    self._tick_active_only_locked(poll_sec)
+                if was_grace and self.on_state_changed:
+                    self.on_state_changed("tracker_grace")
+                if (time.monotonic() - self.active_session["lastSavedMono"]) >= autosave_sec:
+                    self._autosave_active_session_locked()
+            else:
+                if grace_sec <= 0:
+                    if not self._is_in_grace_locked():
+                        self._tick_active_only_locked(poll_sec)
+                    self._finalize_active_session_locked()
+                    return
+
+                entered_grace = False
+                if not self._is_in_grace_locked():
+                    self._tick_active_only_locked(poll_sec)
+                    self.active_session["graceStartedMono"] = time.monotonic()
+                    self.active_session["graceStartedWall"] = time.time()
+                    entered_grace = True
+                    logger.log(
+                        "Tracker",
+                        f"Process ended -> waiting {grace_min} min crash grace period: {self.active_session['gameTitle']}",
+                    )
+
+                other_match = self._find_matching_game(running)
+                if other_match and other_match["game"]["id"] != self.active_session["gameId"]:
+                    logger.log(
+                        "Tracker",
+                        f"Different game launched during grace period -> finalizing {self.active_session['gameTitle']}",
+                    )
+                    self._finalize_active_session_locked()
+                    self._start_session_locked(other_match, ds)
+                    return
+
+                waited = max(0.0, time.monotonic() - float(self.active_session["graceStartedMono"]))
+                if waited >= grace_sec:
+                    self._finalize_active_session_locked()
+                elif entered_grace and self.on_state_changed:
+                    self.on_state_changed("tracker_grace")
+        else:
+            match = self._find_matching_game(running)
+            if match:
+                self._start_session_locked(match, ds)
 
     def _loop(self) -> None:
         while not self._stop_event.is_set():
@@ -499,52 +640,7 @@ class ProcessTracker:
 
                 if running is not None:
                     with self._lock:
-                        if self._stop_event.is_set() or self.paused:
-                            pass
-                        elif self.active_session:
-                            next_exe, latest_title = self._resolve_active_game_exe(
-                                self.active_session["gameId"],
-                                self.active_session["exeName"],
-                                running,
-                            )
-                            if latest_title:
-                                self.active_session["gameTitle"] = latest_title
-                            if next_exe:
-                                if next_exe.lower() != self.active_session["exeName"].lower():
-                                    logger.log(
-                                        "Tracker",
-                                        f"Seamless EXE handoff for {self.active_session['gameTitle']}: "
-                                        f"{self.active_session['exeName']} -> {next_exe}",
-                                    )
-                                    self.active_session["exeName"] = next_exe
-                                self._tick_active_only_locked(poll_sec)
-                                if (time.monotonic() - self.active_session["lastSavedMono"]) >= autosave_sec:
-                                    self._autosave_active_session_locked()
-                            else:
-                                self._tick_active_only_locked(poll_sec)
-                                self._finalize_active_session_locked()
-                        else:
-                            match = self._find_matching_game(running)
-                            if match:
-                                now_w = time.time()
-                                now_m = time.monotonic()
-                                g = match["game"]
-                                self.active_session = {
-                                    "sessionId": f"s_{int(now_w)}_{g['id']}",
-                                    "gameId": g["id"],
-                                    "gameTitle": g.get("title", "Unknown"),
-                                    "exeName": match["exeName"],
-                                    "startedAt": now_w,
-                                    "lastTickMono": now_m,
-                                    "lastSavedMono": now_m,
-                                    "elapsedSec": 0.0,
-                                    "savedMinutes": 0.0,
-                                }
-                                logger.log("Tracker", f"Started tracking: {g.get('title')} ({match['exeName']})")
-                                if ds.get("autoStatusOnTrack", True):
-                                    self.storage.set_game_status_active_if_backlog(g["id"])
-                                if self.on_state_changed:
-                                    self.on_state_changed("session_start")
+                        self._process_poll_locked(running, ds, poll_sec, autosave_sec)
             except Exception as exc:
                 logger.log("Tracker", f"Poll error: {exc}", "ERROR")
 

@@ -64,6 +64,7 @@ DEFAULT_DESKTOP_SETTINGS = {
     "minSessionMinutes": 2,
     "pollIntervalSec": 5,
     "autoSaveMinutes": 5,
+    "crashGraceMinutes": 3,
     "autoStatusOnTrack": True,
     "notificationsEnabled": True,
     "notifyOnScreenshot": True,
@@ -87,7 +88,6 @@ DEFAULT_DESKTOP_SETTINGS = {
     "hltbMetric": "main_extra",
     "defaultStartView": "library",
     "accentOverride": "auto",
-    "sidebarCollapsed": False,
     "detailPanelWidth": 370,
     "playtimeFormat": "decimal",
     "librarySort": "lastPlayed:desc",
@@ -364,6 +364,22 @@ def normalize_status(raw: Any) -> str:
     return "Backlog"
 
 
+def _normalize_iso_date(raw_val: Any) -> str:
+    """Returns validated YYYY-MM-DD calendar date (1970-2100) or empty string."""
+    ds = str(raw_val or "").strip()[:10]
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", ds)
+    if not m:
+        return ""
+    y, mo, da = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if not (1970 <= y <= 2100):
+        return ""
+    try:
+        datetime(y, mo, da)
+        return ds
+    except ValueError:
+        return ""
+
+
 def normalize_release_info(raw_date: Any, raw_year: Any) -> Tuple[str, Optional[int]]:
     release_date = ""
     release_year: Optional[int] = None
@@ -554,9 +570,7 @@ class Storage:
         if isinstance(copies_raw, list) and len(copies_raw) > 0:
             for c in copies_raw:
                 if isinstance(c, dict):
-                    pdate = str(c.get("purchaseDate") or "").strip()[:10]
-                    if pdate and not re.match(r"^\d{4}-\d{2}-\d{2}$", pdate):
-                        pdate = ""
+                    pdate = _normalize_iso_date(c.get("purchaseDate"))
                     c_entry: Dict[str, Any] = {
                         "platform": self._register_launcher_locked(c.get("platform") or c.get("launcher") or "Unknown"),
                         "price": max(0.0, _parse_num(c.get("price", 0))),
@@ -602,9 +616,7 @@ class Storage:
             if ev > 0:
                 est_hours = round(ev, 1)
 
-        completed_at = str(raw.get("completedAt") or "").strip()[:10]
-        if status != "Completed":
-            completed_at = ""
+        completed_at = _normalize_iso_date(raw.get("completedAt")) if status == "Completed" else ""
         is_100 = bool(raw.get("is100Percent", False))
         is_endless = bool(raw.get("isEndless", False))
 
@@ -902,6 +914,7 @@ class Storage:
 
             copied_files = 0
             if copy_data and not same_dir:
+                tmp_db: Optional[Path] = None
                 try:
                     target_db = target_dir / "gametracker_db.json"
                     if self.db_path.exists():
@@ -912,6 +925,7 @@ class Storage:
                         tmp_db = target_dir / f".gametracker_db.migrate.{os.getpid()}.tmp"
                         shutil.copy2(self.db_path, tmp_db)
                         os.replace(tmp_db, target_db)
+                        tmp_db = None
                         copied_files += 1
                     for sub in ("media", "backups"):
                         src_sub = old_dir / sub
@@ -926,6 +940,12 @@ class Storage:
                                     shutil.copy2(item, dst_file)
                                     copied_files += 1
                 except Exception as exc:
+                    if tmp_db is not None:
+                        try:
+                            if tmp_db.exists():
+                                tmp_db.unlink()
+                        except OSError:
+                            pass
                     logger.log("Storage", f"Migration copy failed: {exc}", "ERROR")
                     return {"ok": False, "error": f"Migration copy failed: {exc}"}
 
@@ -1378,7 +1398,7 @@ class Storage:
             return {"ok": False, "error": "Blocked non-public cover URL"}
         try:
             opener = urllib.request.build_opener(_SafePublicRedirectHandler())
-            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.4"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.5"})
             with opener.open(req, timeout=8) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 data = resp.read(5 * 1024 * 1024)
@@ -2370,7 +2390,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 eff_lc = lc or (Path(cov[len("local://"):]).name if cov.startswith("local://") else "")
                 if eff_lc:
                     cpath = self.covers_dir / Path(eff_lc).name
-                    if cpath.exists():
+                    if cpath.is_file():
                         referenced_covers.add(cpath.resolve())
                     else:
                         g["localCover"] = ""
@@ -2473,6 +2493,8 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 ds["pollIntervalSec"] = max(2, min(60, _safe_int(partial["pollIntervalSec"], ds.get("pollIntervalSec", 5))))
             if "autoSaveMinutes" in partial:
                 ds["autoSaveMinutes"] = max(1, min(60, _safe_int(partial["autoSaveMinutes"], ds.get("autoSaveMinutes", 5))))
+            if "crashGraceMinutes" in partial:
+                ds["crashGraceMinutes"] = max(0, min(5, _safe_int(partial["crashGraceMinutes"], ds.get("crashGraceMinutes", 3))))
             if "autoBackupRetention" in partial:
                 ds["autoBackupRetention"] = max(1, min(200, _safe_int(partial["autoBackupRetention"], ds.get("autoBackupRetention", 15))))
             if "autoBackupMaxMB" in partial:
@@ -2533,7 +2555,6 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 "detailPanelOpen",
                 "coverCacheEnabled",
                 "casinoConfettiEnabled",
-                "sidebarCollapsed",
             ):
                 if bkey in partial:
                     ds[bkey] = bool(partial[bkey])

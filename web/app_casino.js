@@ -584,6 +584,15 @@
     });
     const paintReel = (node, g, colorIdx) => {
       if (!node || !g) return;
+      if (casino.blind) {
+        const bg = WHEEL_PALETTE[colorIdx % WHEEL_PALETTE.length];
+        node.card.className = 'slot-card-typo';
+        node.card.style.backgroundImage = '';
+        node.card.style.background = `linear-gradient(145deg, ${bg}33, #0d1320)`;
+        node.lbl.className = '';
+        node.lbl.textContent = '???';
+        return;
+      }
       const cSrc = GT.gameCoverSrc(g);
       if (cSrc) {
         node.card.className = 'slot-card';
@@ -745,7 +754,7 @@
         if (!casino.spinning) return;
         GT.audio.diceClack(1 - i * 0.05);
         const tk = document.getElementById('casinoDiceTicker');
-        if (tk) tk.textContent = pool[Math.floor(Math.random() * pool.length)].title;
+        if (tk) tk.textContent = casino.blind ? '???' : pool[Math.floor(Math.random() * pool.length)].title;
       }, ms));
     });
     casino.timers.push(setTimeout(() => {
@@ -796,9 +805,9 @@
         <div class="slot-machine">
           <div class="slot-marquee">★ ★ ★ GAMETRACKER JACKPOT ★ ★ ★</div>
           <div class="slot-reels">
-            <div class="slot-reel" id="slotReel0">${sample[0] ? buildVisualCardInner(sample[0], 0) : '<span class="muted">?</span>'}</div>
-            <div class="slot-reel" id="slotReel1">${sample[1] ? buildVisualCardInner(sample[1], 3) : '<span class="muted">?</span>'}</div>
-            <div class="slot-reel" id="slotReel2">${sample[2] ? buildVisualCardInner(sample[2], 6) : '<span class="muted">?</span>'}</div>
+            <div class="slot-reel" id="slotReel0">${casino.blind ? '<div class="slot-card-typo">???</div>' : (sample[0] ? buildVisualCardInner(sample[0], 0) : '<span class="muted">?</span>')}</div>
+            <div class="slot-reel" id="slotReel1">${casino.blind ? '<div class="slot-card-typo">???</div>' : (sample[1] ? buildVisualCardInner(sample[1], 3) : '<span class="muted">?</span>')}</div>
+            <div class="slot-reel" id="slotReel2">${casino.blind ? '<div class="slot-card-typo">???</div>' : (sample[2] ? buildVisualCardInner(sample[2], 6) : '<span class="muted">?</span>')}</div>
           </div>
         </div>
         <button class="primary" id="btnSlotPull" type="button" style="padding:10px 26px;font-size:.94rem;">${esc(t('casino_pull_lever'))}</button>`;

@@ -197,12 +197,14 @@ button.active-chip { background: color-mix(in srgb, var(--accent) 22%, transpare
 #topLivePill.live { background: linear-gradient(90deg, rgba(34,197,94,.20), rgba(16,185,129,.10)); border-color: rgba(34,197,94,.62); box-shadow: 0 0 14px rgba(34,197,94,.24); }
 #topLivePill.timer { background: linear-gradient(90deg, rgba(79,140,255,.22), rgba(168,85,247,.14)); border-color: color-mix(in srgb, var(--accent) 70%, transparent); }
 #topLivePill.paused { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.5); }
+#topLivePill.grace { background: linear-gradient(90deg, rgba(245,197,66,.20), rgba(245,158,11,.10)); border-color: rgba(245,197,66,.58); }
 #topLiveText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; flex-shrink: 0; display: inline-block; }
 .dot.live { background: #22c55e; box-shadow: 0 0 9px rgba(34,197,94,.95); animation: pulse 2s infinite; }
 .dot.timer { background: var(--accent); box-shadow: 0 0 9px var(--accent); animation: pulse 1.6s infinite; }
 .dot.paused { background: var(--warn); }
+.dot.grace { background: var(--gold); box-shadow: 0 0 8px rgba(245,197,66,.75); animation: pulse 2.2s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 
 #workspace { display: flex; min-height: 0; overflow: hidden; }
@@ -1130,50 +1132,16 @@ body.resizing-detail #detailPanel { transition: none !important; }
   overflow-x: hidden;
   background: transparent;
 }
-#appWatermark {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(480px, 60%);
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
-  background-image: url('logo.png');
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  opacity: var(--bg-logo-opacity, 0.07);
-  pointer-events: none;
-  z-index: 0;
-  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,1) 36%, rgba(0,0,0,0) 76%);
-  mask-image: radial-gradient(circle, rgba(0,0,0,1) 36%, rgba(0,0,0,0) 76%);
-  filter: drop-shadow(0 0 28px color-mix(in srgb, var(--accent) 30%, transparent));
-  transition: opacity .2s ease;
-}
-[data-bg-logo="off"] #appWatermark { display: none; }
 #mainContent > .view { position: relative; z-index: 1; }
 .bar-val { text-align: right; color: var(--muted); white-space: nowrap; }
 
-[data-bg-glass="1"] .game-card,
-[data-bg-glass="1"] .stat-card,
-[data-bg-glass="1"] .an-card,
-[data-bg-glass="1"] .set-card,
-[data-bg-glass="1"] .toolbar-card,
-[data-bg-glass="1"] .kpi,
-[data-bg-glass="1"] .goty-year-block {
-  background: color-mix(in srgb, var(--panel) var(--glass-alpha, 80%), transparent);
-  backdrop-filter: blur(var(--glass-blur, 6px));
-}
 [data-bg-glass="1"] .game-card:hover {
-  background: color-mix(in srgb, color-mix(in srgb, var(--panel) 84%, var(--accent) 16%) var(--glass-alpha, 80%), transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--panel) 84%, var(--accent) 16%) var(--glass-alpha, 74%), transparent);
 }
 [data-bg-glass="1"] .game-card.selected {
   border-color: var(--accent);
   background: color-mix(in srgb, color-mix(in srgb, var(--panel) 74%, var(--accent) 26%) var(--glass-sel-alpha, 86%), transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent), 0 4px 16px color-mix(in srgb, var(--accent) 16%, transparent);
-}
-[data-bg-glass="1"] #detailPanel {
-  background: color-mix(in srgb, var(--panel) var(--glass-dp-alpha, 85%), transparent);
-  backdrop-filter: blur(var(--glass-dp-blur, 8px));
 }
 
 .game-list.grid-mode {
@@ -1524,11 +1492,8 @@ body.resizing-detail #detailPanel { transition: none !important; }
 
 
 /* ============================================================================
-   v7.8 Glass Flicker Prevention & Responsive Pie Legend
+   v7.8 / v8.5 Responsive Pie Legend (content-visibility: auto kept active on cards)
    ============================================================================ */
-[data-bg-glass="1"] .game-card {
-  content-visibility: visible;
-}
 .stat-card-body .pie-wrap {
   flex-wrap: nowrap;
   align-items: center;
@@ -1696,51 +1661,13 @@ body {
   background: transparent;
 }
 
-/* Unified Seamless Frosted Glass across the ENTIRE application */
-[data-bg-glass="1"] #topHeader {
-  background: color-mix(in srgb, var(--panel) var(--glass-chrome-alpha, 74%), transparent);
-  backdrop-filter: blur(var(--glass-chrome-blur, 14px));
-  border-bottom-color: color-mix(in srgb, var(--border) 62%, rgba(255, 255, 255, 0.08));
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
-}
-[data-bg-glass="1"] #sidebar {
-  background: color-mix(in srgb, var(--panel) var(--glass-chrome-alpha, 70%), transparent);
-  backdrop-filter: blur(var(--glass-chrome-blur, 14px));
-  border-right-color: color-mix(in srgb, var(--border) 58%, rgba(255, 255, 255, 0.06));
-}
-[data-bg-glass="1"] #statusBar {
-  background: color-mix(in srgb, var(--panel) var(--glass-chrome-alpha, 74%), transparent);
-  backdrop-filter: blur(var(--glass-chrome-blur, 14px));
-  border-top-color: color-mix(in srgb, var(--border) 58%, rgba(255, 255, 255, 0.06));
-}
-[data-bg-glass="1"] #detailPanel {
-  background: color-mix(in srgb, var(--panel) var(--glass-dp-alpha, 72%), transparent);
-  backdrop-filter: blur(var(--glass-dp-blur, 14px));
-  border-left-color: color-mix(in srgb, var(--border) 58%, rgba(255, 255, 255, 0.07));
-}
-[data-bg-glass="1"] .dp-section,
-[data-bg-glass="1"] .dp-goty-box {
-  background: color-mix(in srgb, var(--panel-2) var(--glass-sub-alpha, 58%), transparent);
-  border-color: color-mix(in srgb, var(--border) 65%, rgba(255, 255, 255, 0.07));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-[data-bg-glass="1"] .set-sidebar,
-[data-bg-glass="1"] .casino-winner-panel,
-[data-bg-glass="1"] .media-card,
-[data-bg-glass="1"] .panel,
-[data-bg-glass="1"] .batch-bar {
-  background: color-mix(in srgb, var(--panel) var(--glass-alpha, 76%), transparent);
-  backdrop-filter: blur(var(--glass-blur, 10px));
-  border-color: color-mix(in srgb, var(--border) 68%, rgba(255, 255, 255, 0.07));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
+/* Casino Translucent Gradients (blur/saturation handled by unified v8.5 acrylic rules below) */
 [data-bg-glass="1"] .casino-header {
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, var(--panel) var(--glass-alpha, 74%), transparent)),
     color-mix(in srgb, var(--gold) 10%, color-mix(in srgb, var(--panel) var(--glass-alpha, 74%), transparent))
   );
-  backdrop-filter: blur(var(--glass-blur, 10px));
 }
 [data-bg-glass="1"] .casino-table-card {
   background: radial-gradient(
@@ -1748,24 +1675,6 @@ body {
     color-mix(in srgb, var(--panel-2) var(--glass-sub-alpha, 62%), transparent),
     color-mix(in srgb, var(--panel) var(--glass-alpha, 76%), transparent)
   );
-  backdrop-filter: blur(var(--glass-blur, 10px));
-}
-[data-bg-glass="1"] .game-card,
-[data-bg-glass="1"] .stat-card,
-[data-bg-glass="1"] .an-card,
-[data-bg-glass="1"] .set-card,
-[data-bg-glass="1"] .toolbar-card,
-[data-bg-glass="1"] .kpi,
-[data-bg-glass="1"] .goty-year-block,
-[data-bg-glass="1"] .stats-filter-bar {
-  border-color: color-mix(in srgb, var(--border) 70%, rgba(255, 255, 255, 0.06));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
-}
-[data-bg-glass="1"] .modal,
-[data-bg-glass="1"] #toast {
-  background: color-mix(in srgb, var(--panel) var(--glass-modal-alpha, 86%), transparent);
-  backdrop-filter: blur(var(--glass-chrome-blur, 16px));
-  border-color: color-mix(in srgb, var(--border) 70%, rgba(255, 255, 255, 0.1));
 }
 [data-bg-glass="0"] #topHeader,
 [data-bg-glass="0"] #sidebar,
@@ -1778,7 +1687,7 @@ body {
 [data-bg-glass="0"] .casino-winner-panel,
 [data-bg-glass="0"] .media-card,
 [data-bg-glass="0"] .panel,
-[data-bg-glass="0"] .batch-bar,
+[data-bg-glass="0"] #batchBar,
 [data-bg-glass="0"] .modal,
 [data-bg-glass="0"] #toast {
   backdrop-filter: none !important;
@@ -2223,8 +2132,7 @@ body {
   border-color: color-mix(in srgb, var(--dp-dyn-color, var(--accent)) 45%, rgba(255, 255, 255, 0.10));
 }
 
-/* Cards & Primary Surfaces with Acrylic Saturate + Specular Top Edge */
-[data-bg-glass="1"] .game-card,
+/* Primary Surfaces & Panels with Acrylic Blur + Saturate + Specular Top Edge */
 [data-bg-glass="1"] .stat-card,
 [data-bg-glass="1"] .an-card,
 [data-bg-glass="1"] .set-card,
@@ -2234,11 +2142,17 @@ body {
 [data-bg-glass="1"] .stats-filter-bar,
 [data-bg-glass="1"] .set-sidebar,
 [data-bg-glass="1"] .casino-winner-panel,
-[data-bg-glass="1"] .media-card,
 [data-bg-glass="1"] .panel,
-[data-bg-glass="1"] .batch-bar {
+[data-bg-glass="1"] #batchBar {
   background: color-mix(in srgb, var(--panel) var(--glass-alpha, 68%), transparent);
   backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-sat, 170%));
+  border-color: color-mix(in srgb, var(--border) 64%, rgba(255, 255, 255, 0.09));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* High-count list/grid cards: crisp translucent glass fill + specular edge without per-card GPU blur overhead */
+[data-bg-glass="1"] .game-card,
+[data-bg-glass="1"] .media-card {
+  background: color-mix(in srgb, var(--panel) var(--glass-alpha, 72%), transparent);
   border-color: color-mix(in srgb, var(--border) 64%, rgba(255, 255, 255, 0.09));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
@@ -2273,7 +2187,7 @@ body {
 }
 
 /* Topbar, Statusbar & Toolbar Pills in Glass Mode */
-[data-bg-glass="1"] #topLivePill:not(.live):not(.timer):not(.paused),
+[data-bg-glass="1"] #topLivePill:not(.live):not(.timer):not(.paused):not(.grace),
 [data-bg-glass="1"] #topShotsPill:not(.shots-live),
 [data-bg-glass="1"] .top-quit-btn:not(:hover),
 [data-bg-glass="1"] .sb-pill:not(.live),
@@ -2285,7 +2199,6 @@ body {
 
 /* Overlays, Menus, Comboboxes & Modals in Crisp Frosted Glass */
 [data-bg-glass="1"] .modal,
-[data-bg-glass="1"] .cmd-box,
 [data-bg-glass="1"] #ctxMenu,
 [data-bg-glass="1"] .gt-combo-panel,
 [data-bg-glass="1"] #toast {
@@ -2298,7 +2211,6 @@ body {
 }
 
 /* Cleanly disable all blur when Glass Look Intensity = 0% (while preserving Floating/Flush layout) */
-[data-bg-glass="0"] .cmd-box,
 [data-bg-glass="0"] #ctxMenu,
 [data-bg-glass="0"] .gt-combo-panel,
 [data-bg-glass="0"] .dp-stat,

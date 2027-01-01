@@ -556,8 +556,11 @@ def main() -> None:
         is_de = _get_lang() == "de"
         if tracker.paused:
             return "GameTracker PC — Pausiert" if is_de else "GameTracker PC — Paused"
-        snap = tracker.get_active_session_snapshot()
+        snap = tracker.get_active_session_snapshot(include_grace=True)
         if snap and snap.get("gameTitle"):
+            if snap.get("inGrace"):
+                lbl = "Crash-Puffer" if is_de else "Crash Grace"
+                return f"GameTracker PC — {lbl}: {snap['gameTitle']}"
             return f"GameTracker PC — LIVE: {snap['gameTitle']}"
         return "GameTracker PC"
 
