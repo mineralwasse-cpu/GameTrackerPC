@@ -65,6 +65,11 @@ class FramelessWindowController:
         self._drag: Optional[Dict[str, Any]] = None
         self._resize: Optional[Dict[str, Any]] = None
         self._save_timer: Optional[threading.Timer] = None
+        self._demo_mode: bool = False
+
+    def set_demo_mode(self, enabled: bool) -> None:
+        with self._lock:
+            self._demo_mode = bool(enabled)
 
     def attach(self, window: Any) -> None:
         with self._lock:
@@ -111,7 +116,7 @@ class FramelessWindowController:
 
     def save_geometry_now(self) -> None:
         with self._lock:
-            if not self._window or self._drag or self._resize:
+            if not self._window or self._drag or self._resize or self._demo_mode:
                 return
             try:
                 flags = get_win32_window_flags(WINDOW_TITLE)
@@ -119,7 +124,6 @@ class FramelessWindowController:
                     return
                 if self._maximized:
                     nx, ny, nw, nh = self._normal_rect
-                    self.storage.update_window_state(nx, ny, nw, nh, maximized=False)
                     self.storage.update_window_state(nx, ny, nw, nh, maximized=True)
                     return
                 hwnd = self._ensure_hwnd()
@@ -518,11 +522,14 @@ def main() -> None:
     was_maximized = bool(ws.get("maximized", False))
     start_minimized = bool(ds.get("startMinimized", False))
 
+    def quit_app_async() -> None:
+        threading.Thread(target=quit_app, name="QuitApp", daemon=True).start()
+
     win_ctrl = FramelessWindowController(
         storage=storage,
         initial_normal_rect=(wx, wy, ww, wh),
         initial_maximized=was_maximized,
-        on_quit=quit_app,
+        on_quit=quit_app_async,
     )
     ctrl_ref["ctrl"] = win_ctrl
 

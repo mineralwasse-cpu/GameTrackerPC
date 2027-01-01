@@ -675,10 +675,14 @@
     renderCasinoTable();
   }
 
-  function spinBattleRoyaleStep(autoContinue = false) {
-    if (casino.spinning) return;
+  function spinBattleRoyaleStep(autoContinue = false, fromAutoTimer = false) {
+    if (casino.spinning || (casino.brAutoRunning && !fromAutoTimer)) return;
     if (casino.brSurvivors.length < 2) { GT.showToast(t('casino_br_need2')); return; }
     casino.brAutoRunning = autoContinue;
+    const bSpin = document.getElementById('btnBrSpin');
+    const bAuto = document.getElementById('btnBrAuto');
+    if (bSpin) bSpin.disabled = true;
+    if (bAuto) bAuto.disabled = true;
     casino.wheelItems = buildWeightedSlices(casino.brSurvivors);
     spinDeluxeWheel(true, (eliminatedGame) => {
       if (!eliminatedGame) return;
@@ -695,7 +699,7 @@
       } else {
         renderCasinoTable();
         if (casino.brAutoRunning) {
-          casino.timers.push(setTimeout(() => spinBattleRoyaleStep(true), 950));
+          casino.timers.push(setTimeout(() => spinBattleRoyaleStep(true, true), 950));
         }
       }
     });
@@ -844,8 +848,8 @@
         </div>
         <div class="casino-wheel-wrap"><canvas id="casinoWheelCanvas" width="350" height="350"></canvas></div>
         <div class="inline-row">
-          <button class="danger" id="btnBrSpin" ${casino.brSurvivors.length < 2 ? 'disabled' : ''} type="button">${esc(t('casino_br_spin'))}</button>
-          <button class="warn small" id="btnBrAuto" ${casino.brSurvivors.length < 2 ? 'disabled' : ''} type="button">${esc(t('casino_br_auto'))}</button>
+          <button class="danger" id="btnBrSpin" ${(casino.brSurvivors.length < 2 || casino.brAutoRunning) ? 'disabled' : ''} type="button">${esc(t('casino_br_spin'))}</button>
+          <button class="warn small" id="btnBrAuto" ${(casino.brSurvivors.length < 2 || casino.brAutoRunning) ? 'disabled' : ''} type="button">${esc(t('casino_br_auto'))}</button>
           <button class="small" id="btnBrReset" type="button">${esc(t('casino_br_reset'))}</button>
         </div>
         ${casino.brEliminated.length ? `<div class="br-status-bar">${casino.brEliminated.map((g) => `<span class="br-elim-chip">💀 ${esc(g.title)}</span>`).join('')}</div>` : ''}`;
@@ -1015,7 +1019,7 @@
       const g = GT.state.games.find((x) => x.id === casino.winnerId);
       if (g) {
         if (GT.demoMode) {
-          g.status = 'Active'; g.lastPlayed = GT.todayISO();
+          g.status = 'Active'; g.completedAt = ''; g.lastPlayed = GT.todayISO();
           if (GT.jumpToGameInLibrary) await GT.jumpToGameInLibrary(g.id);
           else { GT.selectedGameId = g.id; GT.switchView('library'); }
           GT.showToast(t('toast_accept_play', { t: g.title }));

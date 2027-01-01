@@ -492,7 +492,7 @@
       }
     } catch (_) {}
     ctx.fillStyle = '#64748b'; ctx.font = '600 15px "Segoe UI", sans-serif';
-    ctx.fillText('Created with GameTracker PC v8.3.1 · Rado Glass Edition', 64, 672);
+    ctx.fillText('Created with GameTracker PC v8.3.4 · Rado Glass Edition', 64, 672);
 
     let dataUrl = '';
     try {
@@ -598,7 +598,10 @@
   }
   GT.openSessionEditor = openSessionEditor;
 
+  let savingSessionModal = false;
   document.getElementById('btnSaveSessionEdit').onclick = async () => {
+    if (savingSessionModal) return;
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const sid = document.getElementById('seId').value.trim();
     const gid = document.getElementById('seGame').value;
     const dStr = document.getElementById('seDate').value;
@@ -606,16 +609,24 @@
     const dur = Math.max(1, Number(document.getElementById('seDuration').value) || 1);
     const note = document.getElementById('seNote').value.trim();
     if (!gid || !dStr) return;
-    const startIso = `${dStr}T${tStr}:00`;
-    const res = sid
-      ? await window.pywebview.api.update_session(sid, startIso, dur, gid, note)
-      : await window.pywebview.api.add_manual_session(gid, startIso, dur, note);
-    if (res?.ok) {
-      GT.closeModal('sessionEditModal');
-      await GT.reloadState();
-      GT.showToast(sid ? (GT.isDe() ? 'Session aktualisiert' : 'Session updated') : (GT.isDe() ? 'Session hinzugefügt' : 'Session added'));
-    } else {
-      GT.showToast(res?.error || 'Save failed');
+    const btn = document.getElementById('btnSaveSessionEdit');
+    savingSessionModal = true;
+    if (btn) btn.disabled = true;
+    try {
+      const startIso = `${dStr}T${tStr}:00`;
+      const res = sid
+        ? await window.pywebview.api.update_session(sid, startIso, dur, gid, note)
+        : await window.pywebview.api.add_manual_session(gid, startIso, dur, note);
+      if (res?.ok) {
+        GT.closeModal('sessionEditModal');
+        await GT.reloadState();
+        GT.showToast(sid ? (GT.isDe() ? 'Session aktualisiert' : 'Session updated') : (GT.isDe() ? 'Session hinzugefügt' : 'Session added'));
+      } else {
+        GT.showToast(res?.error || 'Save failed');
+      }
+    } finally {
+      savingSessionModal = false;
+      if (btn) btn.disabled = false;
     }
   };
 
@@ -664,6 +675,7 @@
     }
     const del = e.target.closest('[data-an-del]');
     if (del) {
+      if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
       const raw = (GT.state.sessions || []).find((s) => s.id === del.getAttribute('data-an-del'));
       if (!raw) return;
       if (await GT.confirm(GT.isDe() ? `Session für „${raw.gameTitle}“ (${raw.durationMin} Min.) löschen?` : `Delete session for "${raw.gameTitle}" (${raw.durationMin} min)?`, GT.isDe() ? 'Session löschen' : 'Delete Session', true)) {
@@ -782,7 +794,10 @@
     await GT.reloadState();
     GT.showToast(nextId ? (GT.isDe() ? 'Als Detail-Banner gesetzt!' : 'Set as detail banner!') : (GT.isDe() ? 'Detail-Banner entfernt' : 'Detail banner removed'));
   };
-  document.getElementById('btnLbOpenFolder').onclick = () => activeLightboxItem && window.pywebview.api.open_game_media_folder(activeLightboxItem.gameId);
+  document.getElementById('btnLbOpenFolder').onclick = () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
+    if (activeLightboxItem) window.pywebview.api.open_game_media_folder(activeLightboxItem.gameId);
+  };
   document.getElementById('btnLbDelete').onclick = async () => {
     if (!activeLightboxItem || (GT.guardDemoWrite && GT.guardDemoWrite())) return;
     if (await GT.confirm(GT.isDe() ? 'Diese Screenshot-Kopie aus GameTracker löschen? (Dein Original in Windows bleibt erhalten.)' : 'Delete this screenshot copy from GameTracker? (Your original in Windows remains untouched.)', GT.isDe() ? 'Screenshot löschen' : 'Delete Screenshot', true)) {
@@ -818,6 +833,7 @@
     return (GT.state.games || []).find((g) => g.id !== currentGid && (g.exeNames || []).some((e) => String(e).toLowerCase() === low)) || null;
   }
   async function saveExeModalList() {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const gid = document.getElementById('exeGameSelect').value;
     if (!gid) return;
     await window.pywebview.api.set_game_exes(gid, exeModalList);
@@ -952,6 +968,7 @@
   let applyingScannerLinks = false;
   document.getElementById('btnApplyScannerLinks').onclick = async () => {
     if (applyingScannerLinks) return;
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const links = [];
     document.querySelectorAll('[data-scan-chk]:checked').forEach((chk) => {
       const idx = Number(chk.getAttribute('data-scan-chk'));
@@ -983,6 +1000,7 @@
 
   /* ---------- WLAN QR Sync ---------- */
   async function openLanSyncModal() {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     GT.openModal('lanSyncModal');
     const qrBox = document.getElementById('lanQrBox');
     const urlBox = document.getElementById('lanUrlBox');
@@ -1455,6 +1473,7 @@
   const btnStopHltb = document.getElementById('btnStopHltbBatch');
   if (btnStartHltb) {
     btnStartHltb.onclick = async () => {
+      if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
       const res = await window.pywebview.api.start_hltb_batch();
       if (res?.alreadyComplete) {
         GT.showToast(GT.isDe() ? 'Alle Spiele haben bereits eine HLTB-Schätzung!' : 'All games already have an estimated length!');
@@ -1494,6 +1513,7 @@
     };
   }
   document.getElementById('btnSaveRawgKey').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     await window.pywebview.api.update_app_prefs({ rawgKey: document.getElementById('setRawgKey').value.trim() });
     await GT.reloadState();
     GT.showToast('RAWG API key saved');
@@ -1513,7 +1533,7 @@
 
   document.getElementById('setSoundEnabled').addEventListener('change', async (e) => {
     GT.state.soundEnabled = e.target.checked;
-    await window.pywebview.api.update_app_prefs({ soundEnabled: GT.state.soundEnabled });
+    if (!GT.demoMode) await window.pywebview.api.update_app_prefs({ soundEnabled: GT.state.soundEnabled });
     if (GT.syncCasinoControlsFromState) GT.syncCasinoControlsFromState();
     flashSavedBadge();
   });
@@ -1521,6 +1541,7 @@
   document.getElementById('customLauncherChips').addEventListener('click', async (e) => {
     const rm = e.target.closest('[data-rm-launcher]');
     if (!rm) return;
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const next = [...(GT.state.customLaunchers || [])];
     next.splice(Number(rm.getAttribute('data-rm-launcher')), 1);
     GT.state.customLaunchers = next;
@@ -1529,6 +1550,7 @@
     flashSavedBadge();
   });
   const addCustomLauncher = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const inp = document.getElementById('newCustomLauncherInput');
     const v = inp.value.trim();
     if (!v) return;
@@ -1570,6 +1592,7 @@
     if (e.key === 'Enter') { e.preventDefault(); addIgnProc(); }
   });
   document.getElementById('btnClearCoverCache').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const msg = GT.isDe()
       ? 'Alle lokal zwischengespeicherten Cover-Bilder entfernen? (Online-Cover-URLs bleiben unverändert.)'
       : 'Remove all locally cached cover images? (Your online cover URLs remain untouched.)';
@@ -1614,6 +1637,7 @@
   };
 
   document.getElementById('btnApplyStorageLocation').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const mode = document.querySelector('input[name="dsStorageMode"]:checked')?.value || 'standard';
     const custom = document.getElementById('dsCustomStorageDir').value.trim();
     const copy = document.getElementById('dsCopyOnSwitch').checked;
@@ -1636,6 +1660,7 @@
   };
 
   document.getElementById('btnCleanupBackupsNow').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     await saveDesktopSettingsFromUI();
     const res = await window.pywebview.api.cleanup_backups();
     if (res?.ok) {
@@ -1650,6 +1675,7 @@
   document.getElementById('dsBackupList').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-restore-bk]');
     if (!b || restoringBackup) return;
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const fname = b.getAttribute('data-restore-bk');
     const de = GT.isDe();
     if (!await GT.confirm(de ? `Backup „${fname}“ wiederherstellen?\n\nVorher wird automatisch ein Sicherheits-Backup deiner aktuellen Daten erstellt.` : `Restore backup "${fname}"?\n\nA safety backup of your current data will be created automatically first.`, de ? 'Backup wiederherstellen' : 'Restore Backup')) return;
@@ -1673,6 +1699,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   document.getElementById('btnStartBatchFetch').onclick = async () => {
     if (GT.batchRunning) return;
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const targets = (GT.state.games || []).filter((g) => !g.cover || !g.genres?.length || !g.releaseDate);
     if (!targets.length) { GT.showToast('All games already have complete metadata!'); return; }
     GT.batchRunning = true;
@@ -1748,9 +1775,14 @@
       document.getElementById('btnStartBatchFetch').disabled = false;
       document.getElementById('btnStopBatchFetch').style.display = 'none';
     }
-    document.getElementById('batchProgressText').textContent = `Done: ${updated} games updated.`;
+    const de = GT.isDe();
+    document.getElementById('batchProgressText').textContent = abortedOffline
+      ? (de ? `Abgebrochen (Offline): ${updated} Spiele aktualisiert.` : `Stopped (offline): ${updated} games updated.`)
+      : (de ? `Fertig: ${updated} Spiele aktualisiert.` : `Done: ${updated} games updated.`);
     await GT.reloadState();
-    GT.showToast(`Batch complete: ${updated} games updated`);
+    GT.showToast(abortedOffline
+      ? (de ? `Metadaten-Batch abgebrochen (Offline) – ${updated} Spiele aktualisiert` : `Metadata batch stopped (offline) – ${updated} games updated`)
+      : (de ? `Metadaten-Batch fertig: ${updated} Spiele aktualisiert` : `Batch complete: ${updated} games updated`));
   };
   document.getElementById('btnStopBatchFetch').onclick = () => { GT.batchRunning = false; };
 
@@ -1774,6 +1806,7 @@
     if (h) renderHealthBox(h);
   };
   document.getElementById('btnCleanHealthIssues').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const res = await window.pywebview.api.cleanup_health_issues();
     if (res?.ok) {
       renderHealthBox(res.health);
@@ -1784,6 +1817,7 @@
   };
 
   document.getElementById('btnResetDatabase').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const ok1 = await GT.confirm(GT.isDe() ? `WARNUNG: Alle ${GT.state.games.length} Spiele, GOTY-Listen und Sessions werden gelöscht (vorher wird automatisch ein pre_reset-Backup erstellt). Fortfahren?` : `WARNING: All ${GT.state.games.length} games, GOTY lists, and sessions will be cleared (a pre_reset backup is created first). Continue?`, GT.isDe() ? 'Datenbank zurücksetzen' : 'Reset Database', true);
     if (!ok1) return;
     const typed = await GT.prompt(GT.isDe() ? 'Tippe RESET zur endgültigen Bestätigung ein:' : 'Type RESET to confirm:', '', GT.isDe() ? 'Letzte Bestätigung' : 'Final Confirmation');
@@ -1874,9 +1908,6 @@
       const topDot = document.getElementById('topLiveDot');
       const topTxt = document.getElementById('topLiveText');
       const menuLbl = document.getElementById('btnSetToggleTrack');
-      const sbDot = document.getElementById('sbDot');
-      const sbTxt = document.getElementById('sbTrackerTxt');
-      const sbShots = document.getElementById('sbShots');
       const topShotsPill = document.getElementById('topShotsPill');
       const topShotsTxt = document.getElementById('topShotsText');
       const sbBk = document.getElementById('sbBackups');
@@ -1886,41 +1917,31 @@
       const minM = st.minSessionMinutes ?? 2;
       if (st.manualTimer) {
         const dStr = GT.fmtDurationHMS(st.manualTimer.elapsedSec);
-        topPill.className = 'timer'; topDot.className = 'dot timer'; if (sbDot) sbDot.className = 'dot timer';
+        topPill.className = 'timer'; topDot.className = 'dot timer';
         topTxt.textContent = `⏱️ Timer: ${st.manualTimer.gameTitle} · ${dStr}`;
-        if (sbTxt) sbTxt.textContent = `Timer: ${st.manualTimer.gameTitle}`;
         sbSess.textContent = `⏱️ ${dStr}`; sbSess.style.display = 'inline-flex';
       } else if (st.paused) {
         const de = GT.isDe();
-        topPill.className = 'paused'; topDot.className = 'dot paused'; if (sbDot) sbDot.className = 'dot paused';
+        topPill.className = 'paused'; topDot.className = 'dot paused';
         topTxt.textContent = de ? 'Auto-Tracker pausiert' : 'Auto-Tracker paused';
-        if (sbTxt) sbTxt.textContent = de ? 'Tracker: Pausiert' : 'Tracker: Paused';
         if (menuLbl) menuLbl.textContent = GT.t('dd_resume_tracking');
         sbSess.style.display = 'none';
       } else if (st.activeSession) {
         const s = st.activeSession, dStr = GT.fmtDurationHMS(s.elapsedSec);
-        topPill.className = 'live'; topDot.className = 'dot live'; if (sbDot) sbDot.className = 'dot live';
+        topPill.className = 'live'; topDot.className = 'dot live';
         topTxt.textContent = `LIVE: ${s.gameTitle} · ${dStr} · ${s.exeName}`;
-        if (sbTxt) sbTxt.textContent = `Tracker: LIVE (${s.gameTitle})`;
         if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
         sbSess.textContent = `⏱️ Session: ${dStr}`; sbSess.style.display = 'inline-flex';
       } else {
         const de = GT.isDe();
-        topPill.className = ''; topDot.className = 'dot'; if (sbDot) sbDot.className = 'dot live';
+        topPill.className = ''; topDot.className = 'dot';
         topTxt.textContent = de ? `Tracker bereit · ${st.trackedGamesCount} Spiele (≥ ${minM} Min.)` : `Tracker ready · ${st.trackedGamesCount} games (≥ ${minM} min)`;
-        if (sbTxt) sbTxt.textContent = de ? `Tracker: Aktiv (${st.trackedGamesCount} Spiele)` : `Tracker: Active (${st.trackedGamesCount} games)`;
         if (menuLbl) menuLbl.textContent = GT.t('dd_pause_tracking');
         sbSess.style.display = 'none';
       }
 
       const shEn = st.screenshots?.enabled !== false;
       const hasLiveSess = Boolean(st.manualTimer || st.activeSession);
-      if (sbShots) {
-        const de = GT.isDe();
-        sbShots.textContent = !shEn
-          ? (de ? '📸 Win+Shift+S: Aus' : '📸 Win+Shift+S: Off')
-          : (st.screenshots?.active ? (de ? '📸 Win+Shift+S: Bereit' : '📸 Win+Shift+S: Ready') : (de ? '📸 Win+Shift+S: Kein Ordner' : '📸 Win+Shift+S: No Folder'));
-      }
       if (topShotsPill && topShotsTxt) {
         topShotsPill.classList.remove('shots-off', 'shots-on', 'shots-live');
         if (!shEn) {
@@ -1995,7 +2016,7 @@
     const demoBlockedActions = new Set([
       'manual-backup', 'export-web-json', 'import-web-json', 'export-csv',
       'export-html', 'export-media-zip', 'cache-all-covers', 'open-lan-sync',
-      'open-scanner', 'open-exe-modal', 'toggle-tracking',
+      'open-scanner', 'open-exe-modal', 'toggle-tracking', 'open-media-dir',
     ]);
     if (GT.demoMode && demoBlockedActions.has(action)) {
       GT.guardDemoWrite && GT.guardDemoWrite();
@@ -2193,6 +2214,7 @@
   const btnBackfill = document.getElementById('btnBackfillPurchaseDates');
   if (btnBackfill) {
     btnBackfill.onclick = async () => {
+      if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
       const prev = await window.pywebview?.api?.preview_backfill_purchase_dates?.();
       if (!prev?.ok) { GT.showToast('Preview failed'); return; }
       const de = GT.isDe();

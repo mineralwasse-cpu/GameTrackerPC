@@ -1036,7 +1036,7 @@
       opt_bg_center: 'Zentriertes Emblem',
       opt_bg_off: 'Aus',
       set_bg_logo_op_lbl: 'Emblem-Intensität',
-      set_bg_logo_op_desc: 'Sichtbarkeit des Hintergrund-Logos live anpassen (0 % – 20 %).',
+      set_bg_logo_op_desc: 'Sichtbarkeit des Hintergrund-Logos live anpassen (0 % – 40 %).',
       set_bg_glass_lbl: 'Glas-Look-Intensität',
       set_bg_glass_desc: 'Transparenz & Milchglas-Blur der Karten stufenlos live anpassen (0 % = Deckend, 100 % = Starker Glas-Look).',
       set_dyn_cover_lbl: 'Dynamische Cover-Farbe im Detail-Panel',
@@ -1179,7 +1179,28 @@
   const CHANGELOG_HTML = {
     en: `
       <div class="readme-doc">
-                                                                                                                                        <div class="changelog-entry">
+        <div class="changelog-entry">
+          <h4>v8.3.4 — Full Stability, Database &amp; Build Hardening Audit (20 Fixes)</h4>
+          <ul>
+            <li><strong>Database &amp; Storage Hardening:</strong> Fixed misplaced <code>bgGlassCards</code> fallback overriding <code>bgGlassIntensity</code> in <code>update_desktop_settings()</code>; guarded <code>load()</code> against corrupt non-object JSON roots (e.g. <code>[]</code>) so stale RAM state never leaks across storage switches; added pre-migration target DB backup, atomic copy, and stale <code>portable.flag</code> cleanup on storage migration; enforced <code>allow_nan=False</code> in Media-ZIP exports; and improved German CSV exports for Excel (decimal comma + <code>∞</code>).</li>
+            <li><strong>Demo Mode &amp; Background Safety:</strong> Enabling Demo Mode now automatically stops running HLTB batches and Wi-Fi LAN-Sync servers, blocks <code>open_game_media_folder()</code> folder creation, prevents window-geometry writes while in Demo Mode, aligns demo <code>hltbData</code> keys &amp; <code>#Tags</code>, and adds frontend demo guards across all mutating settings/modals.</li>
+            <li><strong>Tracker, Screenshots, Scanner &amp; Window Lifecycle:</strong> Fixed shutdown race and orphaned session prevention for deleted games in <code>ProcessTracker</code>; switched Screenshot <code>move</code> mode to copy-then-verify-then-unlink with Pillow/size validation (zero original screenshot loss); tightened PC scanner filters (no Twitch→itch.io false positives or <code>Observer.exe</code> exclusions); added async quit for the frameless <code>✕</code> button, single-write maximized geometry saving, and pywebview 5/6 <code>FileDialog</code> compatibility + safe dependency upper bounds in <code>requirements.txt</code>.</li>
+            <li><strong>UI Reliability:</strong> Fixed non-locking <code>savingGameModal</code> double-click guard and <code>dpNotesDirty</code> reset on Edit save, added in-flight lock to Session Save, fixed Battle Royale inter-round click race and Demo <code>completedAt</code> cleanup, surfaced offline aborts in Metadata Batch Fetch, removed dead status-bar DOM lookups, and fixed the German Emblem Opacity slider label (0–40%).</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.3.3 — Automated Release Build &amp; App Icon Spec Fix</h4>
+          <ul>
+            <li><strong>Repaired PyInstaller Spec &amp; Multi-Size Icon:</strong> Rebuilt <code>GameTracker.spec</code> with <code>web;web</code> assets, <code>collect_all</code> hooks for <code>webview</code> and <code>howlongtobeatpy</code>, required hidden imports (<code>pystray._win32</code>, <code>qrcode.image.svg</code>), windowed mode (<code>console=False</code>), and refreshed multi-resolution <code>web/icon.ico</code>.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.3.2 — Automated GitHub Release Workflow Baseline</h4>
+          <ul>
+            <li><strong>GitHub Actions Release Pipeline:</strong> Switched binary distribution to automated Windows builds producing portable <code>GameTracker.exe</code>, clean source archives, and verifiable <code>SHA256SUMS.txt</code> checksums.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v8.3.1 — HLTB Tooltip Fix, GPU Glass Performance &amp; Demo Polish</h4>
           <ul>
             <li><strong>HLTB Progress Bar Tooltip Fixed:</strong> Removed <code>pointer-events: none</code> on <code>.card-hltb-bar</code>, added a comfortable 10 px hover hit-zone with subtle 4 px hover feedback, stopped showing a fake 2% bar on 0 h unplayed games, and displayed true uncapped percentages (e.g. 145%) in the tooltip.</li>
@@ -1373,7 +1394,28 @@
     `,
     de: `
       <div class="readme-doc">
-                                                                                                                                        <div class="changelog-entry">
+        <div class="changelog-entry">
+          <h4>v8.3.4 — Komplett-Audit für Datenbank-, Tracker-, Demo- &amp; Build-Stabilität (20 Fixes)</h4>
+          <ul>
+            <li><strong>Datenbank- &amp; Speicher-Härtung:</strong> Falsch eingerücktes <code>elif bgGlassCards</code> in <code>update_desktop_settings()</code> behoben (überschrieb zuvor die Glas-Stärke); <code>load()</code> gegen ungültige Nicht-Objekt-JSON-Wurzeln (z. B. <code>[]</code>) abgesichert; Speicherort-Wechsel um Ziel-DB-Sicherheitskopie, atomares Kopieren und Bereinigung alter <code>portable.flag</code> erweitert; <code>allow_nan=False</code> im Media-ZIP-Export ergänzt; und deutschen CSV-Export für Excel verbessert (Dezimalkomma + <code>∞</code>).</li>
+            <li><strong>Demo-Modus &amp; Hintergrund-Schutz:</strong> Aktivieren des Demo-Modus stoppt laufende HLTB-Batches und WLAN-Sync-Server automatisch, sperrt <code>open_game_media_folder()</code> gegen Ordner-Anlage, verhindert Fenstergeometrie-Writes im Demo-Modus, gleicht Demo-<code>hltbData</code>-Schlüssel &amp; <code>#Tags</code> an das Produktionsschema an und ergänzt direkte UI-Demo-Guards an allen schreibenden Einstellungen/Modals.</li>
+            <li><strong>Tracker, Screenshots, Scanner &amp; Fenster-Steuerung:</strong> Shutdown-Race und verwaiste Sessions bei gelöschten Spielen im <code>ProcessTracker</code> behoben; Screenshot-<code>move</code>-Modus auf sicheres Kopieren + DB-Prüfung + anschließendes Löschen inkl. Pillow-/Größenprüfung umgestellt (kein Original-Verlust); PC-Scanner-Filter präzisiert (kein Twitch→itch.io-Fehltreffer, kein Herausfiltern von <code>Observer.exe</code>); asynchrones Beenden für den Frameless-<code>✕</code>-Button, Einzel-Write für maximierte Fenstergeometrie sowie pywebview-5/6-<code>FileDialog</code>-Kompatibilität und sichere Versionsgrenzen in <code>requirements.txt</code> ergänzt.</li>
+            <li><strong>UI-Feinschliff:</strong> Doppelklick-Sperre <code>savingGameModal</code> &amp; <code>dpNotesDirty</code>-Reset beim Speichern im Editor repariert, Doppelklick-Schutz für den Session-Editor ergänzt, Battle-Royale-Klick-Race zwischen Auto-Runden &amp; Demo-<code>completedAt</code>-Bereinigung behoben, Offline-Abbruch im Metadaten-Batch-Fetch korrekt angezeigt, tote Statusbar-Selektoren bereinigt und deutschen Regler-Text (0 % – 40 %) korrigiert.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.3.3 — Automatischer Release-Build &amp; App-Icon-Spec-Fix</h4>
+          <ul>
+            <li><strong>PyInstaller-Spec &amp; Multi-Size-Icon repariert:</strong> <code>GameTracker.spec</code> mit <code>web;web</code>-Assets, <code>collect_all</code> für <code>webview</code> und <code>howlongtobeatpy</code>, allen nötigen Hidden Imports (<code>pystray._win32</code>, <code>qrcode.image.svg</code>), Fenster-Modus (<code>console=False</code>) und neu erzeugtem Multi-Size-<code>web/icon.ico</code> aktualisiert.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
+          <h4>v8.3.2 — Automatisierter GitHub-Release-Workflow</h4>
+          <ul>
+            <li><strong>GitHub-Actions-Release-Pipeline:</strong> Verteilung auf automatisierte Windows-Builds mit portabler <code>GameTracker.exe</code>, sauberem Quellcode-Archiv und <code>SHA256SUMS.txt</code>-Prüfsummen umgestellt.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v8.3.1 — HLTB-Tooltip-Fix, GPU-Glas-Performance &amp; Demo-Feinschliff</h4>
           <ul>
             <li><strong>HLTB-Fortschrittsbalken-Tooltip repariert:</strong> <code>pointer-events: none</code> von <code>.card-hltb-bar</code> entfernt, angenehme 10-px-Hover-Zone mit leichtem 4-px-Hover-Feedback ergänzt, falschen 2-%-Strich bei ungespielten 0-h-Spielen entfernt und echte Prozentwerte über 100 % (z. B. 145 %) im Tooltip angezeigt.</li>

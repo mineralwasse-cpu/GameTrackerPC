@@ -38,7 +38,11 @@ HELPER_EXE_KEYWORDS = (
     "bootstrap",
     "config",
     "benchmark",
-    "server",
+    "gameserver",
+    "_server",
+    "-server",
+    "dedicatedserver",
+    "crashserver",
     "dedicated",
     "cleanup",
     "activation",
@@ -94,7 +98,7 @@ def _pick_best_exes_in_dir(game_dir: Path, game_title: str, max_depth: int = 3) 
                     low = name.lower()
                     if low in seen:
                         continue
-                    if any(k in low for k in HELPER_EXE_KEYWORDS):
+                    if low == "server.exe" or any(k in low for k in HELPER_EXE_KEYWORDS):
                         continue
                     seen.add(low)
                     sz = entry.stat().st_size
@@ -326,7 +330,7 @@ def _scan_registry_launchers() -> List[Dict[str, Any]]:
                                 launcher = "Rockstar"
                             elif "amazon games" in pub_low:
                                 launcher = "Amazon Games"
-                            elif "itch" in pub_low:
+                            elif "itch.io" in pub_low or pub_low == "itch" or "itch corp" in pub_low:
                                 launcher = "itch.io"
 
                             if not launcher:

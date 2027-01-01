@@ -25,7 +25,15 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "8.3.1 (Rado Glass Edition)"
+APP_VERSION = "8.3.4 (Rado Glass Edition)"
+
+
+def _wv_dialog(kind: str) -> Any:
+    """Compatible with both pywebview 5.x (*_DIALOG) and 6.x (FileDialog.*)."""
+    fd = getattr(webview, "FileDialog", None)
+    if fd is not None and hasattr(fd, kind):
+        return getattr(fd, kind)
+    return getattr(webview, f"{kind}_DIALOG", None)
 
 
 class DesktopAPI:
@@ -72,6 +80,17 @@ class DesktopAPI:
     def set_demo_mode(self, enabled: bool) -> Dict[str, Any]:
         """Toggles RAM-only Demo Mode write-protection lock. Never persisted to disk."""
         self._demo_mode = bool(enabled)
+        if self._demo_mode:
+            try:
+                self.hltb_batch.stop()
+            except Exception:
+                pass
+            try:
+                self.lan_sync.stop()
+            except Exception:
+                pass
+        if self._win_ctrl and hasattr(self._win_ctrl, "set_demo_mode"):
+            self._win_ctrl.set_demo_mode(self._demo_mode)
         return {"ok": True, "demoMode": self._demo_mode}
 
     def upsert_game(self, game_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -129,8 +148,6 @@ class DesktopAPI:
         return self.hltb_batch.get_status()
 
     def stop_hltb_batch(self) -> Dict[str, Any]:
-        if self._demo_mode:
-            return self._demo_blocked()
         return self.hltb_batch.stop()
 
     def patch_game(self, game_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
@@ -498,7 +515,7 @@ class DesktopAPI:
         payload = self.storage.build_web_export_payload(exclude_key=bool(exclude_key))
         today = datetime.now().strftime("%Y-%m-%d")
         result = self._window.create_file_dialog(
-            webview.SAVE_DIALOG,
+            _wv_dialog("SAVE"),
             directory=str(self.storage.get_backup_dir()),
             save_filename=f"gametracker_web_{today}.json",
             file_types=("JSON Files (*.json)",),
@@ -523,7 +540,7 @@ class DesktopAPI:
         if not self._window:
             return {"ok": False, "error": "No window"}
         result = self._window.create_file_dialog(
-            webview.OPEN_DIALOG,
+            _wv_dialog("OPEN"),
             directory=str(self.storage.get_backup_dir()),
             allow_multiple=False,
             file_types=("JSON Files (*.json)",),
@@ -549,7 +566,7 @@ class DesktopAPI:
             return {"ok": False, "error": "No window"}
         today = datetime.now().strftime("%Y-%m-%d")
         result = self._window.create_file_dialog(
-            webview.SAVE_DIALOG,
+            _wv_dialog("SAVE"),
             directory=str(self.storage.get_backup_dir()),
             save_filename=f"gametracker_library_{today}.csv",
             file_types=("CSV Files (*.csv)",),
@@ -566,7 +583,7 @@ class DesktopAPI:
             return {"ok": False, "error": "No window"}
         today = datetime.now().strftime("%Y-%m-%d")
         result = self._window.create_file_dialog(
-            webview.SAVE_DIALOG,
+            _wv_dialog("SAVE"),
             directory=str(self.storage.get_backup_dir()),
             save_filename=f"gametracker_showcase_{today}.html",
             file_types=("HTML Files (*.html)",),
@@ -583,7 +600,7 @@ class DesktopAPI:
             return {"ok": False, "error": "No window"}
         today = datetime.now().strftime("%Y-%m-%d")
         result = self._window.create_file_dialog(
-            webview.SAVE_DIALOG,
+            _wv_dialog("SAVE"),
             directory=str(self.storage.get_backup_dir()),
             save_filename=f"gametracker_media_bundle_{today}.zip",
             file_types=("ZIP Archives (*.zip)",),
@@ -614,7 +631,7 @@ class DesktopAPI:
         if not _validate_image_bytes(raw):
             return {"ok": False, "error": "Data is not a valid PNG image"}
         result = self._window.create_file_dialog(
-            webview.SAVE_DIALOG,
+            _wv_dialog("SAVE"),
             directory=str(self.storage.get_backup_dir()),
             save_filename=f"GameTracker_Wrapped_{safe_year}.png",
             file_types=("PNG Image (*.png)",),
@@ -634,8 +651,6 @@ class DesktopAPI:
         return self.lan_sync.start(exclude_key=bool(exclude_key))
 
     def stop_lan_sync(self) -> Dict[str, Any]:
-        if self._demo_mode:
-            return self._demo_blocked()
         return self.lan_sync.stop()
 
     # -------- Folders, URLs, Info & Quit --------
@@ -643,7 +658,7 @@ class DesktopAPI:
         if not self._window:
             return {"ok": False}
         start_dir = initial_dir if initial_dir and Path(initial_dir).exists() else str(self.storage.data_dir)
-        res = self._window.create_file_dialog(webview.FOLDER_DIALOG, directory=start_dir)
+        res = self._window.create_file_dialog(_wv_dialog("FOLDER"), directory=start_dir)
         if not res:
             return {"ok": False, "cancelled": True}
         chosen = res if isinstance(res, str) else res[0]
@@ -659,6 +674,8 @@ class DesktopAPI:
         return {"ok": True, "path": str(bdir)}
 
     def open_game_media_folder(self, game_id: Optional[str] = None) -> Dict[str, Any]:
+        if self._demo_mode:
+            return self._demo_blocked()
         target = (
             self.storage.get_game_media_dir(game_id, create=True)
             if game_id and game_id != "all"
@@ -695,7 +712,7 @@ class DesktopAPI:
             return {"ok": False, "error": "Window not attached"}
         try:
             res = self._window.create_file_dialog(
-                webview.OPEN_DIALOG,
+                _wv_dialog("OPEN"),
                 allow_multiple=False,
                 file_types=("Images (*.png;*.jpg;*.jpeg;*.webp)", "All files (*.*)"),
             )
@@ -728,7 +745,7 @@ class DesktopAPI:
             return {"ok": False, "error": "Window not attached"}
         try:
             res = self._window.create_file_dialog(
-                webview.OPEN_DIALOG,
+                _wv_dialog("OPEN"),
                 allow_multiple=True,
                 file_types=("Images (*.png;*.jpg;*.jpeg;*.webp)", "All files (*.*)"),
             )

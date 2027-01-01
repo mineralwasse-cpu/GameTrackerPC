@@ -1,5 +1,17 @@
 # Changelog
 
+## v8.3.4 — Full Stability, Database & Build Hardening Audit (20 Fixes)
+- **Database & Storage Hardening:** Fixed misplaced `elif "bgGlassCards"` overriding `bgGlassIntensity` in `update_desktop_settings()`; hardened `load()` against corrupt non-object JSON roots (e.g. `[]`) so stale RAM state never leaks across storage switches; added pre-migration target DB backup, atomic copy, and stale `portable.flag` cleanup on storage switches; enforced `allow_nan=False` in Media-ZIP exports; and improved German Excel CSV formatting (decimal comma + `∞`).
+- **Demo Mode & Background Safety:** Enabling Demo Mode now automatically stops active HLTB batches and Wi-Fi LAN-Sync servers, blocks `open_game_media_folder()` directory creation, skips window-geometry DB writes in Demo Mode, aligns demo `hltbData` keys & `#Tags` with production, and adds frontend demo write guards across all mutating settings and modals.
+- **Tracker, Screenshots, Scanner & Build Stability:** Closed shutdown race and orphaned session creation for deleted games in `ProcessTracker`; made Screenshot `move` mode copy-first with Pillow/size validation before removing source files; tightened PC scanner filters (no Twitch→itch.io false positives or `Observer.exe` exclusions); added async quit for the frameless `✕` button, single-write maximized geometry saving, 64-bit Win32 clipboard typings, pywebview 5/6 `FileDialog` compatibility, and safe upper version bounds in `requirements.txt`.
+- **UI Reliability:** Fixed non-locking `savingGameModal` double-click guard and `dpNotesDirty` reset on Edit save, added in-flight lock to Session Save, fixed Battle Royale inter-round click race and Demo `completedAt` clearing, surfaced offline aborts in Metadata Batch Fetch, removed dead status-bar DOM lookups, and fixed the German Emblem Opacity slider description (0–40%).
+
+## v8.3.3 — Automated Release Build & App Icon Spec Fix
+- **Repaired PyInstaller Spec & Multi-Size Icon:** Rebuilt `GameTracker.spec` with `web;web` assets, `collect_all` hooks for `webview` and `howlongtobeatpy`, required hidden imports (`pystray._win32`, `qrcode.image.svg`), windowed mode (`console=False`), and refreshed multi-resolution `web/icon.ico`.
+
+## v8.3.2 — Automated GitHub Release Workflow Baseline
+- **GitHub Actions Release Pipeline:** Switched binary distribution to automated Windows builds producing portable `GameTracker.exe`, clean source archives, and verifiable `SHA256SUMS.txt` checksums.
+
 ## v8.3.1 — HLTB Tooltip Fix, GPU Glass Performance & Demo Polish
 - **HLTB Progress Bar Tooltip Fixed:** Removed `pointer-events: none` on `.card-hltb-bar`, added a comfortable 10 px hover hit-zone with subtle 4 px hover feedback, stopped showing a fake 2% bar on 0 h unplayed games, and displayed true uncapped percentages (e.g. 145%) in the tooltip.
 - **GPU & Scroll Performance:** Added a dedicated lightweight `web/logo_glow.png` (160×160) for the blurred Ambilight backdrop (~40× fewer GPU pixels), removed redundant second blurs on Grid rating badges and modal backdrops, cleared remaining blur rules when Glass Look is set to 0%, made the global scroll listener passive, and skipped redundant DOM updates during idle 2s status-bar polls.

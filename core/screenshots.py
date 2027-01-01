@@ -10,7 +10,7 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 from core.logger import logger
-from core.storage import Storage
+from core.storage import Storage, _validate_image_bytes
 from core.tracker import ProcessTracker
 from core.win_utils import get_windows_screenshots_dir
 
@@ -163,6 +163,18 @@ class ScreenshotWatcher:
         if not ready:
             return
 
+        try:
+            src_sz = src_path.stat().st_size
+            if src_sz < 64 or src_sz > 25 * 1024 * 1024:
+                logger.log("Screenshots", f"Skipped screenshot with invalid size ({src_sz} bytes)", "WARN")
+                return
+            if not _validate_image_bytes(src_path.read_bytes()):
+                logger.log("Screenshots", f"Skipped non-image file: {src_path.name}", "WARN")
+                return
+        except OSError as exc:
+            logger.log("Screenshots", f"Could not validate screenshot {src_path.name}: {exc}", "WARN")
+            return
+
         game_id = session["gameId"]
         game_title = session["gameTitle"]
         dest_dir = self.storage.get_game_media_dir(game_id, create=True)
@@ -177,10 +189,7 @@ class ScreenshotWatcher:
         last_exc: Optional[Exception] = None
         for attempt in range(5):
             try:
-                if mode == "move":
-                    shutil.move(str(src_path), str(dest_path))
-                else:
-                    shutil.copy2(str(src_path), str(dest_path))
+                shutil.copy2(str(src_path), str(dest_path))
                 transferred = True
                 break
             except (PermissionError, OSError) as exc:
@@ -188,7 +197,7 @@ class ScreenshotWatcher:
                 time.sleep(0.3 * (attempt + 1))
 
         if not transferred:
-            logger.log("Screenshots", f"Transfer ({mode}) failed: {last_exc}", "WARN")
+            logger.log("Screenshots", f"Copy failed: {last_exc}", "WARN")
             return
 
         entry = {
@@ -206,6 +215,19 @@ class ScreenshotWatcher:
                 pass
             logger.log("Screenshots", f"Skipped screenshot for deleted/missing game {game_id}", "WARN")
             return
+
+        if mode == "move":
+            for attempt in range(3):
+                try:
+                    if src_path.is_file():
+                        src_path.unlink()
+                    break
+                except OSError as exc:
+                    if attempt == 2:
+                        logger.log("Screenshots", f"Copied OK, could not remove source in move mode: {exc}", "WARN")
+                    else:
+                        time.sleep(0.25)
+
         logger.log("Screenshots", f"Captured ({mode}): {game_title} -> {dest_name}")
 
         if self.on_screenshot_saved:

@@ -700,7 +700,9 @@ class Storage:
                 return self.state
             try:
                 raw = _sanitize_nonfinite(json.loads(self.db_path.read_text(encoding="utf-8-sig")))
-                if isinstance(raw, dict):
+                if not isinstance(raw, dict):
+                    raise ValueError(f"Database root must be a JSON object, got {type(raw).__name__}")
+                if True:
                     merged = self._default_state()
                     merged.update(raw)
                     ds = copy.deepcopy(DEFAULT_DESKTOP_SETTINGS)
@@ -902,7 +904,13 @@ class Storage:
                 try:
                     target_db = target_dir / "gametracker_db.json"
                     if self.db_path.exists():
-                        shutil.copy2(self.db_path, target_db)
+                        if target_db.exists():
+                            ts_mig = datetime.now().strftime("%Y%m%d_%H%M%S")
+                            mig_bak = target_dir / f"gametracker_db.pre_migrate_{ts_mig}.json"
+                            shutil.copy2(target_db, mig_bak)
+                        tmp_db = target_dir / f".gametracker_db.migrate.{os.getpid()}.tmp"
+                        shutil.copy2(self.db_path, tmp_db)
+                        os.replace(tmp_db, target_db)
                         copied_files += 1
                     for sub in ("media", "backups"):
                         src_sub = old_dir / sub
@@ -924,6 +932,13 @@ class Storage:
             if clean_mode == "portable":
                 try:
                     portable_flag.write_text("GameTracker Portable Mode\n", encoding="utf-8")
+                except Exception:
+                    pass
+            elif self.storage_mode == "portable" and not same_dir:
+                old_flag = old_dir / "portable.flag"
+                try:
+                    if old_flag.exists():
+                        old_flag.unlink()
                 except Exception:
                     pass
 
@@ -2013,10 +2028,14 @@ class Storage:
                 "Rating (1-10)", f"Price ({cur})", f"{cur}/h", "Primary Genre", "All Genres",
                 "Launcher", "Release", "Last Played", "Completed At", "Notes",
             ])
+            def _fmt_dec(val: float, digits: int = 2) -> str:
+                s = f"{val:.{digits}f}"
+                return s.replace(".", ",") if is_de else s
+
             for g in self.state.get("games", []):
                 price = _game_total_price(g)
                 hours = float(g.get("hours") or 0)
-                eph = "" if price <= 0 else ("inf" if hours <= 0 else f"{price / hours:.2f}")
+                eph = "" if price <= 0 else ("∞" if hours <= 0 else _fmt_dec(price / hours, 2))
                 genres = g.get("genres") or []
                 launchers = sorted({c.get("platform", "Unknown") for c in (g.get("copies") or [])})
                 clean_notes = (g.get("notes") or "").replace("\r\n", " ").replace("\n", " ")
@@ -2025,10 +2044,10 @@ class Storage:
                     _csv_safe_cell(g.get("status", "")),
                     ("Ja" if is_de else "Yes") if g.get("is100Percent") else "",
                     ("Ja" if is_de else "Yes") if g.get("isEndless") else "",
-                    f"{hours:.2f}",
-                    f"{g['estimatedHours']:.1f}" if g.get("estimatedHours") else "",
+                    _fmt_dec(hours, 2),
+                    _fmt_dec(float(g["estimatedHours"]), 1) if g.get("estimatedHours") else "",
                     g.get("rating") if g.get("rating") is not None else "",
-                    f"{price:.2f}",
+                    _fmt_dec(price, 2),
                     eph,
                     _csv_safe_cell(genres[0] if genres else ""),
                     _csv_safe_cell(", ".join(genres)),
@@ -2189,7 +2208,7 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 with zipfile.ZipFile(target_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
                     zf.writestr(
                         "gametracker_db.json",
-                        json.dumps(export_db, ensure_ascii=False, indent=2).encode("utf-8"),
+                        json.dumps(_sanitize_nonfinite(export_db), ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
                     )
                     if self.media_dir.exists():
                         for file_path in self.media_dir.rglob("*"):
@@ -2380,12 +2399,19 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
         with self._lock:
             ds = self.state.setdefault("desktopSettings", copy.deepcopy(DEFAULT_DESKTOP_SETTINGS))
             prev = ds.get("windowState") if isinstance(ds.get("windowState"), dict) else dict(DEFAULT_WINDOW_STATE)
+            sx = _safe_int(x, -99999) if x is not None else -99999
+            sy = _safe_int(y, -99999) if y is not None else -99999
+            sw = _safe_int(width, 0) if width is not None else 0
+            sh = _safe_int(height, 0) if height is not None else 0
             if maximized:
-                next_ws = dict(prev)
-                next_ws["maximized"] = True
+                next_ws = {
+                    "x": sx if sx > -10000 else prev.get("x"),
+                    "y": sy if sy > -10000 else prev.get("y"),
+                    "width": max(1020, sw) if sw >= 500 else prev.get("width", 1440),
+                    "height": max(680, sh) if sh >= 350 else prev.get("height", 900),
+                    "maximized": True,
+                }
             else:
-                sx = _safe_int(x, -99999) if x is not None else -99999
-                sy = _safe_int(y, -99999) if y is not None else -99999
                 next_ws = {
                     "x": sx if sx > -10000 else prev.get("x"),
                     "y": sy if sy > -10000 else prev.get("y"),
@@ -2519,6 +2545,10 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 gi = max(0, min(100, _safe_int(partial["bgGlassIntensity"], int(ds.get("bgGlassIntensity", 40)))))
                 ds["bgGlassIntensity"] = gi
                 ds["bgGlassCards"] = gi > 0
+            elif "bgGlassCards" in partial:
+                gc = bool(partial["bgGlassCards"])
+                ds["bgGlassCards"] = gc
+                ds["bgGlassIntensity"] = 40 if gc else 0
             if "statsCardOrder" in partial and isinstance(partial["statsCardOrder"], list):
                 cleaned_ord = []
                 for cid in partial["statsCardOrder"][:40]:
@@ -2535,10 +2565,6 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     if sk_s in allowed_slots and re.match(r"^[a-z0-9_-]{1,32}$", sv_s):
                         cleaned_icons[sk_s] = sv_s
                 ds["sidebarIcons"] = cleaned_icons
-            elif "bgGlassCards" in partial:
-                gc = bool(partial["bgGlassCards"])
-                ds["bgGlassCards"] = gc
-                ds["bgGlassIntensity"] = 40 if gc else 0
             if "gridZoom" in partial:
                 gz = str(partial["gridZoom"] or "medium").strip().lower()
                 ds["gridZoom"] = gz if gz in ("compact", "medium", "large") else "medium"

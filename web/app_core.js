@@ -1557,6 +1557,7 @@
     document.getElementById('btnDpToday').onclick = () => quickSave({ lastPlayed: todayISO() });
     document.getElementById('btnDpOpenHltb').onclick = () => window.pywebview.api.open_external_url(hltbUrl);
     document.getElementById('btnDpFetchHltb').onclick = async (ev) => {
+      if (GT.guardDemoWrite()) return;
       const btn = ev.currentTarget;
       if (btn.disabled) return;
       btn.disabled = true;
@@ -1610,6 +1611,7 @@
     if (clrBan) clrBan.onclick = async () => { if (GT.guardDemoWrite()) return; await window.pywebview.api.set_game_banner_media(g.id, ''); await reloadState(); };
     const addShotsBtn = document.getElementById('btnDpAddShots');
     if (addShotsBtn) addShotsBtn.onclick = async () => {
+      if (GT.guardDemoWrite()) return;
       const res = await window.pywebview?.api?.pick_media_files_dialog?.(g.id);
       if (res?.ok && res.added > 0) {
         showToast(t('toast_shots_dropped').replace('{n}', String(res.added)));
@@ -1835,6 +1837,7 @@
           const clean = name.trim();
           const customs = [...(GT.state.customLaunchers || [])];
           if (!customs.includes(clean)) {
+            if (GT.guardDemoWrite()) { sel.value = prev; return; }
             customs.push(clean);
             await window.pywebview.api.update_app_prefs({ customLaunchers: customs });
             GT.state.customLaunchers = customs;
@@ -1910,6 +1913,7 @@
   let savingGameModal = false;
   async function saveGameFromModal() {
     if (savingGameModal) return;
+    if (GT.guardDemoWrite()) return;
     const title = document.getElementById('editTitle').value.trim();
     if (!title) { showToast(GT.isDe() ? 'Bitte einen Titel eingeben.' : 'Please enter a title.'); return; }
     const rStr = document.getElementById('editRating').value.trim();
@@ -1957,31 +1961,43 @@
       updatedAt: Date.now()
     };
 
-    let res;
-    const origHoursStr = document.getElementById('editHours')?.dataset?.origHours ?? '';
-    const curHoursStr = document.getElementById('editHours')?.value ?? '';
-    const hoursUnchanged = Boolean(payload.id && origHoursStr !== '' && Math.abs(parseNum(curHoursStr) - parseNum(origHoursStr)) < 0.005);
-    if (GT.guardDemoWrite()) return;
-    if (hoursUnchanged && window.pywebview?.api?.patch_game) {
-      const patchPayload = { ...payload };
-      delete patchPayload.id;
-      delete patchPayload.hours;
-      res = await window.pywebview.api.patch_game(payload.id, patchPayload);
-    } else {
-      res = await window.pywebview.api.upsert_game(payload);
-    }
-    if (res?.ok) {
-      GT.selectedGameId = res.game.id;
-      closeModal('editModal');
-      await reloadState();
-      showToast(t('toast_saved'));
-    } else {
-      showToast(res?.error || 'Save failed');
+    const saveBtn = document.getElementById('btnSaveGame');
+    savingGameModal = true;
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      let res;
+      const origHoursStr = document.getElementById('editHours')?.dataset?.origHours ?? '';
+      const curHoursStr = document.getElementById('editHours')?.value ?? '';
+      const hoursUnchanged = Boolean(payload.id && origHoursStr !== '' && Math.abs(parseNum(curHoursStr) - parseNum(origHoursStr)) < 0.005);
+      if (hoursUnchanged && window.pywebview?.api?.patch_game) {
+        const patchPayload = { ...payload };
+        delete patchPayload.id;
+        delete patchPayload.hours;
+        res = await window.pywebview.api.patch_game(payload.id, patchPayload);
+      } else {
+        res = await window.pywebview.api.upsert_game(payload);
+      }
+      if (res?.ok) {
+        if (dpNotesDirtyGameId === res.game.id) {
+          dpNotesDirty = false;
+          dpNotesDirtyGameId = null;
+        }
+        GT.selectedGameId = res.game.id;
+        closeModal('editModal');
+        await reloadState();
+        showToast(t('toast_saved'));
+      } else {
+        showToast(res?.error || 'Save failed');
+      }
+    } finally {
+      savingGameModal = false;
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
   document.getElementById('editEstimatedHours').addEventListener('input', () => { GT.pendingHltbData = null; });
   document.getElementById('btnFetchHltbSingle').onclick = async () => {
+    if (GT.guardDemoWrite()) return;
     const title = document.getElementById('editTitle').value.trim();
     if (!title) { showToast(GT.isDe() ? 'Bitte zuerst einen Titel eingeben.' : 'Please enter a title first.'); return; }
     const btn = document.getElementById('btnFetchHltbSingle');
@@ -2901,6 +2917,7 @@
   const btnLocalCov = document.getElementById('btnPickLocalCover');
   if (btnLocalCov) {
     btnLocalCov.onclick = async () => {
+      if (GT.guardDemoWrite()) return;
       const res = await window.pywebview?.api?.pick_local_cover_dialog?.('');
       if (res?.ok && res.coverRef) {
         document.getElementById('editCover').value = res.coverRef;
@@ -3436,14 +3453,19 @@
         hours: sp.hours,
         estimatedHours: sp.hltb || null,
         estimatedManual: false,
-        hltbData: sp.hltb ? { main: sp.hltbMain || sp.hltb, extra: sp.hltbExtra || sp.hltb, comp: sp.hltbComp || sp.hltb } : null,
+        hltbData: sp.hltb ? {
+          main: sp.hltbMain || sp.hltb,
+          main_extra: sp.hltbExtra || sp.hltb,
+          completionist: sp.hltbComp || sp.hltb,
+          source: 'HLTB',
+          matchedTitle: sp.title,
+        } : null,
         releaseDate: sp.releaseDate,
         releaseYear: relYear,
         lastPlayed: sp.lastPlayed,
         completedAt: normStatus === 'Completed' ? sp.completedAt : '',
         genres: sp.genres,
-        tags: sp.tags,
-        notes: sp.notes,
+        notes: sp.tags?.length ? `${sp.notes}\n${sp.tags.join(' ')}` : sp.notes,
         cover,
         localCover: '',
         bannerMediaId: idx < 3 && media[0] ? media[0].id : '',

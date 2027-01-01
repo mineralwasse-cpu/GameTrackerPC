@@ -1,4 +1,4 @@
-# GameTracker PC (v8.3.1)
+# GameTracker PC (v8.3.4)
 
 A fast, local-first Windows desktop app for organizing your PC & console game collection across launchers (Steam, PlayStation, Nintendo, Epic Games, GOG, Battle.net, Xbox, and more).
 
@@ -32,7 +32,7 @@ A fast, local-first Windows desktop app for organizing your PC & console game co
 ### Updating Without Losing Data
 1. Close the running app (**`✕`** or **`⏻ Quit`**).
 2. Extract the new version over your existing project folder.
-3. Run **`setup_and_run.bat`** (or rebuild with **`build_exe.bat`**). Your database (`%APPDATA%\GameTrackerPC` or portable `data/`), covers, screenshots, and backups stay completely intact.
+3. Run **`setup_and_run.bat`** (or rebuild with **`build_exe.bat`**). Your database (`%LOCALAPPDATA%\GameTracker` or portable `GameTrackerData\`), covers, screenshots, and backups stay completely intact.
 
 ## License
 MIT License — see [`LICENSE`](LICENSE).

@@ -369,5 +369,128 @@ class RuntimeAndMultiExeTests(unittest.TestCase):
         self.assertTrue(res_ok.get("ok"))
 
 
+    def test_v834_storage_glass_bug_corrupt_root_and_media_zip_nan(self):
+        # 1) bgGlassIntensity + bgGlassCards together must preserve bgGlassIntensity
+        ds = self.storage.update_desktop_settings({"bgGlassIntensity": 75, "bgGlassCards": True})
+        self.assertEqual(ds["bgGlassIntensity"], 75)
+        self.assertTrue(ds["bgGlassCards"])
+        ds_off = self.storage.update_desktop_settings({"bgGlassIntensity": 0, "bgGlassCards": True})
+        self.assertEqual(ds_off["bgGlassIntensity"], 0)
+        self.assertFalse(ds_off["bgGlassCards"])
+        # Legacy bgGlassCards-only payload still works
+        ds_leg = self.storage.update_desktop_settings({"bgGlassCards": True})
+        self.assertEqual(ds_leg["bgGlassIntensity"], 40)
+
+        # 2) Corrupt non-dict JSON root (e.g. "[]") must backup corrupt file and reset state cleanly
+        self.storage.upsert_game({"id": "g_keep_check", "title": "Before Corrupt", "hours": 5.0})
+        self.storage.db_path.write_text("[]", encoding="utf-8")
+        self.storage.load()
+        self.assertEqual(self.storage.state["games"], [])
+        corrupt_copies = list(self.storage.data_dir.glob("gametracker_db.corrupt_*.json"))
+        self.assertGreaterEqual(len(corrupt_copies), 1)
+
+        # 3) export_media_zip sanitizes NaN and succeeds with allow_nan=False
+        self.storage.upsert_game({"id": "g_nan", "title": "NaN Safe", "hours": 2.5})
+        self.storage.state["games"][0]["_exactMinutes"] = float("nan")
+        zpath = Path(self._td.name) / "media_bundle.zip"
+        zres = self.storage.export_media_zip(zpath)
+        self.assertTrue(zres["ok"])
+        import zipfile as _zf
+        with _zf.ZipFile(zpath, "r") as zf:
+            parsed = json.loads(zf.read("gametracker_db.json").decode("utf-8"))
+            self.assertEqual(parsed["games"][0]["_exactMinutes"], 0.0)
+
+    def test_v834_csv_german_decimals_and_infinity_symbol(self):
+        self.storage.update_app_prefs({"lang": "de"})
+        self.storage.upsert_game({
+            "title": "Decimal Test",
+            "status": "Backlog",
+            "hours": 0.0,
+            "estimatedHours": 12.5,
+            "copies": [{"platform": "Steam", "price": 29.99}],
+        })
+        csv_path = Path(self._td.name) / "out_de_dec.csv"
+        cres = self.storage.export_csv(csv_path)
+        self.assertTrue(cres["ok"])
+        csv_txt = csv_path.read_text(encoding="utf-8-sig")
+        self.assertIn(";0,00;12,5;;29,99;∞;", csv_txt)
+        self.assertNotIn(";inf;", csv_txt)
+
+    def test_v834_demo_mode_hardening_and_window_geometry_lock(self):
+        from main import FramelessWindowController
+        class DummyWin:
+            x, y, width, height = 50, 50, 1280, 720
+            def evaluate_js(self, code): pass
+
+        ctrl = FramelessWindowController(self.storage, (100, 100, 1440, 900), False, lambda: None)
+        ctrl.attach(DummyWin())
+        api = DesktopAPI(self.storage, self.tracker, self.screenshots, self.lan_sync, hltb_batch=self.hltb, window_controller=ctrl)
+
+        api.set_demo_mode(True)
+        # open_game_media_folder must be blocked and NOT create a directory
+        mres = api.open_game_media_folder("demo_g_01")
+        self.assertFalse(mres["ok"])
+        self.assertTrue(mres.get("demoBlocked"))
+        self.assertFalse((self.storage.media_dir / "demo_g_01").exists())
+
+        # stop_hltb_batch and stop_lan_sync remain callable to stop background jobs safely
+        self.assertTrue(api.stop_hltb_batch()["ok"])
+        self.assertTrue(api.stop_lan_sync()["ok"])
+
+        # save_geometry_now must NOT write to DB during demo mode
+        ws_before = dict(self.storage.state["desktopSettings"]["windowState"])
+        ctrl.save_geometry_now()
+        self.assertEqual(self.storage.state["desktopSettings"]["windowState"], ws_before)
+        api.set_demo_mode(False)
+        ctrl.cancel_timers()
+
+    def test_v834_tracker_deleted_game_no_orphan_session_and_scanner_filters(self):
+        # 1) Tracker must not create an orphaned session if game was deleted before finalization
+        self.tracker.active_session = {
+            "sessionId": "s_del_1",
+            "gameId": "deleted_game_id",
+            "gameTitle": "Deleted Game",
+            "exeName": "deleted.exe",
+            "startedAt": time.time() - 600,
+            "lastTickMono": time.monotonic(),
+            "lastSavedMono": time.monotonic(),
+            "elapsedSec": 600.0,
+            "savedMinutes": 0.0,
+        }
+        self.tracker._finalize_active_session_locked(create_backup=False, notify=False)
+        self.assertEqual(self.storage.state["sessions"], [])
+
+        # 2) Scanner must not exclude legitimate titles like Observer.exe
+        from core.scanner import _pick_best_exes_in_dir
+        gdir = Path(self._td.name) / "Observer"
+        gdir.mkdir(parents=True, exist_ok=True)
+        (gdir / "Observer.exe").write_bytes(b"MZ" + b"0" * 1024)
+        (gdir / "DedicatedServer.exe").write_bytes(b"MZ" + b"0" * 1024)
+        picked = _pick_best_exes_in_dir(gdir, "Observer")
+        self.assertIn("Observer.exe", picked)
+        self.assertNotIn("DedicatedServer.exe", picked)
+
+    def test_v834_screenshot_move_preserves_source_if_game_missing(self):
+        from PIL import Image
+        src = Path(self._td.name) / "snip_test.png"
+        Image.new("RGB", (32, 32), (46, 230, 166)).save(src, "PNG")
+        self.storage.update_desktop_settings({"screenshotCopyMode": "move"})
+        self.screenshots._copy_when_ready(src, {"gameId": "nonexistent_gid", "gameTitle": "Ghost", "sessionId": "s_1"})
+        # Original file must still exist because DB add_game_media failed
+        self.assertTrue(src.is_file())
+
+    def test_v834_frontend_static_guards(self):
+        core_js = (ROOT / "web" / "app_core.js").read_text(encoding="utf-8")
+        an_js = (ROOT / "web" / "app_analytics.js").read_text(encoding="utf-8")
+        i18n_js = (ROOT / "web" / "i18n.js").read_text(encoding="utf-8")
+        self.assertIn("savingGameModal = true;", core_js)
+        self.assertIn("main_extra: sp.hltbExtra || sp.hltb", core_js)
+        self.assertIn("completionist: sp.hltbComp || sp.hltb", core_js)
+        self.assertIn("savingSessionModal = true;", an_js)
+        self.assertIn("Metadata batch stopped (offline)", an_js)
+        self.assertNotIn("getElementById('sbDot')", an_js)
+        self.assertNotIn("(0 % – 20 %)", i18n_js)
+        self.assertIn("v8.3.4", (ROOT / "web" / "app.html").read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

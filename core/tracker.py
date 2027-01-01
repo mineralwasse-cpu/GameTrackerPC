@@ -455,6 +455,9 @@ class ProcessTracker:
             _today_local_iso(),
             auto_activate_backlog=auto_status,
         )
+        if new_hours is None:
+            logger.log("Tracker", f"Skipped recording session for deleted game: {sess['gameTitle']}", "WARN")
+            return
 
         duration_min = max(1, int(round(total_min)))
         session_entry = {
@@ -496,7 +499,7 @@ class ProcessTracker:
 
                 if running is not None:
                     with self._lock:
-                        if self.paused:
+                        if self._stop_event.is_set() or self.paused:
                             pass
                         elif self.active_session:
                             next_exe, latest_title = self._resolve_active_game_exe(
