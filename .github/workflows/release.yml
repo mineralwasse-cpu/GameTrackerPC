@@ -35,7 +35,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
 
-      - name: Build GameTracker.exe
+      - name: Build GameTracker (--onedir Portable)
         shell: pwsh
         run: |
           if (-not (Test-Path "main.py")) { throw "main.py wurde nicht gefunden." }
@@ -95,7 +95,7 @@ jobs:
           $pyArgs = @(
             "--noconfirm",
             "--clean",
-            "--onefile",
+            "--onedir",
             "--windowed",
             "--noupx",
             "--name", "GameTracker",
@@ -110,16 +110,18 @@ jobs:
 
           python -m PyInstaller @pyArgs
 
-          $exe = "dist\GameTracker.exe"
-          if (-not (Test-Path $exe)) { throw "GameTracker.exe wurde nicht erzeugt." }
+          $exe = "dist\GameTracker\GameTracker.exe"
+          if (-not (Test-Path $exe)) { throw "dist\GameTracker\GameTracker.exe wurde nicht erzeugt." }
+
           New-Item -ItemType Directory -Force -Path "release_assets" | Out-Null
-          Copy-Item $exe -Destination "release_assets\GameTracker.exe" -Force
+          $portableZip = "release_assets\GameTracker-PC-$tag-win64-portable.zip"
+          Compress-Archive -Path "dist\GameTracker" -DestinationPath $portableZip -Force
 
       - name: Create clean Source ZIP
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $zipName = "gametracker-pc-$tag.zip"
+          $zipName = "gametracker-pc-$tag-source.zip"
           $staging = "zip_stage"
           if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
           New-Item -ItemType Directory -Force -Path $staging | Out-Null
@@ -138,18 +140,23 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
-          $zipName = "gametracker-pc-$tag.zip"
-          $exeHash = (Get-FileHash "release_assets\GameTracker.exe" -Algorithm SHA256).Hash.ToLower()
-          $zipHash = (Get-FileHash "release_assets\$zipName" -Algorithm SHA256).Hash.ToLower()
+          $portableName = "GameTracker-PC-$tag-win64-portable.zip"
+          $sourceName   = "gametracker-pc-$tag-source.zip"
+
+          $portableHash = (Get-FileHash "release_assets\$portableName" -Algorithm SHA256).Hash.ToLower()
+          $sourceHash   = (Get-FileHash "release_assets\$sourceName" -Algorithm SHA256).Hash.ToLower()
+          $exeHash      = (Get-FileHash "dist\GameTracker\GameTracker.exe" -Algorithm SHA256).Hash.ToLower()
 
           @(
-            "$exeHash  GameTracker.exe"
-            "$zipHash  $zipName"
+            "$portableHash  $portableName"
+            "$sourceHash  $sourceName"
           ) | Set-Content -Path "release_assets\SHA256SUMS.txt" -Encoding ASCII
 
-          "exe_hash=$exeHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "zip_hash=$zipHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "portable_name=$portableName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "portable_hash=$portableHash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "source_name=$sourceName"     | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "source_hash=$sourceHash"     | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exe_hash=$exeHash"           | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -158,11 +165,12 @@ jobs:
           name: GameTracker PC ${{ github.ref_name }}
           body: |
             Local Windows desktop app for PC and console games.
-            - Portable EXE: GameTracker.exe
-            - Source ZIP: ${{ steps.sums.outputs.zip_name }} (compile yourself via build_exe.bat)
-            - SHA-256 GameTracker.exe: ${{ steps.sums.outputs.exe_hash }}
-            - SHA-256 ${{ steps.sums.outputs.zip_name }}: ${{ steps.sums.outputs.zip_hash }}
+            - **Portable Windows App:** `${{ steps.sums.outputs.portable_name }}` (extract and run `GameTracker\GameTracker.exe`)
+            - **Source Code ZIP:** `${{ steps.sums.outputs.source_name }}` (inspect or compile yourself via `build_exe.bat`)
+            - **SHA-256 Portable ZIP:** `${{ steps.sums.outputs.portable_hash }}`
+            - **SHA-256 `GameTracker.exe` (inside ZIP):** `${{ steps.sums.outputs.exe_hash }}`
+            - **SHA-256 Source ZIP:** `${{ steps.sums.outputs.source_hash }}`
           files: |
-            release_assets/GameTracker.exe
-            release_assets/gametracker-pc-*.zip
+            release_assets/GameTracker-PC-*-win64-portable.zip
+            release_assets/gametracker-pc-*-source.zip
             release_assets/SHA256SUMS.txt
