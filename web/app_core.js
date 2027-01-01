@@ -854,6 +854,10 @@
       } else if (GT.selectedGameId && !(st.games || []).some((g) => g.id === GT.selectedGameId)) {
         GT.selectedGameId = st.games?.[0]?.id || null;
       }
+      if (dpNotesDirtyGameId && !(st.games || []).some((g) => g.id === dpNotesDirtyGameId)) {
+        dpNotesDirty = false;
+        dpNotesDirtyGameId = null;
+      }
       if (!GT._sortRestored) {
         GT._sortRestored = true;
         const ls = st.desktopSettings?.librarySort;
@@ -960,6 +964,21 @@
   function populateLibraryDropdowns(force = false) {
     const launchers = getAllLaunchers();
     const allGenres = [...new Set((GT.state.games || []).flatMap((g) => g.genres || []))].sort((a, b) => a.localeCompare(b));
+    const allTags = [...new Set((GT.state.games || []).flatMap((g) => extractTags(g.notes)))].sort((a, b) => a.localeCompare(b));
+    const tagBar = document.getElementById('libTagBar');
+    if (tagBar) {
+      if (allTags.length) {
+        if (GT.activeTagFilter && !allTags.includes(GT.activeTagFilter)) GT.activeTagFilter = '';
+        tagBar.style.display = 'flex';
+        tagBar.innerHTML = `<span class="small-text muted">#Tags:</span>` +
+          allTags.map((tg) => `<span class="tag-chip ${GT.activeTagFilter === tg ? 'active' : ''}" data-tag-filter="${esc(tg)}">${esc(tg)}</span>`).join('') +
+          (GT.activeTagFilter ? `<button class="small ghost" data-tag-filter="" type="button">✕</button>` : '');
+      } else {
+        tagBar.style.display = 'none';
+        GT.activeTagFilter = '';
+      }
+    }
+
     const sig = `${GT.state.lang}|${launchers.join(',')}|${allGenres.join(',')}`;
     if (!force && sig === lastDropdownSig) return;
     lastDropdownSig = sig;
@@ -986,18 +1005,6 @@
     }
     const dl = document.getElementById('genreDatalist');
     if (dl) dl.innerHTML = allGenres.map((gn) => `<option value="${esc(gn)}">`).join('');
-
-    const allTags = [...new Set((GT.state.games || []).flatMap((g) => extractTags(g.notes)))].sort((a, b) => a.localeCompare(b));
-    const tagBar = document.getElementById('libTagBar');
-    if (allTags.length) {
-      tagBar.style.display = 'flex';
-      tagBar.innerHTML = `<span class="small-text muted">#Tags:</span>` +
-        allTags.map((tg) => `<span class="tag-chip ${GT.activeTagFilter === tg ? 'active' : ''}" data-tag-filter="${esc(tg)}">${esc(tg)}</span>`).join('') +
-        (GT.activeTagFilter ? `<button class="small ghost" data-tag-filter="" type="button">✕</button>` : '');
-    } else {
-      tagBar.style.display = 'none';
-      GT.activeTagFilter = '';
-    }
   }
 
   function getFilteredGames() {
@@ -1725,6 +1732,10 @@
     if (GT.guardDemoWrite()) return;
     const res = await window.pywebview.api.delete_games(ids);
     if (res?.ok) {
+      if (dpNotesDirtyGameId && ids.includes(dpNotesDirtyGameId)) {
+        dpNotesDirty = false;
+        dpNotesDirtyGameId = null;
+      }
       GT.selectedIds.clear();
       await reloadState();
       showToast(GT.isDe() ? `${res.deletedCount} Spiel(e) gelöscht` : `Deleted ${res.deletedCount} game(s)`, res.undoToken);
@@ -3561,6 +3572,7 @@
         GT.selectedIds.clear();
         activeUndoToken = null;
         _realSelectedGameBeforeDemo = GT.selectedGameId;
+        if (GT.resetCasinoSession) GT.resetCasinoSession();
 
         await window.pywebview?.api?.set_demo_mode?.(true);
 
@@ -3588,6 +3600,7 @@
         GT.multiSelectMode = false;
         GT.selectedIds.clear();
         activeUndoToken = null;
+        if (GT.resetCasinoSession) GT.resetCasinoSession();
         GT.demoMode = false;
 
         await window.pywebview?.api?.set_demo_mode?.(false);

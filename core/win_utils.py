@@ -2,7 +2,6 @@ import ctypes
 import io
 import os
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -113,12 +112,9 @@ def open_in_explorer(path: Path) -> None:
         if hasattr(os, "startfile"):
             os.startfile(target)
         else:
-            subprocess.Popen(["explorer", target])
-    except Exception:
-        try:
-            subprocess.Popen(["explorer", target])
-        except Exception as exc:
-            logger.log("WinUtils", f"Could not open explorer for {target}: {exc}", "WARN")
+            webbrowser.open(Path(target).resolve().as_uri())
+    except Exception as exc:
+        logger.log("WinUtils", f"Could not open explorer for {target}: {exc}", "WARN")
 
 
 def open_external_url(url: str) -> bool:
@@ -474,7 +470,7 @@ def set_window_rounded_corners(hwnd: int, rounded: bool = True) -> None:
 
 
 def bring_window_to_front(title: str) -> bool:
-    """Reliably restores and brings our own Windows top-level window to the foreground."""
+    """Restores and brings our own Windows top-level window to the foreground."""
     if sys.platform != "win32":
         return False
     try:
@@ -482,7 +478,6 @@ def bring_window_to_front(title: str) -> bool:
         if not hwnd:
             return False
         user32 = ctypes.windll.user32
-        kernel32 = ctypes.windll.kernel32
         user32.IsIconic.argtypes = [wintypes.HWND]
         user32.IsIconic.restype = wintypes.BOOL
         user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -491,32 +486,13 @@ def bring_window_to_front(title: str) -> bool:
         user32.SetForegroundWindow.restype = wintypes.BOOL
         user32.BringWindowToTop.argtypes = [wintypes.HWND]
         user32.BringWindowToTop.restype = wintypes.BOOL
-        user32.GetForegroundWindow.argtypes = []
-        user32.GetForegroundWindow.restype = wintypes.HWND
-        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
-        user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
-        user32.AttachThreadInput.restype = wintypes.BOOL
-        kernel32.GetCurrentThreadId.argtypes = []
-        kernel32.GetCurrentThreadId.restype = wintypes.DWORD
 
         SW_RESTORE = 9
         SW_SHOW = 5
         h_win = wintypes.HWND(hwnd)
         user32.ShowWindow(h_win, SW_RESTORE if user32.IsIconic(h_win) else SW_SHOW)
-        if not user32.SetForegroundWindow(h_win):
-            fg = user32.GetForegroundWindow()
-            fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
-            cur_tid = kernel32.GetCurrentThreadId()
-            attached = False
-            if fg_tid and fg_tid != cur_tid:
-                attached = bool(user32.AttachThreadInput(fg_tid, cur_tid, True))
-            try:
-                user32.BringWindowToTop(h_win)
-                user32.SetForegroundWindow(h_win)
-            finally:
-                if attached:
-                    user32.AttachThreadInput(fg_tid, cur_tid, False)
+        user32.BringWindowToTop(h_win)
+        user32.SetForegroundWindow(h_win)
         return True
     except Exception:
         pass

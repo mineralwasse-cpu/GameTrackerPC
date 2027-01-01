@@ -409,6 +409,7 @@ def main() -> None:
 
     storage = Storage()
     quitting = {"flag": False}
+    quit_lock = threading.Lock()
 
     def _get_lang() -> str:
         with storage._lock:
@@ -497,9 +498,10 @@ def main() -> None:
         single_instance.release()
 
     def quit_app() -> None:
-        if quitting["flag"]:
-            return
-        quitting["flag"] = True
+        with quit_lock:
+            if quitting["flag"]:
+                return
+            quitting["flag"] = True
         ctrl = ctrl_ref["ctrl"]
         if ctrl:
             ctrl.save_geometry_now()
@@ -594,13 +596,17 @@ def main() -> None:
     api.attach_window(window)
 
     def on_closing() -> bool:
-        if quitting["flag"]:
-            return True
+        with quit_lock:
+            if quitting["flag"]:
+                return True
         win_ctrl.save_geometry_now()
         if _get_ds_snap().get("minimizeToTrayOnClose", False):
             window.hide()
             return False
-        quitting["flag"] = True
+        with quit_lock:
+            if quitting["flag"]:
+                return True
+            quitting["flag"] = True
         _shutdown_services()
         return True
 
@@ -624,8 +630,12 @@ def main() -> None:
     try:
         webview.start(debug=False)
     finally:
-        if not quitting["flag"]:
-            quitting["flag"] = True
+        need_shutdown = False
+        with quit_lock:
+            if not quitting["flag"]:
+                quitting["flag"] = True
+                need_shutdown = True
+        if need_shutdown:
             _shutdown_services()
         else:
             lan_sync.stop()

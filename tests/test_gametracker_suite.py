@@ -490,7 +490,66 @@ class RuntimeAndMultiExeTests(unittest.TestCase):
         self.assertIn("Metadata batch stopped (offline)", an_js)
         self.assertNotIn("getElementById('sbDot')", an_js)
         self.assertNotIn("(0 % – 20 %)", i18n_js)
-        self.assertIn("v8.3.4", (ROOT / "web" / "app.html").read_text(encoding="utf-8"))
+        self.assertIn("v8.4.0", (ROOT / "web" / "app.html").read_text(encoding="utf-8"))
+
+    def test_v840_atomic_exports_backup_reason_ms_and_session_sanitization(self):
+        self.storage.upsert_game({"id": "g_v840", "title": "V840 Game", "hours": 3.5, "copies": [{"platform": "Steam", "price": 15.0}]})
+        # 1) Millisecond backup filename parses clean reason without ms prefix
+        bdir = self.storage.get_backup_dir()
+        ms_bk = bdir / "gametracker_backup_2026-12-30_12-00-00_508_pre_import.json"
+        ms_bk.write_text(json.dumps(self.storage.state, allow_nan=False), encoding="utf-8")
+        binfo = self.storage.get_backup_info(force=True)
+        ms_entry = next((f for f in binfo["files"] if f["file"] == ms_bk.name), None)
+        self.assertIsNotNone(ms_entry)
+        self.assertEqual(ms_entry["reason"], "pre_import")
+
+        # 2) restore_backup filters out corrupt non-dict session entries
+        bad_bk = bdir / "gametracker_backup_2026-12-30_12-00-01_manual.json"
+        bad_state = json.loads(json.dumps(self.storage.state))
+        bad_state["sessions"] = [{"id": "s_ok", "gameId": "g_v840", "durationMin": 30}, "bad_string", 123, None]
+        bad_bk.write_text(json.dumps(bad_state), encoding="utf-8")
+        r_res = self.storage.restore_backup(bad_bk.name)
+        self.assertTrue(r_res["ok"])
+        self.assertEqual(len(self.storage.state["sessions"]), 1)
+        self.assertEqual(self.storage.state["sessions"][0]["id"], "s_ok")
+
+        # 3) Atomic CSV, HTML, Media-ZIP exports leave zero .tmp files behind
+        csv_p = Path(self._td.name) / "v840.csv"
+        html_p = Path(self._td.name) / "v840.html"
+        zip_p = Path(self._td.name) / "v840.zip"
+        self.assertTrue(self.storage.export_csv(csv_p)["ok"])
+        self.assertTrue(self.storage.export_html_showcase(html_p)["ok"])
+        self.assertTrue(self.storage.export_media_zip(zip_p)["ok"])
+        self.assertEqual(list(Path(self._td.name).glob("*.tmp")), [])
+
+    def test_v840_av_hardening_and_ui_fixes_static_checks(self):
+        win_src = (ROOT / "core" / "win_utils.py").read_text(encoding="utf-8")
+        self.assertNotIn("import subprocess", win_src)
+        self.assertNotIn("AttachThreadInput", win_src)
+
+        spec_src = (ROOT / "GameTracker.spec").read_text(encoding="utf-8")
+        self.assertIn("upx=False", spec_src)
+        self.assertNotIn("upx=True", spec_src)
+
+        bat_src = (ROOT / "build_exe.bat").read_text(encoding="utf-8")
+        self.assertIn("--noupx", bat_src)
+        self.assertIn("--version-file", bat_src)
+        self.assertIn("pyinstaller>=6.0,<7.0", bat_src)
+
+        api_src = (ROOT / "core" / "api.py").read_text(encoding="utf-8")
+        self.assertIn('APP_VERSION = "8.4.0', api_src)
+
+        an_js = (ROOT / "web" / "app_analytics.js").read_text(encoding="utf-8")
+        self.assertIn("let galleryLoadSeq = 0;", an_js)
+        self.assertIn("_lastStatusBarSig = '';", an_js)
+        self.assertIn("Created with GameTracker PC v8.4.0", an_js)
+
+        cas_js = (ROOT / "web" / "app_casino.js").read_text(encoding="utf-8")
+        self.assertIn("GT.resetCasinoSession = resetCasinoSession;", cas_js)
+
+        core_js = (ROOT / "web" / "app_core.js").read_text(encoding="utf-8")
+        self.assertIn("GT.resetCasinoSession()", core_js)
+        self.assertIn("if (GT.activeTagFilter && !allTags.includes(GT.activeTagFilter))", core_js)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

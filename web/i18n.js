@@ -1180,6 +1180,16 @@
     en: `
       <div class="readme-doc">
         <div class="changelog-entry">
+          <h4>v8.4.0 — UI, Casino, Export Atomicity, Full EN/DE Analytics &amp; AV-Heuristic Hardening</h4>
+          <ul>
+            <li><strong>UI &amp; Demo Mode Fixes:</strong> Fixed the bottom/top status bar staying stuck on Demo Sandbox after leaving Demo Mode (<code>_lastStatusBarSig</code> reset), fixed the Library <code>#Tags</code> bar not highlighting active tags or refreshing on note edits, added a sequence guard to Gallery filtering to prevent rapid-switch races, synced the left Help rail highlight across Settings tab switches, cleared <code>dpNotesDirty</code> when deleting a game, guarded Settings folder pickers in Demo Mode, and added live Demo Mode HLTB metric switching.</li>
+            <li><strong>Casino Polish:</strong> Added full Casino session reset when toggling Demo Mode on/off, refreshed Mystery Cards and Battle Royale pools when unbanning games, and validated active tables against deleted library games.</li>
+            <li><strong>Export Atomicity &amp; Storage Hardening:</strong> Switched auto-backups, CSV, HTML Showcase, Media-ZIP, and <code>storage_config.json</code> to atomic <code>.tmp</code> + <code>os.replace()</code> writes with automatic temp cleanup on failure; fixed millisecond backup reason parsing; filtered non-dict session entries on load/restore; moved cover-cache path resolution inside the storage lock; and guarded app shutdown with a dedicated lock.</li>
+            <li><strong>Full EN/DE Parity in Session Analytics &amp; Gallery:</strong> Completed German translations across Session Analytics (Overview, Behavior, YoY, Timeline, Wrapped) and Gallery while keeping English as the default language.</li>
+            <li><strong>Build &amp; Antivirus Heuristic Cleanup:</strong> Disabled UPX in <code>GameTracker.spec</code> (<code>upx=False</code>), updated <code>build_exe.bat</code> to auto-bootstrap <code>.venv</code>, pin PyInstaller 6.x, disable UPX (<code>--noupx</code>), and embed Windows <code>v8.4.0</code> version metadata; removed <code>subprocess</code> and <code>AttachThreadInput</code> from <code>core/win_utils.py</code>; and refreshed <code>SECURITY.md</code> for the standalone portable <code>GameTracker.exe</code>.</li>
+          </ul>
+        </div>
+        <div class="changelog-entry">
           <h4>v8.3.4 — Full Stability, Database &amp; Build Hardening Audit (20 Fixes)</h4>
           <ul>
             <li><strong>Database &amp; Storage Hardening:</strong> Fixed misplaced <code>bgGlassCards</code> fallback overriding <code>bgGlassIntensity</code> in <code>update_desktop_settings()</code>; guarded <code>load()</code> against corrupt non-object JSON roots (e.g. <code>[]</code>) so stale RAM state never leaks across storage switches; added pre-migration target DB backup, atomic copy, and stale <code>portable.flag</code> cleanup on storage migration; enforced <code>allow_nan=False</code> in Media-ZIP exports; and improved German CSV exports for Excel (decimal comma + <code>∞</code>).</li>
@@ -1394,6 +1404,16 @@
     `,
     de: `
       <div class="readme-doc">
+        <div class="changelog-entry">
+          <h4>v8.4.0 — UI-, Casino- &amp; Export-Härtung, volle EN/DE-Analytics &amp; AV-Feinschliff</h4>
+          <ul>
+            <li><strong>UI- &amp; Demo-Modus-Fixes:</strong> Feststeckende Statusleiste nach Beenden des Demo-Modus behoben (<code>_lastStatusBarSig</code>-Reset), <code>#Tags</code>-Leiste in der Bibliothek aktualisiert jetzt aktive Chips und neue Notiz-Tags sofort, Sequenzschutz gegen schnelle Galerie-Filterwechsel ergänzt, Hilfe-Icon-Markierung beim Settings-Tab-Wechsel synchronisiert, <code>dpNotesDirty</code> beim Löschen zurückgesetzt, Ordner-Dialoge im Demo-Modus geschützt und Live-HLTB-Zielwertwechsel im Demo-Modus ergänzt.</li>
+            <li><strong>Casino-Feinschliff:</strong> Vollständiger Casino-Reset beim Ein-/Ausschalten des Demo-Modus, saubere Aktualisierung von Mystery-Karten &amp; Battle Royale beim Entbannen sowie Schutz vor gelöschten Spielen auf aktiven Tischen.</li>
+            <li><strong>Atomare Exporte &amp; Speicher-Härtung:</strong> Auto-Backups, CSV, HTML-Übersicht, Media-ZIP und <code>storage_config.json</code> schreiben jetzt atomar über <code>.tmp</code> + <code>os.replace()</code> inkl. Aufräumen bei Fehlern; Millisekunden-Backup-Gründe sauber geparst; Nicht-Objekt-Sessions beim Laden/Restore gefiltert; Cover-Cache-Zielpfad in den Storage-Lock verlegt und Shutdown-Flag per Lock abgesichert.</li>
+            <li><strong>Volle EN/DE-Zweisprachigkeit in Session-Analytics &amp; Galerie:</strong> Alle noch englischen Überschriften, KPIs und Hinweise in Session-Analytics und Galerie zweisprachig ergänzt (Englisch bleibt Standard, EN/DE-Umschalter unverändert).</li>
+            <li><strong>Build- &amp; Antivirus-Heuristik-Bereinigung:</strong> UPX in <code>GameTracker.spec</code> abgeschaltet (<code>upx=False</code>), <code>build_exe.bat</code> um automatisches <code>.venv</code>-Setup, PyInstaller-6.x-Pinning, <code>--noupx</code> und Windows-Versionsmetadaten (<code>v8.4.0</code>) erweitert, <code>subprocess</code> und <code>AttachThreadInput</code> aus <code>core/win_utils.py</code> entfernt sowie <code>SECURITY.md</code> für die portable Einzel-<code>GameTracker.exe</code> aktualisiert.</li>
+          </ul>
+        </div>
         <div class="changelog-entry">
           <h4>v8.3.4 — Komplett-Audit für Datenbank-, Tracker-, Demo- &amp; Build-Stabilität (20 Fixes)</h4>
           <ul>

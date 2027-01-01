@@ -4,9 +4,19 @@
   const GT = window.GT;
   const esc = GT.esc;
   const COLORS = ['#4f8cff', '#2ecc71', '#f59e0b', '#e74c3c', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
-  const DAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const STORAGE_LABELS = { standard: 'Standard', portable: 'Portable', custom: 'Custom Folder' };
+  const DAYS_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const DAYS_SHORT_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  const MONTHS_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTHS_SHORT_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  const getDaysShort = () => (GT.isDe() ? DAYS_SHORT_DE : DAYS_SHORT_EN);
+  const getMonthsShort = () => (GT.isDe() ? MONTHS_SHORT_DE : MONTHS_SHORT_EN);
+  const getStorageLabel = (mode) => {
+    const de = GT.isDe();
+    if (mode === 'standard') return 'Standard';
+    if (mode === 'portable') return 'Portable';
+    if (mode === 'custom') return de ? 'Eigener Ordner' : 'Custom Folder';
+    return mode || 'Standard';
+  };
 
   let activeAnTab = 'overview';
   let selectedHeatmapYear = new Date().getFullYear();
@@ -17,6 +27,7 @@
   let lastFilteredSessions = [];
   let timelineLimit = 250;
   let galleryLimit = 60;
+  let galleryLoadSeq = 0;
   let mediaBySession = new Map();
   let galleryItems = [];
   let activeLightboxItem = null;
@@ -33,7 +44,7 @@
   let _lastStatusBarSig = '';
 
   const fmtHours = (min) => { if (GT.state.desktopSettings?.playtimeFormat === 'hm') return GT.fmtHours((min || 0) / 60); const h = (min || 0) / 60; return h >= 10 ? `${h.toFixed(1)} h` : `${h.toFixed(2)} h`; };
-  const fmtDur = (min) => { const m = Math.round(min); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} m` : `${h} h`; };
+  const fmtDur = (min) => { const m = Math.round(min); if (m < 60) return `${m} ${GT.isDe() ? 'Min.' : 'min'}`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} m` : `${h} h`; };
   const getMondayIdx = (d) => (d.getDay() + 6) % 7;
   const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -128,11 +139,14 @@
       hmCells += `<div class="${cls}" data-hm-day="${k}" title="${k}: ${fmtDur(mins)}"></div>`;
     }
 
+    const de = GT.isDe();
+    const daysShort = getDaysShort();
+    const monthsShort = getMonthsShort();
     const buildDayDetailInner = (dayStr, sessList) => {
       if (!dayStr) return '';
       const ds = sessList.filter((s) => s.dayKey === dayStr);
       return `<div class="small-text" style="padding:6px 10px;background:var(--panel-2);border-radius:8px;border:1px solid var(--border);">
-        <strong>📅 ${esc(dayStr)}:</strong> ${ds.length ? ds.map((s) => `${esc(s.gameTitle)} (${fmtDur(s.durationMin)})`).join(' · ') : 'No sessions in filter'}
+        <strong>📅 ${esc(dayStr)}:</strong> ${ds.length ? ds.map((s) => `${esc(s.gameTitle)} (${fmtDur(s.durationMin)})`).join(' · ') : (de ? 'Keine Sessions im Filter' : 'No sessions in filter')}
       </div>`;
     };
     const dayDetail = `<div id="anHeatmapDayDetail">${buildDayDetailInner(selectedDayFilter, sessions)}</div>`;
@@ -140,9 +154,8 @@
     const wdMin = Array(7).fill(0), wdDays = Array.from({ length: 7 }, () => new Set());
     sessions.forEach((s) => { wdMin[s.weekday] += s.durationMin; wdDays[s.weekday].add(s.dayKey); });
     const maxWd = Math.max(1, ...wdMin);
-    const de = GT.isDe();
     const otherLbl = de ? 'Sonstige' : 'Other';
-    const wdHTML = DAYS_SHORT.map((lbl, i) => `
+    const wdHTML = daysShort.map((lbl, i) => `
       <div class="bar-row" style="grid-template-columns:34px 1fr 120px;">
         <strong>${lbl}</strong><div class="bar-track"><div class="bar-fill" style="width:${(wdMin[i] / maxWd) * 100}%"></div></div>
         <span class="muted" style="text-align:right;font-size:.75rem;">${fmtHours(wdMin[i])} (${de ? 'Ø' : 'Avg'} ${fmtDur(wdDays[i].size ? wdMin[i] / wdDays[i].size : 0)})</span>
@@ -153,11 +166,11 @@
     sessions.forEach((s) => { mx[s.weekday][s.hour] += s.durationMin; if (mx[s.weekday][s.hour] > maxMx) maxMx = mx[s.weekday][s.hour]; });
     let mxHTML = `<div></div>` + Array.from({ length: 24 }, (_, h) => `<div style="text-align:center;">${h % 3 === 0 ? h : ''}</div>`).join('');
     for (let d = 0; d < 7; d++) {
-      mxHTML += `<strong>${DAYS_SHORT[d]}</strong>`;
+      mxHTML += `<strong>${daysShort[d]}</strong>`;
       for (let h = 0; h < 24; h++) {
         const val = mx[d][h];
         const bg = val > 0 ? `rgba(79,140,255,${Math.max(0.18, Math.min(1, val / maxMx)).toFixed(2)})` : 'rgba(148,163,184,.08)';
-        mxHTML += `<div class="an-mx-cell" style="background:${bg};" title="${DAYS_SHORT[d]} ${String(h).padStart(2, '0')}:00 – ${fmtDur(val)}"></div>`;
+        mxHTML += `<div class="an-mx-cell" style="background:${bg};" title="${daysShort[d]} ${String(h).padStart(2, '0')}:00 – ${fmtDur(val)}"></div>`;
       }
     }
 
@@ -173,7 +186,7 @@
     const mSums = mBuckets.map((b) => Object.values(b).reduce((a, v) => a + v, 0));
     const maxM = Math.max(1, ...mSums);
     const leg = [...topGames, ...(mBuckets.some((b) => b[otherLbl]) ? [otherLbl] : [])];
-    const mCols = MONTHS_SHORT.map((ml, mi) => {
+    const mCols = monthsShort.map((ml, mi) => {
       const tot = mSums[mi], hPx = tot > 0 ? Math.max(4, Math.round((tot / maxM) * 100)) : 2;
       const segs = leg.map((n, ci) => { const v = mBuckets[mi][n] || 0; return v ? `<div style="height:${(v / tot) * 100}%;background:${COLORS[ci % COLORS.length]};" title="${esc(n)}: ${fmtHours(v)}"></div>` : ''; }).join('');
       return `<div class="an-month-col"><span class="an-month-val">${tot > 0 ? (tot / 60).toFixed(0) + 'h' : ''}</span><div class="an-month-stack" style="height:${hPx}px;">${segs}</div><span class="an-month-lbl">${ml}</span></div>`;
@@ -182,19 +195,19 @@
 
     return `
       <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
-        <div class="kpi"><div class="kpi-label">Filtered Playtime</div><div class="kpi-value">${fmtHours(totalMin)}</div><div class="kpi-sub">${sessions.length} Sessions</div></div>
-        <div class="kpi"><div class="kpi-label">Active Days</div><div class="kpi-value">${activeDays}</div><div class="kpi-sub">${activeDays ? 'Avg ' + fmtDur(totalMin / activeDays) + ' / day' : '—'}</div></div>
-        <div class="kpi"><div class="kpi-label">Avg Session Length</div><div class="kpi-value">${fmtDur(avgSess)}</div><div class="kpi-sub">Min length ≥ ${minSess} min</div></div>
-        <div class="kpi"><div class="kpi-label">Unique Games</div><div class="kpi-value">${uniqGames}</div><div class="kpi-sub">in current filter</div></div>
+        <div class="kpi"><div class="kpi-label">${de ? 'Spielzeit im Filter' : 'Filtered Playtime'}</div><div class="kpi-value">${fmtHours(totalMin)}</div><div class="kpi-sub">${sessions.length} Sessions</div></div>
+        <div class="kpi"><div class="kpi-label">${de ? 'Aktive Tage' : 'Active Days'}</div><div class="kpi-value">${activeDays}</div><div class="kpi-sub">${activeDays ? (de ? 'Ø ' + fmtDur(totalMin / activeDays) + ' / Tag' : 'Avg ' + fmtDur(totalMin / activeDays) + ' / day') : '—'}</div></div>
+        <div class="kpi"><div class="kpi-label">${de ? 'Ø Session-Länge' : 'Avg Session Length'}</div><div class="kpi-value">${fmtDur(avgSess)}</div><div class="kpi-sub">${de ? `Mindestlänge ≥ ${minSess} Min.` : `Min length ≥ ${minSess} min`}</div></div>
+        <div class="kpi"><div class="kpi-label">${de ? 'Gespielte Spiele' : 'Unique Games'}</div><div class="kpi-value">${uniqGames}</div><div class="kpi-sub">${de ? 'im aktuellen Filter' : 'in current filter'}</div></div>
       </div>
       <div class="an-grid">
         <div class="an-card full">
-          <h3><span>🗓️ Yearly Heatmap</span><select id="anHeatmapYearSel" class="small">${yearsAvail.map((y) => `<option value="${y}" ${y === selectedHeatmapYear ? 'selected' : ''}>${y}</option>`).join('')}</select></h3>
+          <h3><span>🗓️ ${de ? 'Jahres-Heatmap' : 'Yearly Heatmap'}</span><select id="anHeatmapYearSel" class="small">${yearsAvail.map((y) => `<option value="${y}" ${y === selectedHeatmapYear ? 'selected' : ''}>${y}</option>`).join('')}</select></h3>
           <div class="an-heatmap-wrap"><div class="an-heatmap">${hmCells}</div></div>${dayDetail}
         </div>
-        <div class="an-card"><h3>📊 Weekdays (Mon–Sun)</h3><div class="bar-chart">${wdHTML}</div></div>
-        <div class="an-card"><h3>📅 Monthly Trend ${selectedHeatmapYear}</h3><div class="an-month-chart">${mCols}</div>${mLeg}</div>
-        <div class="an-card full"><h3>🌙 Time-of-Day Matrix (Weekday × 24h)</h3><div class="an-matrix-wrap"><div class="an-matrix">${mxHTML}</div></div></div>
+        <div class="an-card"><h3>📊 ${de ? 'Wochentage (Mo–So)' : 'Weekdays (Mon–Sun)'}</h3><div class="bar-chart">${wdHTML}</div></div>
+        <div class="an-card"><h3>📅 ${de ? 'Monatstrend' : 'Monthly Trend'} ${selectedHeatmapYear}</h3><div class="an-month-chart">${mCols}</div>${mLeg}</div>
+        <div class="an-card full"><h3>🌙 ${de ? 'Tageszeit-Matrix (Wochentag × 24h)' : 'Time-of-Day Matrix (Weekday × 24h)'}</h3><div class="an-matrix-wrap"><div class="an-matrix">${mxHTML}</div></div></div>
       </div>`;
   }
 
@@ -245,24 +258,24 @@
     const topPairs = [...pairCnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
     const pairsHTML = topPairs.length
       ? `<div class="rank-list">${topPairs.map(([p, c], i) => `<div class="rank-row"><span class="rank-num">#${i + 1}</span><span class="rank-title">${esc(p)}</span><span class="rank-metric">${c}×</span></div>`).join('')}</div>`
-      : `<div class="muted small-text">No same-day game transitions detected yet.</div>`;
+      : `<div class="muted small-text">${de ? 'Noch keine Spielwechsel am selben Tag erkannt.' : 'No same-day game transitions detected yet.'}</div>`;
 
     return `
       <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);">
-        <div class="kpi"><div class="kpi-label">🏆 Longest Session</div><div class="kpi-value">${fmtDur(longest.durationMin)}</div><div class="kpi-sub">${esc(longest.gameTitle)}</div></div>
-        <div class="kpi"><div class="kpi-label">🔥 Most Intense Day</div><div class="kpi-value">${fmtDur(bestDay[1])}</div><div class="kpi-sub">${bestDay[0]}</div></div>
-        <div class="kpi"><div class="kpi-label">📅 Best Month</div><div class="kpi-value">${fmtHours(bestMonth[1])}</div><div class="kpi-sub">${bestMonth[0]}</div></div>
-        <div class="kpi"><div class="kpi-label">⚡ Longest Streak</div><div class="kpi-value">${maxStreak} days</div><div class="kpi-sub">Median: ${fmtDur(medianMin)}</div></div>
+        <div class="kpi"><div class="kpi-label">🏆 ${de ? 'Längste Session' : 'Longest Session'}</div><div class="kpi-value">${fmtDur(longest.durationMin)}</div><div class="kpi-sub">${esc(longest.gameTitle)}</div></div>
+        <div class="kpi"><div class="kpi-label">🔥 ${de ? 'Intensivster Tag' : 'Most Intense Day'}</div><div class="kpi-value">${fmtDur(bestDay[1])}</div><div class="kpi-sub">${bestDay[0]}</div></div>
+        <div class="kpi"><div class="kpi-label">📅 ${de ? 'Stärkster Monat' : 'Best Month'}</div><div class="kpi-value">${fmtHours(bestMonth[1])}</div><div class="kpi-sub">${bestMonth[0]}</div></div>
+        <div class="kpi"><div class="kpi-label">⚡ ${de ? 'Längste Serie' : 'Longest Streak'}</div><div class="kpi-value">${maxStreak} ${de ? 'Tage' : 'days'}</div><div class="kpi-sub">Median: ${fmtDur(medianMin)}</div></div>
       </div>
       <div class="an-grid">
-        <div class="an-card"><h3>⏱️ Session Length Distribution</h3><div class="bar-chart">${bHTML}</div></div>
-        <div class="an-card"><h3>🎯 Weekdays vs. Weekends</h3>
+        <div class="an-card"><h3>⏱️ ${de ? 'Session-Längenverteilung' : 'Session Length Distribution'}</h3><div class="bar-chart">${bHTML}</div></div>
+        <div class="an-card"><h3>🎯 ${de ? 'Werktags vs. Wochenende' : 'Weekdays vs. Weekends'}</h3>
           <div class="insight-grid">
-            <div class="insight-box"><div class="lbl">Avg Weekday Session</div><div class="val">${fmtDur(avgWd)}</div><div class="sub">${wdS.length} Sessions</div></div>
-            <div class="insight-box"><div class="lbl">Avg Weekend Session</div><div class="val">${fmtDur(avgWe)}</div><div class="sub">${weS.length} Sessions</div></div>
+            <div class="insight-box"><div class="lbl">${de ? 'Ø Werktags-Session' : 'Avg Weekday Session'}</div><div class="val">${fmtDur(avgWd)}</div><div class="sub">${wdS.length} Sessions</div></div>
+            <div class="insight-box"><div class="lbl">${de ? 'Ø Wochenend-Session' : 'Avg Weekend Session'}</div><div class="val">${fmtDur(avgWe)}</div><div class="sub">${weS.length} Sessions</div></div>
           </div>
         </div>
-        <div class="an-card full"><h3>🎮 Double Features (Same-Day Game Transitions)</h3>${pairsHTML}</div>
+        <div class="an-card full"><h3>🎮 ${de ? 'Double Features (Spielwechsel am selben Tag)' : 'Double Features (Same-Day Game Transitions)'}</h3>${pairsHTML}</div>
       </div>`;
   }
 
@@ -296,7 +309,9 @@
     const diffPct = b.mins > 0 ? `${diffMin >= 0 ? '+' : ''}${Math.round((diffMin / b.mins) * 100)} %` : '—';
     const maxM = Math.max(1, ...a.months, ...b.months);
 
-    const yoyCols = MONTHS_SHORT.map((ml, i) => `
+    const de = GT.isDe();
+    const monthsShort = getMonthsShort();
+    const yoyCols = monthsShort.map((ml, i) => `
       <div class="an-month-col">
         <div class="an-yoy-pair">
           <div class="an-yoy-b" style="height:${Math.max(2, Math.round((a.months[i] / maxM) * 108))}px;background:var(--accent);" title="${a.yr} ${ml}: ${fmtHours(a.months[i])}"></div>
@@ -308,30 +323,30 @@
     return `
       <div class="an-card full">
         <h3>
-          <span>⚖️ Year-over-Year Comparison (YoY)</span>
+          <span>⚖️ ${de ? 'Jahr-gegen-Jahr-Vergleich (YoY)' : 'Year-over-Year Comparison (YoY)'}</span>
           <div class="inline-row">
-            <select id="yoySelA" class="small">${years.map((y) => `<option value="${y}" ${y === yoyYearA ? 'selected' : ''}>Year A: ${y}</option>`).join('')}</select>
+            <select id="yoySelA" class="small">${years.map((y) => `<option value="${y}" ${y === yoyYearA ? 'selected' : ''}>${de ? 'Jahr A' : 'Year A'}: ${y}</option>`).join('')}</select>
             <span class="muted">vs.</span>
-            <select id="yoySelB" class="small">${years.map((y) => `<option value="${y}" ${y === yoyYearB ? 'selected' : ''}>Year B: ${y}</option>`).join('')}</select>
+            <select id="yoySelB" class="small">${years.map((y) => `<option value="${y}" ${y === yoyYearB ? 'selected' : ''}>${de ? 'Jahr B' : 'Year B'}: ${y}</option>`).join('')}</select>
           </div>
         </h3>
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);">
           <div class="kpi" style="border-color:color-mix(in srgb,var(--accent) 55%,var(--border));">
-            <div class="kpi-label" style="color:var(--accent);">${a.yr} (Year A)</div>
+            <div class="kpi-label" style="color:var(--accent);">${a.yr} (${de ? 'Jahr A' : 'Year A'})</div>
             <div class="kpi-value">${fmtHours(a.mins)}</div>
-            <div class="kpi-sub">${a.count} sessions · ${a.days} days · ${a.games} games</div>
+            <div class="kpi-sub">${a.count} Sessions · ${a.days} ${de ? 'Tage' : 'days'} · ${a.games} ${de ? 'Spiele' : 'games'}</div>
             <div class="kpi-sub">👑 ${a.topGame ? esc(a.topGame[0]) : '—'} · 🧩 ${a.topGenre ? esc(a.topGenre[0]) : '—'}</div>
           </div>
           <div class="kpi" style="border-color:color-mix(in srgb,var(--gold) 55%,var(--border));">
-            <div class="kpi-label" style="color:var(--gold);">${b.yr} (Year B)</div>
+            <div class="kpi-label" style="color:var(--gold);">${b.yr} (${de ? 'Jahr B' : 'Year B'})</div>
             <div class="kpi-value">${fmtHours(b.mins)}</div>
-            <div class="kpi-sub">${b.count} sessions · ${b.days} days · ${b.games} games</div>
+            <div class="kpi-sub">${b.count} Sessions · ${b.days} ${de ? 'Tage' : 'days'} · ${b.games} ${de ? 'Spiele' : 'games'}</div>
             <div class="kpi-sub">👑 ${b.topGame ? esc(b.topGame[0]) : '—'} · 🧩 ${b.topGenre ? esc(b.topGenre[0]) : '—'}</div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Difference (A − B)</div>
+            <div class="kpi-label">${de ? 'Differenz (A − B)' : 'Difference (A − B)'}</div>
             <div class="kpi-value" style="color:${diffMin >= 0 ? 'var(--accent-2)' : 'var(--danger)'};">${diffMin >= 0 ? '+' : '−'}${fmtHours(Math.abs(diffMin))}</div>
-            <div class="kpi-sub">${diffPct} playtime · ${a.count - b.count >= 0 ? '+' : ''}${a.count - b.count} sessions</div>
+            <div class="kpi-sub">${diffPct} ${de ? 'Spielzeit' : 'playtime'} · ${a.count - b.count >= 0 ? '+' : ''}${a.count - b.count} Sessions</div>
           </div>
         </div>
         <div class="an-yoy-bars">${yoyCols}</div>
@@ -354,9 +369,10 @@
     const rows = shown.map((s) => {
       const sHm = s.startDt.toTimeString().slice(0, 5), eHm = s.endDt.toTimeString().slice(0, 5);
       const shotBadge = s.mediaCount ? `<span class="pill">📸 ${s.mediaCount}</span>` : '';
+      const de = GT.isDe();
       const actions = GT.demoMode ? '' : `<span class="inline-row" style="gap:4px;">
-        <button class="small ghost" data-an-edit="${esc(s.id)}" title="Edit" type="button">✏️</button>
-        <button class="small ghost" data-an-del="${esc(s.id)}" title="Delete" type="button">🗑️</button>
+        <button class="small ghost" data-an-edit="${esc(s.id)}" title="${de ? 'Bearbeiten' : 'Edit'}" type="button">✏️</button>
+        <button class="small ghost" data-an-del="${esc(s.id)}" title="${de ? 'Löschen' : 'Delete'}" type="button">🗑️</button>
       </span>`;
       return `
         <div class="an-sess-row">
@@ -364,7 +380,7 @@
           <span class="muted">${sHm} – ${eHm}</span>
           <span class="an-sess-dur">${fmtDur(s.durationMin)}</span>
           <div style="min-width:0;">
-            <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.gameTitle)} ${s.manual ? '<span class="small-text muted">(manual)</span>' : ''}</div>
+            <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.gameTitle)} ${s.manual ? `<span class="small-text muted">(${de ? 'manuell' : 'manual'})</span>` : ''}</div>
             ${s.note ? `<div class="small-text" style="color:var(--accent);font-style:italic;">“${esc(s.note)}”</div>` : ''}
           </div>
           <span>${shotBadge}</span>
@@ -374,7 +390,7 @@
     const moreBtn = sorted.length > shown.length
       ? `<div style="display:flex;justify-content:center;margin-top:10px;"><button class="small" id="btnAnTimelineMore" type="button">${GT.isDe() ? `Mehr laden (${shown.length} / ${sorted.length})` : `Load more (${shown.length} / ${sorted.length})`}</button></div>`
       : '';
-    return `<div class="an-card full"><h3><span>🕒 Individual Sessions (${sorted.length})</span>${addBtn}</h3><div class="an-timeline-list">${rows}</div>${moreBtn}</div>`;
+    return `<div class="an-card full"><h3><span>🕒 ${GT.isDe() ? 'Einzelne Sessions' : 'Individual Sessions'} (${sorted.length})</span>${addBtn}</h3><div class="an-timeline-list">${rows}</div>${moreBtn}</div>`;
   }
 
   function renderAnWrapped(allSessions) {
@@ -397,6 +413,8 @@
     const goty1Id = (GT.state.goty?.[String(selectedWrappedYear)] || [])[0];
     const goty1 = goty1Id ? (GT.state.games || []).find((g) => g.id === goty1Id) : null;
 
+    const de = GT.isDe();
+    const monthsShort = getMonthsShort();
     lastWrappedSummary = {
       year: selectedWrappedYear,
       totalHours: fmtHours(totalMin),
@@ -405,29 +423,29 @@
       mostFreq: mostFreq ? `${mostFreq[0]} (${mostFreq[1]}×)` : '—',
       longest: longest ? `${fmtDur(longest.durationMin)} – ${longest.gameTitle}` : '—',
       topGenre: topGenre ? `${topGenre[0]} (${fmtHours(topGenre[1])})` : '—',
-      bestMonth: byM[bestMIdx] > 0 ? `${MONTHS_SHORT[bestMIdx]} (${fmtHours(byM[bestMIdx])})` : '—',
-      goty1: goty1 ? goty1.title : (GT.isDe() ? 'Noch nicht festgelegt' : 'Not set yet')
+      bestMonth: byM[bestMIdx] > 0 ? `${monthsShort[bestMIdx]} (${fmtHours(byM[bestMIdx])})` : '—',
+      goty1: goty1 ? goty1.title : (de ? 'Noch nicht festgelegt' : 'Not set yet')
     };
 
     return `
       <div class="an-wrapped-hero">
         <div class="inline-row" style="justify-content:space-between;">
           <div>
-            <div class="small-text muted" style="text-transform:uppercase;letter-spacing:.08em;">${GT.isDe() ? "Jahresrückblick" : "Year in Review"}</div>
+            <div class="small-text muted" style="text-transform:uppercase;letter-spacing:.08em;">${de ? 'Jahresrückblick' : 'Year in Review'}</div>
             <h2 style="margin:2px 0 0;font-size:1.45rem;">✨ GameTracker Wrapped ${selectedWrappedYear}</h2>
           </div>
           <div class="inline-row">
-            <button class="primary small" id="btnExportWrappedPng" type="button">🖼️ Save as PNG</button>
+            <button class="primary small" id="btnExportWrappedPng" type="button">🖼️ ${de ? 'Als PNG speichern' : 'Save as PNG'}</button>
             <select id="anWrappedYearSel" class="small">${years.map((y) => `<option value="${y}" ${y === selectedWrappedYear ? 'selected' : ''}>${y}</option>`).join('')}</select>
           </div>
         </div>
         <div class="an-wrapped-grid">
-          <div class="an-wrapped-box"><div class="small-text muted">Total Playtime ${selectedWrappedYear}</div><div style="font-size:1.35rem;font-weight:800;color:var(--accent);">${lastWrappedSummary.totalHours}</div><div class="small-text muted">${yrSess.length} Sessions</div></div>
-          <div class="an-wrapped-box"><div class="small-text muted">👑 Most Played Game</div><div style="font-size:1.05rem;font-weight:800;">${topGame ? esc(topGame[0]) : '—'}</div><div class="small-text muted">${topGame ? fmtHours(topGame[1]) : ''}</div></div>
-          <div class="an-wrapped-box"><div class="small-text muted">🔁 Most Sessions</div><div style="font-size:1.05rem;font-weight:800;">${mostFreq ? esc(mostFreq[0]) : '—'}</div><div class="small-text muted">${mostFreq ? mostFreq[1] + ' Sessions' : ''}</div></div>
-          <div class="an-wrapped-box"><div class="small-text muted">🔥 Longest Marathon</div><div style="font-size:1.05rem;font-weight:800;">${longest ? fmtDur(longest.durationMin) : '—'}</div><div class="small-text muted">${longest ? esc(longest.gameTitle) : ''}</div></div>
+          <div class="an-wrapped-box"><div class="small-text muted">${de ? 'Gesamtspielzeit' : 'Total Playtime'} ${selectedWrappedYear}</div><div style="font-size:1.35rem;font-weight:800;color:var(--accent);">${lastWrappedSummary.totalHours}</div><div class="small-text muted">${yrSess.length} Sessions</div></div>
+          <div class="an-wrapped-box"><div class="small-text muted">👑 ${de ? 'Meistgespieltes Spiel' : 'Most Played Game'}</div><div style="font-size:1.05rem;font-weight:800;">${topGame ? esc(topGame[0]) : '—'}</div><div class="small-text muted">${topGame ? fmtHours(topGame[1]) : ''}</div></div>
+          <div class="an-wrapped-box"><div class="small-text muted">🔁 ${de ? 'Meiste Sessions' : 'Most Sessions'}</div><div style="font-size:1.05rem;font-weight:800;">${mostFreq ? esc(mostFreq[0]) : '—'}</div><div class="small-text muted">${mostFreq ? mostFreq[1] + ' Sessions' : ''}</div></div>
+          <div class="an-wrapped-box"><div class="small-text muted">🔥 ${de ? 'Längster Marathon' : 'Longest Marathon'}</div><div style="font-size:1.05rem;font-weight:800;">${longest ? fmtDur(longest.durationMin) : '—'}</div><div class="small-text muted">${longest ? esc(longest.gameTitle) : ''}</div></div>
           <div class="an-wrapped-box"><div class="small-text muted">🧩 Top Genre</div><div style="font-size:1.05rem;font-weight:800;">${topGenre ? esc(topGenre[0]) : '—'}</div><div class="small-text muted">${topGenre ? fmtHours(topGenre[1]) : ''}</div></div>
-          <div class="an-wrapped-box"><div class="small-text muted">📅 Top Month</div><div style="font-size:1.05rem;font-weight:800;">${byM[bestMIdx] > 0 ? MONTHS_SHORT[bestMIdx] : '—'}</div><div class="small-text muted">${byM[bestMIdx] > 0 ? fmtHours(byM[bestMIdx]) : ''}</div></div>
+          <div class="an-wrapped-box"><div class="small-text muted">📅 ${de ? 'Top-Monat' : 'Top Month'}</div><div style="font-size:1.05rem;font-weight:800;">${byM[bestMIdx] > 0 ? monthsShort[bestMIdx] : '—'}</div><div class="small-text muted">${byM[bestMIdx] > 0 ? fmtHours(byM[bestMIdx]) : ''}</div></div>
           <div class="an-wrapped-box" style="border-color:rgba(245,197,66,.55);"><div class="small-text" style="color:var(--gold);font-weight:700;">🏆 Personal GOTY #1</div><div style="font-size:1.05rem;font-weight:800;">${esc(lastWrappedSummary.goty1)}</div><div class="small-text muted">${selectedWrappedYear}</div></div>
         </div>
       </div>`;
@@ -492,7 +510,7 @@
       }
     } catch (_) {}
     ctx.fillStyle = '#64748b'; ctx.font = '600 15px "Segoe UI", sans-serif';
-    ctx.fillText('Created with GameTracker PC v8.3.4 · Rado Glass Edition', 64, 672);
+    ctx.fillText('Created with GameTracker PC v8.4.0 · Rado Glass Edition', 64, 672);
 
     let dataUrl = '';
     try {
@@ -502,25 +520,25 @@
       return;
     }
     const res = await window.pywebview.api.save_wrapped_png_dialog(dataUrl, s.year);
-    if (res?.ok) GT.showToast('Wrapped PNG saved!');
+    if (res?.ok) GT.showToast(GT.isDe() ? 'Wrapped-PNG gespeichert!' : 'Wrapped PNG saved!');
   }
 
   function populateAnFilters() {
     const games = GT.state.games || [];
     const gSel = document.getElementById('anGame'), prevG = gSel.value || 'all';
-    gSel.innerHTML = `<option value="all">All Games</option>` + [...games].sort((a, b) => a.title.localeCompare(b.title)).map((g) => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('');
+    gSel.innerHTML = `<option value="all">${esc(GT.t('opt_all_games'))}</option>` + [...games].sort((a, b) => a.title.localeCompare(b.title)).map((g) => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('');
     if ([...gSel.options].some((o) => o.value === prevG)) gSel.value = prevG;
     GT.syncCombo && GT.syncCombo(gSel);
 
     const genres = [...new Set(games.map((g) => g.genres?.[0]).filter(Boolean))].sort();
     const gnSel = document.getElementById('anGenre'), prevGn = gnSel.value || 'all';
-    gnSel.innerHTML = `<option value="all">All Primary Genres</option>` + genres.map((gn) => `<option value="${esc(gn)}">${esc(gn)}</option>`).join('');
+    gnSel.innerHTML = `<option value="all">${esc(GT.t('opt_all_primary_genres'))}</option>` + genres.map((gn) => `<option value="${esc(gn)}">${esc(gn)}</option>`).join('');
     if ([...gnSel.options].some((o) => o.value === prevGn)) gnSel.value = prevGn;
     GT.syncCombo && GT.syncCombo(gnSel);
 
     const launchers = [...new Set(games.flatMap((g) => (g.copies || []).map((c) => c.platform)).filter(Boolean))].sort();
     const lSel = document.getElementById('anLauncher'), prevL = lSel.value || 'all';
-    lSel.innerHTML = `<option value="all">All Launchers</option>` + launchers.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+    lSel.innerHTML = `<option value="all">${esc(GT.t('opt_all_launchers'))}</option>` + launchers.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
     if ([...lSel.options].some((o) => o.value === prevL)) lSel.value = prevL;
     GT.syncCombo && GT.syncCombo(lSel);
   }
@@ -654,7 +672,7 @@
       if (box) {
         const ds = lastFilteredSessions.filter((s) => s.dayKey === selectedDayFilter);
         box.innerHTML = `<div class="small-text" style="padding:6px 10px;background:var(--panel-2);border-radius:8px;border:1px solid var(--border);">
-          <strong>📅 ${esc(selectedDayFilter)}:</strong> ${ds.length ? ds.map((s) => `${esc(s.gameTitle)} (${fmtDur(s.durationMin)})`).join(' · ') : 'No sessions in filter'}
+          <strong>📅 ${esc(selectedDayFilter)}:</strong> ${ds.length ? ds.map((s) => `${esc(s.gameTitle)} (${fmtDur(s.durationMin)})`).join(' · ') : (GT.isDe() ? 'Keine Sessions im Filter' : 'No sessions in filter')}
         </div>`;
       } else {
         renderAnalyticsContent();
@@ -689,7 +707,7 @@
   function renderGallerySlice() {
     const grid = document.getElementById('galleryGrid');
     if (!galleryItems.length) {
-      grid.innerHTML = `<div class="panel muted" style="grid-column:1/-1;text-align:center;padding:30px;">No screenshots yet. Just take a snip with <strong>Win + Shift + S</strong> while playing a tracked game.</div>`;
+      grid.innerHTML = `<div class="panel muted" style="grid-column:1/-1;text-align:center;padding:30px;">${GT.isDe() ? 'Noch keine Screenshots vorhanden. Erstelle einfach einen Snip mit <strong>Win + Shift + S</strong> während ein getracktes Spiel läuft.' : 'No screenshots yet. Just take a snip with <strong>Win + Shift + S</strong> while playing a tracked game.'}</div>`;
       return;
     }
     const slice = galleryItems.slice(0, galleryLimit);
@@ -710,10 +728,10 @@
   }
 
   async function loadGalleryGrid() {
+    const mySeq = ++galleryLoadSeq;
     galleryLimit = 60;
     const gid = document.getElementById('galGameFilter').value || 'all';
     if (GT.demoMode) {
-      _lastStatusBarSig = '';
       const items = [];
       for (const g of (GT.state.games || [])) {
         if (gid !== 'all' && g.id !== gid) continue;
@@ -727,26 +745,32 @@
         }
       }
       items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      if (mySeq !== galleryLoadSeq) return;
       galleryItems = items;
       renderGallerySlice();
       return;
     }
-    galleryItems = (await window.pywebview.api.get_media_list(gid)) || [];
+    const fetched = (await window.pywebview.api.get_media_list(gid)) || [];
+    if (mySeq !== galleryLoadSeq || GT.demoMode) return;
+    galleryItems = fetched;
     renderGallerySlice();
   }
   GT.loadGalleryGrid = loadGalleryGrid;
 
   async function renderGalleryView() {
+    const de = GT.isDe();
     const games = [...(GT.state.games || [])].sort((a, b) => (b.media?.length || 0) - (a.media?.length || 0) || a.title.localeCompare(b.title));
     const sel = document.getElementById('galGameFilter'), prev = sel.value || 'all';
-    sel.innerHTML = `<option value="all">All Games</option>` +
+    sel.innerHTML = `<option value="all">${esc(GT.t('opt_all_games'))}</option>` +
       games.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}${g.media?.length ? ` (${g.media.length})` : ''}</option>`).join('');
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
     GT.syncCombo && GT.syncCombo(sel);
     const sh = GT.trackerStatus?.screenshots;
-    document.getElementById('galWatchInfo').textContent = sh?.enabled === false
-      ? 'Screenshot watcher is disabled'
-      : (sh?.watchedDir ? `Watching: ${sh.watchedDir}` : 'Screenshots folder not detected');
+    document.getElementById('galWatchInfo').textContent = GT.demoMode
+      ? (de ? '🧪 Demo-Galerie (Beispielbilder)' : '🧪 Demo Gallery (sample screenshots)')
+      : (sh?.enabled === false
+        ? (de ? 'Screenshot-Überwachung ist deaktiviert' : 'Screenshot watcher is disabled')
+        : (sh?.watchedDir ? `${de ? 'Überwacht:' : 'Watching:'} ${sh.watchedDir}` : (de ? 'Screenshot-Ordner nicht erkannt' : 'Screenshots folder not detected')));
     await loadGalleryGrid();
   }
   GT.renderGalleryView = renderGalleryView;
@@ -1326,6 +1350,16 @@
     };
     if (GT.demoMode) {
       GT.state.desktopSettings = { ...(GT.state.desktopSettings || {}), ...payload };
+      if (prevMetric !== nextMetric) {
+        for (const g of (GT.state.games || [])) {
+          if (g.estimatedManual || !g.hltbData) continue;
+          const hd = g.hltbData;
+          const v = nextMetric === 'main'
+            ? (hd.main || hd.main_extra || hd.completionist)
+            : (nextMetric === 'completionist' ? (hd.completionist || hd.main_extra || hd.main) : (hd.main_extra || hd.main || hd.completionist));
+          if (v && Number(v) > 0) g.estimatedHours = Number(v);
+        }
+      }
       GT.applyVisualSettings();
       if (GT.activeView === 'library') GT.renderLibrary();
       else if (GT.activeView === 'backlog') GT.renderBacklog();
@@ -1358,6 +1392,8 @@
     const sInp = document.getElementById('settingsSearchInput');
     if (sInp && sInp.value) { sInp.value = ''; applySettingsSearch(''); }
     document.querySelectorAll('#setTabs [data-set-tab]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-set-tab') === activeSettingsTab));
+    const rhBtn = document.getElementById('btnRailHelp');
+    if (rhBtn) rhBtn.classList.toggle('active', GT.activeView === 'settings' && activeSettingsTab === 'help');
     document.querySelectorAll('.set-pane').forEach((p) => p.classList.toggle('active', p.id === `setPane-${activeSettingsTab}`));
     const mc = document.getElementById('mainContent');
     if (mc) mc.scrollTop = 0;
@@ -1624,14 +1660,17 @@
   document.getElementById('dsCustomStorageDir').oninput = updateStoragePreviewUI;
 
   document.getElementById('btnPickShotDir').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const r = await window.pywebview.api.pick_folder_dialog(document.getElementById('dsShotDir').value);
     if (r?.ok && r.path) { document.getElementById('dsShotDir').value = r.path; saveDesktopSettingsFromUI(true); }
   };
   document.getElementById('btnPickBackupDir').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const r = await window.pywebview.api.pick_folder_dialog(document.getElementById('dsBackupDir').value);
     if (r?.ok && r.path) { document.getElementById('dsBackupDir').value = r.path; saveDesktopSettingsFromUI(true); }
   };
   document.getElementById('btnPickCustomStorage').onclick = async () => {
+    if (GT.guardDemoWrite && GT.guardDemoWrite()) return;
     const r = await window.pywebview.api.pick_folder_dialog(document.getElementById('dsCustomStorageDir').value);
     if (r?.ok && r.path) { document.getElementById('dsCustomStorageDir').value = r.path; updateStoragePreviewUI(); }
   };
@@ -1833,7 +1872,7 @@
     if (vEl) vEl.textContent = info.version;
     document.getElementById('helpInfoBox').innerHTML = `
       <div class="small-text"><strong>Version:</strong> ${esc(info.version)}</div>
-      <div class="small-text"><strong>Storage Mode:</strong> ${esc(STORAGE_LABELS[info.storage?.mode] || info.storage?.mode)}</div>
+      <div class="small-text"><strong>${GT.isDe() ? 'Speichermodus:' : 'Storage Mode:'}</strong> ${esc(getStorageLabel(info.storage?.mode))}</div>
       <div class="small-text"><strong>Data Folder:</strong> <code>${esc(info.storage?.activeDir)}</code></div>
       <div class="small-text"><strong>Backup Folder:</strong> <code>${esc(info.backupDir)}</code></div>
       <div class="small-text"><strong>Screenshots:</strong> <code>${esc(info.screenshotDir || 'Not detected')}</code> (${info.screenshotActive ? 'active' : 'inactive'})</div>
@@ -1857,6 +1896,7 @@
 
   async function refreshStatusBar() {
     if (GT.demoMode) {
+      _lastStatusBarSig = '';
       const de = GT.isDe();
       const topPill = document.getElementById('topLivePill');
       const topDot = document.getElementById('topLiveDot');
@@ -1959,7 +1999,7 @@
           : 'Click to toggle automatic Win+Shift+S screenshot capture';
       }
       if (st.backups) sbBk.textContent = `💾 Backups: ${st.backups.count} (${st.backups.totalMB.toFixed(1)} MB)`;
-      if (st.storage) { sbSt.textContent = `📂 Storage: ${STORAGE_LABELS[st.storage.mode] || st.storage.mode}`; sbSt.title = st.storage.activeDir; }
+      if (st.storage) { sbSt.textContent = `📂 ${GT.isDe() ? 'Speicher' : 'Storage'}: ${getStorageLabel(st.storage.mode)}`; sbSt.title = st.storage.activeDir; }
       const sbWeb = document.getElementById('sbWebJson');
       if (sbWeb) {
         const ts = st.lastWebExportAt || GT.state.desktopSettings?.lastWebExportAt || '';

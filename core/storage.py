@@ -702,40 +702,41 @@ class Storage:
                 raw = _sanitize_nonfinite(json.loads(self.db_path.read_text(encoding="utf-8-sig")))
                 if not isinstance(raw, dict):
                     raise ValueError(f"Database root must be a JSON object, got {type(raw).__name__}")
-                if True:
-                    merged = self._default_state()
-                    merged.update(raw)
-                    ds = copy.deepcopy(DEFAULT_DESKTOP_SETTINGS)
-                    if isinstance(raw.get("desktopSettings"), dict):
-                        raw_ds = raw["desktopSettings"]
-                        ds.update(raw_ds)
-                        if "bgGlassIntensity" not in raw_ds and "bgGlassCards" in raw_ds:
-                            ds["bgGlassIntensity"] = 40 if raw_ds.get("bgGlassCards") else 0
-                    ws = dict(DEFAULT_WINDOW_STATE)
-                    if isinstance(ds.get("windowState"), dict):
-                        ws.update(ds["windowState"])
-                    ds["windowState"] = ws
-                    if not isinstance(ds.get("sidebarIcons"), dict):
-                        ds["sidebarIcons"] = {}
-                    merged["desktopSettings"] = ds
-                    if not isinstance(merged.get("sessions"), list):
-                        merged["sessions"] = []
-                    if not isinstance(merged.get("games"), list):
-                        merged["games"] = []
-                    if not isinstance(merged.get("customLaunchers"), list):
-                        merged["customLaunchers"] = []
-                    if not isinstance(merged.get("goty"), dict):
-                        merged["goty"] = {}
-                    self.state = merged
-                    self.state["games"] = [
-                        self.normalize_game_dict(g, preserve_from=g)
-                        for g in self.state["games"]
-                        if isinstance(g, dict) and not g.get("deletedAt")
-                    ]
-                    self._last_saved_hash = hashlib.sha1(
-                        json.dumps(self.state, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
-                    ).hexdigest()
-                    self._dirty_since_backup = False
+                merged = self._default_state()
+                merged.update(raw)
+                ds = copy.deepcopy(DEFAULT_DESKTOP_SETTINGS)
+                if isinstance(raw.get("desktopSettings"), dict):
+                    raw_ds = raw["desktopSettings"]
+                    ds.update(raw_ds)
+                    if "bgGlassIntensity" not in raw_ds and "bgGlassCards" in raw_ds:
+                        ds["bgGlassIntensity"] = 40 if raw_ds.get("bgGlassCards") else 0
+                ws = dict(DEFAULT_WINDOW_STATE)
+                if isinstance(ds.get("windowState"), dict):
+                    ws.update(ds["windowState"])
+                ds["windowState"] = ws
+                if not isinstance(ds.get("sidebarIcons"), dict):
+                    ds["sidebarIcons"] = {}
+                merged["desktopSettings"] = ds
+                if not isinstance(merged.get("sessions"), list):
+                    merged["sessions"] = []
+                else:
+                    merged["sessions"] = [s for s in merged["sessions"] if isinstance(s, dict)]
+                if not isinstance(merged.get("games"), list):
+                    merged["games"] = []
+                if not isinstance(merged.get("customLaunchers"), list):
+                    merged["customLaunchers"] = []
+                if not isinstance(merged.get("goty"), dict):
+                    merged["goty"] = {}
+                self.state = merged
+                self.state["games"] = [
+                    self.normalize_game_dict(g, preserve_from=g)
+                    for g in self.state["games"]
+                    if isinstance(g, dict) and not g.get("deletedAt")
+                ]
+                self._last_saved_hash = hashlib.sha1(
+                    json.dumps(self.state, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                ).hexdigest()
+                self._dirty_since_backup = False
             except Exception as exc:
                 logger.log("Storage", f"Failed to load DB: {exc}", "ERROR")
                 try:
@@ -948,7 +949,17 @@ class Storage:
                 "customDir": clean_custom if clean_mode == "custom" else "",
                 "updatedAt": datetime.now().isoformat(timespec="seconds"),
             }
-            cfg_path.write_text(json.dumps(cfg_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            cfg_tmp = cfg_path.with_name(f"{cfg_path.name}.{os.getpid()}.tmp")
+            try:
+                cfg_tmp.write_text(json.dumps(cfg_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+                os.replace(cfg_tmp, cfg_path)
+            except Exception:
+                try:
+                    if cfg_tmp.exists():
+                        cfg_tmp.unlink()
+                except OSError:
+                    pass
+                raise
 
             self.storage_mode = clean_mode
             self.custom_storage_dir = clean_custom if clean_mode == "custom" else ""
@@ -1367,7 +1378,7 @@ class Storage:
             return {"ok": False, "error": "Blocked non-public cover URL"}
         try:
             opener = urllib.request.build_opener(_SafePublicRedirectHandler())
-            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.3"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GameTrackerPC/8.4"})
             with opener.open(req, timeout=8) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 data = resp.read(5 * 1024 * 1024)
@@ -1379,17 +1390,19 @@ class Storage:
             elif "webp" in ctype or url.lower().endswith(".webp"):
                 ext = ".webp"
             fname = f"{url_hash}{ext}"
-            target = self.covers_dir / fname
 
             with self._lock:
                 g = next((x for x in self.state.get("games", []) if x.get("id") == game_id), None)
                 if not g or str(g.get("cover") or "").strip() != url:
                     return {"ok": False, "stale": True, "error": "Cover changed during download"}
+                self.covers_dir.mkdir(parents=True, exist_ok=True)
+                target = self.covers_dir / fname
                 target.write_bytes(data)
                 g["localCover"] = fname
                 if not defer_save:
                     self.save()
-            return {"ok": True, "cached": False, "file": fname, "uri": target.as_uri()}
+                target_uri = target.as_uri()
+            return {"ok": True, "cached": False, "file": fname, "uri": target_uri}
         except urllib.error.HTTPError as exc:
             logger.log("CoverCache", f"Cache HTTP error for {game_id}: {exc.code}", "WARN")
             return {"ok": False, "error": f"HTTP {exc.code}"}
@@ -2057,10 +2070,17 @@ class Storage:
                     g.get("completedAt") or "",
                     _csv_safe_cell(clean_notes),
                 ])
+            tmp_path = target_path.with_name(f"{target_path.name}.{os.getpid()}.tmp")
             try:
-                target_path.write_bytes(buf.getvalue().encode("utf-8-sig"))
+                tmp_path.write_bytes(buf.getvalue().encode("utf-8-sig"))
+                os.replace(tmp_path, target_path)
                 return {"ok": True, "path": str(target_path), "count": len(self.state.get("games", []))}
             except Exception as exc:
+                try:
+                    if tmp_path.exists():
+                        tmp_path.unlink()
+                except OSError:
+                    pass
                 logger.log("Storage", f"CSV export failed: {exc}", "ERROR")
                 return {"ok": False, "error": f"Could not write CSV file: {exc}"}
 
@@ -2187,10 +2207,17 @@ class Storage:
 <script>
 function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb tr').forEach(r=>{{r.style.display=r.textContent.toLowerCase().includes(s)?'':'none';}});}}
 </script></body></html>"""
+            tmp_path = target_path.with_name(f"{target_path.name}.{os.getpid()}.tmp")
             try:
-                target_path.write_text(html_doc, encoding="utf-8")
+                tmp_path.write_text(html_doc, encoding="utf-8")
+                os.replace(tmp_path, target_path)
                 return {"ok": True, "path": str(target_path), "count": len(games)}
             except Exception as exc:
+                try:
+                    if tmp_path.exists():
+                        tmp_path.unlink()
+                except OSError:
+                    pass
                 logger.log("Storage", f"HTML showcase export failed: {exc}", "ERROR")
                 return {"ok": False, "error": f"Could not write HTML file: {exc}"}
 
@@ -2202,10 +2229,12 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                 export_db["rawgKey"] = ""
                 export_db["apiKeyUpdatedAt"] = None
 
+            tmp_zip = target_zip_path.with_name(f"{target_zip_path.name}.{os.getpid()}.tmp")
             try:
                 target_resolved = target_zip_path.resolve()
+                tmp_resolved = tmp_zip.resolve()
                 compressed_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".zip"}
-                with zipfile.ZipFile(target_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zf:
                     zf.writestr(
                         "gametracker_db.json",
                         json.dumps(_sanitize_nonfinite(export_db), ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
@@ -2215,7 +2244,8 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                             if not file_path.is_file():
                                 continue
                             try:
-                                if file_path.resolve() == target_resolved:
+                                fp_res = file_path.resolve()
+                                if fp_res in (target_resolved, tmp_resolved):
                                     continue
                             except OSError:
                                 pass
@@ -2223,8 +2253,14 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                             ctype = zipfile.ZIP_STORED if file_path.suffix.lower() in compressed_exts else zipfile.ZIP_DEFLATED
                             zf.write(file_path, arcname=str(rel), compress_type=ctype)
                             media_count += 1
+                os.replace(tmp_zip, target_zip_path)
                 return {"ok": True, "path": str(target_zip_path), "mediaCount": media_count}
             except Exception as exc:
+                try:
+                    if tmp_zip.exists():
+                        tmp_zip.unlink()
+                except OSError:
+                    pass
                 logger.log("Storage", f"Media-ZIP export failed: {exc}", "ERROR")
                 return {"ok": False, "error": f"Could not write ZIP file: {exc}"}
 
@@ -2702,7 +2738,10 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     st = p.stat()
                     total_bytes += st.st_size
                     stem_parts = p.stem.split("_")
-                    reason = "_".join(stem_parts[4:]) if len(stem_parts) > 4 else "auto"
+                    reason_parts = stem_parts[4:]
+                    if len(reason_parts) >= 2 and reason_parts[0].isdigit() and len(reason_parts[0]) == 3:
+                        reason_parts = reason_parts[1:]
+                    reason = "_".join(reason_parts) if reason_parts else "auto"
                     items.append({
                         "file": p.name,
                         "sizeBytes": st.st_size,
@@ -2739,7 +2778,17 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
                     fname = f"gametracker_backup_{ts}_{int(time.time() * 1000) % 1000:03d}_{safe_reason}.json"
                     target = bdir / fname
                 payload = json.dumps(self.state, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-                target.write_text(payload, encoding="utf-8")
+                tmp_bk = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+                try:
+                    tmp_bk.write_text(payload, encoding="utf-8")
+                    os.replace(tmp_bk, target)
+                except Exception:
+                    try:
+                        if tmp_bk.exists():
+                            tmp_bk.unlink()
+                    except OSError:
+                        pass
+                    raise
 
                 self._dirty_since_backup = False
                 self._invalidate_backup_cache_locked()
@@ -2788,6 +2837,8 @@ function filterRows(v){{const s=v.toLowerCase();document.querySelectorAll('#tb t
             merged["desktopSettings"] = ds
             if not isinstance(merged.get("sessions"), list):
                 merged["sessions"] = []
+            else:
+                merged["sessions"] = [s for s in merged["sessions"] if isinstance(s, dict)]
             if not isinstance(merged.get("customLaunchers"), list):
                 merged["customLaunchers"] = []
             if not isinstance(merged.get("goty"), dict):

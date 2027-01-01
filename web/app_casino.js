@@ -54,7 +54,21 @@
     casino.spinning = false;
     casino.brAutoRunning = false;
   }
+  function resetCasinoSession() {
+    cancelCasinoAnims();
+    casino.winnerId = null;
+    casino.finalists = [];
+    casino.history = [];
+    casino.bannedIds.clear();
+    casino.manualIds.clear();
+    casino.wheelItems = [];
+    casino.cardsDealt = [];
+    casino.cardsPickedIdx = -1;
+    casino.brSurvivors = [];
+    casino.brEliminated = [];
+  }
   GT.cancelCasinoAnims = cancelCasinoAnims;
+  GT.resetCasinoSession = resetCasinoSession;
   GT.isCasinoSpinning = () => Boolean(casino.spinning || casino.brAutoRunning);
 
   /* ---------- Confetti Burst Engine (Canvas Particle Effect) ---------- */
@@ -794,6 +808,11 @@
       });
     }
     else if (casino.mode === 'cards') {
+      const poolIds = new Set(pool.map((g) => g.id));
+      if (casino.cardsDealt.length && casino.cardsDealt.some((g) => !poolIds.has(g.id))) {
+        casino.cardsDealt = [];
+        casino.cardsPickedIdx = -1;
+      }
       if (!casino.cardsDealt.length) {
         const n = Math.min(casino.cardCount, pool.length);
         const rem = [...pool];
@@ -832,6 +851,11 @@
       });
     }
     else if (casino.mode === 'royale') {
+      const allValidIds = new Set((GT.state.games || []).map((g) => g.id));
+      if (casino.brSurvivors.some((g) => !allValidIds.has(g.id)) || casino.brEliminated.some((g) => !allValidIds.has(g.id))) {
+        casino.brSurvivors = [];
+        casino.brEliminated = [];
+      }
       if (!casino.brSurvivors.length && !casino.brEliminated.length && pool.length >= 2) {
         const maxSegs = Math.min(12, Math.max(4, parseInt(document.getElementById('casinoSegSel')?.value, 10) || 8));
         casino.brSurvivors = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(maxSegs, pool.length));
@@ -1066,11 +1090,17 @@
     if (!c) return;
     casino.bannedIds.delete(c.getAttribute('data-unban-id'));
     casino.wheelItems = [];
+    casino.cardsDealt = [];
+    casino.brSurvivors = [];
+    casino.brEliminated = [];
     renderCasinoView();
   });
   document.getElementById('btnCasinoClearBans').onclick = () => {
     casino.bannedIds.clear();
     casino.wheelItems = [];
+    casino.cardsDealt = [];
+    casino.brSurvivors = [];
+    casino.brEliminated = [];
     renderCasinoView();
   };
 

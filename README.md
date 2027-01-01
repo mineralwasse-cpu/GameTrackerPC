@@ -1,4 +1,4 @@
-# GameTracker PC (v8.3.4)
+# GameTracker PC (v8.4.0)
 
 A fast, local-first Windows desktop app for organizing your PC & console game collection across launchers (Steam, PlayStation, Nintendo, Epic Games, GOG, Battle.net, Xbox, and more).
 

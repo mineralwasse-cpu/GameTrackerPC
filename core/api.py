@@ -25,7 +25,7 @@ from core.win_utils import (
     set_autostart_enabled,
 )
 
-APP_VERSION = "8.3.4 (Rado Glass Edition)"
+APP_VERSION = "8.4.0 (Rado Glass Edition)"
 
 
 def _wv_dialog(kind: str) -> Any:
@@ -531,6 +531,11 @@ class DesktopAPI:
             ts = self.storage.mark_web_export_now()
             return {"ok": True, "path": str(target_p), "exportedAt": ts}
         except Exception as exc:
+            try:
+                if tmp_p.exists():
+                    tmp_p.unlink()
+            except OSError:
+                pass
             logger.log("API", f"Web-JSON export failed: {exc}", "ERROR")
             return {"ok": False, "error": f"Could not write file: {exc}"}
 

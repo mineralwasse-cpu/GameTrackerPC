@@ -169,7 +169,7 @@ class ProcessTracker:
             if auto_status:
                 if self.storage.set_game_status_active_if_backlog(game_id) and self.on_state_changed:
                     self.on_state_changed("status_changed")
-            logger.log("Tracker", f"Manual console timer started: {game.get('title')}")
+            logger.log("Tracker", f"Manual console timer started: {game_title}")
             return {"ok": True, "timer": self._manual_timer_public_locked()}
 
     def stop_manual_timer(self, save: bool = True, note: str = "", create_backup: bool = True, notify: bool = True) -> Dict[str, Any]:
